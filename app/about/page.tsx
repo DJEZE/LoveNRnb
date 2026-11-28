@@ -5,7 +5,7 @@ import { AnimatedSection } from '@/components/ui/AnimatedSection'
 
 export const metadata: Metadata = {
   title: 'About — LoveNRnB',
-  description: 'Founded in Houston in 2022, LoveNRnB is an R&B entertainment and culture brand creating live music experiences, festivals, and community-driven events.',
+  description: 'LoveNRnB is an artist-forward entertainment platform dedicated to amplifying R&B culture, creating meaningful connections between artists and fans, and building stages for every generation of R&B talent.',
 }
 
 export default function AboutPage() {
@@ -70,8 +70,11 @@ export default function AboutPage() {
                   >
                     More Than<br /><span className="text-gold">Music.</span>
                   </p>
-                  <p className="font-body text-base text-white/50 leading-relaxed">
-                    We believe live music is one of the most powerful ways to bring people together. Every event we produce is designed to create a moment — something you feel, not just watch.
+                  <p className="font-body text-base text-white/50 leading-relaxed mb-6">
+                    LoveNRnB is an artist-forward entertainment platform dedicated to amplifying R&amp;B culture, creating meaningful connections between artists and fans, and building stages for every generation of R&amp;B talent.
+                  </p>
+                  <p className="font-body text-base text-white/40 leading-relaxed">
+                    Every event we produce is designed to create a moment — something you feel, not just watch.
                   </p>
                 </div>
               </AnimatedSection>
