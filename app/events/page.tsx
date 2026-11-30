@@ -41,63 +41,94 @@ export default function EventsPage() {
           <div className="w-full h-px bg-white/10" />
         </section>
 
-        {/* ── New Orleans Feature Card ── */}
+        {/* ── Charlotte + New Orleans Feature Cards ── */}
         <section className="bg-black">
           <div className="container mx-auto px-6 py-16 lg:py-20">
-            <AnimatedSection className="max-w-3xl mx-auto">
-              <div
-                className="relative overflow-hidden border border-gold/30 p-8 lg:p-12"
-                style={{
-                  background: 'radial-gradient(ellipse 80% 70% at 20% 50%, rgba(204,0,0,0.12) 0%, rgba(140,0,0,0.04) 55%, transparent 75%), #0a0a0a',
-                }}
-              >
-                {/* Large ghosted date */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 max-w-5xl mx-auto">
+
+              {/* Charlotte */}
+              <AnimatedSection>
                 <div
-                  className="absolute right-0 top-0 bottom-0 flex items-center pr-6 lg:pr-10 pointer-events-none select-none"
-                  aria-hidden="true"
+                  className="relative overflow-hidden border border-gold/30 p-8 lg:p-10 h-full"
+                  style={{
+                    background: 'radial-gradient(ellipse 80% 70% at 20% 50%, rgba(204,0,0,0.12) 0%, rgba(140,0,0,0.04) 55%, transparent 75%), #0a0a0a',
+                  }}
                 >
-                  <span
-                    className="font-display font-black uppercase text-white/[0.04] leading-none hidden lg:block"
-                    style={{ fontSize: 'clamp(5rem, 12vw, 11rem)', letterSpacing: '-0.04em' }}
-                  >
-                    FEB<br />27
-                  </span>
-                </div>
-
-                <div className="relative z-10">
-                  {/* Badge */}
-                  <div className="inline-flex items-center gap-2 border border-gold/40 px-3 py-1.5 mb-6">
-                    <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse flex-shrink-0" />
-                    <span className="font-body text-2xs text-gold uppercase tracking-[0.2em]">Just Announced</span>
+                  <div className="absolute right-0 top-0 bottom-0 flex items-center pr-6 pointer-events-none select-none" aria-hidden="true">
+                    <span className="font-display font-black uppercase text-white/[0.04] leading-none hidden lg:block" style={{ fontSize: 'clamp(4rem, 9vw, 8rem)', letterSpacing: '-0.04em' }}>
+                      FEB<br />26
+                    </span>
                   </div>
-
-                  {/* Eyebrow */}
-                  <p className="font-body text-2xs text-gold/60 uppercase tracking-[0.3em] mb-3">
-                    LoveNRnB Live · New Orleans, Louisiana
-                  </p>
-
-                  {/* Headline */}
-                  <h3
-                    className="font-display font-black uppercase text-white leading-none mb-3"
-                    style={{ fontSize: 'clamp(2.5rem, 7vw, 6rem)', letterSpacing: '-0.03em' }}
-                  >
-                    New Orleans,<br /><span className="text-gold">Feb 27.</span>
-                  </h3>
-
-                  <p className="font-body text-base text-white/50 leading-relaxed mb-8 max-w-md">
-                    The Concert &amp; Party Experience comes to New Orleans. Early access registration is open now.
-                  </p>
-
-                  <a
-                    href="/live/new-orleans"
-                    className="inline-flex items-center justify-center h-13 px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
-                    style={{ height: '52px' }}
-                  >
-                    Get Early Access
-                  </a>
+                  <div className="relative z-10">
+                    <div className="inline-flex items-center gap-2 border border-gold/40 px-3 py-1.5 mb-6">
+                      <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse flex-shrink-0" />
+                      <span className="font-body text-2xs text-gold uppercase tracking-[0.2em]">Just Announced</span>
+                    </div>
+                    <p className="font-body text-2xs text-gold/60 uppercase tracking-[0.3em] mb-3">
+                      LoveNRnB Live · Charlotte, North Carolina
+                    </p>
+                    <h3
+                      className="font-display font-black uppercase text-white leading-none mb-3"
+                      style={{ fontSize: 'clamp(2.5rem, 6vw, 5rem)', letterSpacing: '-0.03em' }}
+                    >
+                      Charlotte,<br /><span className="text-gold">Feb 26.</span>
+                    </h3>
+                    <p className="font-body text-base text-white/50 leading-relaxed mb-8 max-w-md">
+                      The Concert &amp; Party Experience comes to the Queen City. Early access registration is open now.
+                    </p>
+                    <a
+                      href="/live/charlotte"
+                      className="inline-flex items-center justify-center px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
+                      style={{ height: '52px' }}
+                    >
+                      Get Early Access
+                    </a>
+                  </div>
                 </div>
-              </div>
-            </AnimatedSection>
+              </AnimatedSection>
+
+              {/* New Orleans */}
+              <AnimatedSection delay={0.1}>
+                <div
+                  className="relative overflow-hidden border border-gold/30 p-8 lg:p-10 h-full"
+                  style={{
+                    background: 'radial-gradient(ellipse 80% 70% at 80% 50%, rgba(204,0,0,0.12) 0%, rgba(140,0,0,0.04) 55%, transparent 75%), #0a0a0a',
+                  }}
+                >
+                  <div className="absolute right-0 top-0 bottom-0 flex items-center pr-6 pointer-events-none select-none" aria-hidden="true">
+                    <span className="font-display font-black uppercase text-white/[0.04] leading-none hidden lg:block" style={{ fontSize: 'clamp(4rem, 9vw, 8rem)', letterSpacing: '-0.04em' }}>
+                      FEB<br />27
+                    </span>
+                  </div>
+                  <div className="relative z-10">
+                    <div className="inline-flex items-center gap-2 border border-gold/40 px-3 py-1.5 mb-6">
+                      <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse flex-shrink-0" />
+                      <span className="font-body text-2xs text-gold uppercase tracking-[0.2em]">Just Announced</span>
+                    </div>
+                    <p className="font-body text-2xs text-gold/60 uppercase tracking-[0.3em] mb-3">
+                      LoveNRnB Live · New Orleans, Louisiana
+                    </p>
+                    <h3
+                      className="font-display font-black uppercase text-white leading-none mb-3"
+                      style={{ fontSize: 'clamp(2.5rem, 6vw, 5rem)', letterSpacing: '-0.03em' }}
+                    >
+                      New Orleans,<br /><span className="text-gold">Feb 27.</span>
+                    </h3>
+                    <p className="font-body text-base text-white/50 leading-relaxed mb-8 max-w-md">
+                      The Concert &amp; Party Experience comes to New Orleans. Early access registration is open now.
+                    </p>
+                    <a
+                      href="/live/new-orleans"
+                      className="inline-flex items-center justify-center px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
+                      style={{ height: '52px' }}
+                    >
+                      Get Early Access
+                    </a>
+                  </div>
+                </div>
+              </AnimatedSection>
+
+            </div>
           </div>
           <div className="w-full h-px bg-white/10" />
         </section>
@@ -190,7 +221,7 @@ export default function EventsPage() {
                         LoveNRnB Live 2027
                       </h3>
                       <p className="font-body text-xs text-white/30 uppercase tracking-[0.2em] mb-3">
-                        Dallas · Atlanta · More Cities TBA
+                        More Cities To Be Announced
                       </p>
                       <p className="font-body text-base text-white/50 leading-relaxed mb-5">
                         Our traveling concert-party experience hits the road in 2027.

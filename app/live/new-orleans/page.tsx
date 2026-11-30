@@ -171,8 +171,7 @@ export default function NewOrleansPage() {
                 </h2>
                 <div className="w-12 h-0.5 bg-gold mb-8" />
                 <p className="font-body text-base text-white/50 leading-relaxed mb-10 max-w-sm">
-                  LoveNRnB Live: New Orleans is coming February 27, 2027.
-                  Sign up now for exclusive early access to tickets, announcements, and everything LoveNRnB has in store.
+                  Sign up now. The list hears first and gets first access to tickets, plus the special guest announcement before anyone else.
                 </p>
                 <div className="space-y-3">
                   <div className="flex items-center gap-3">

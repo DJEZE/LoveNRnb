@@ -62,7 +62,7 @@ export function Sponsors({ sponsors }: SponsorsProps) {
               Partner With LoveNRnB
             </h3>
             <p className="font-body text-sm text-white/40 mb-10 max-w-md mx-auto leading-relaxed">
-              Brand sponsorships, activations, and media partnerships — reach our R&amp;B community at LoveNRnB Fest, LoveNRnB Live, and SXSW 2027.
+              Brand sponsorships, activations and media partnerships. Reach our R&amp;B community at LoveNRnB Fest, LoveNRnB Live and SXSW 2027.
             </p>
             <a
               href="mailto:eze@lovenrnb.com"
