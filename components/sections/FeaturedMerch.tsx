@@ -51,7 +51,7 @@ export async function FeaturedMerch() {
         <AnimatedSection delay={0.2} className="text-center sm:hidden">
           <Link
             href="/shop"
-            className="inline-flex items-center gap-2 h-12 px-8 font-body text-sm font-bold uppercase tracking-[0.2em] text-black bg-gold hover:bg-gold-light transition-colors"
+            className="inline-flex items-center gap-2 h-12 px-8 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors"
           >
             <ShoppingBag size={16} />
             Shop All Merch

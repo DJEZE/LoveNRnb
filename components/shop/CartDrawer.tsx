@@ -180,7 +180,7 @@ export function CartDrawer() {
             <button
               onClick={handleCheckout}
               disabled={loading}
-              className="w-full flex items-center justify-center gap-2 h-14 font-body text-sm font-bold uppercase tracking-[0.2em] text-black bg-gold hover:bg-gold-light disabled:opacity-60 disabled:cursor-not-allowed transition-colors duration-200"
+              className="w-full flex items-center justify-center gap-2 h-14 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light disabled:opacity-60 disabled:cursor-not-allowed transition-colors duration-200"
             >
               {loading ? (
                 <><Loader2 size={16} className="animate-spin" /> Processing…</>

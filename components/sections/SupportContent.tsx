@@ -186,7 +186,7 @@ function SponsorForm() {
       <button
         type="submit"
         disabled={loading}
-        className="inline-flex items-center justify-center gap-2 h-12 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-black bg-gold hover:bg-gold-light transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed w-fit"
+        className="inline-flex items-center justify-center gap-2 h-12 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed w-fit"
       >
         {loading ? (
           <span className="w-4 h-4 border-2 border-black/30 border-t-black rounded-full animate-spin" />
@@ -380,7 +380,7 @@ function InvestorForm() {
       <button
         type="submit"
         disabled={loading}
-        className="inline-flex items-center justify-center gap-2 h-12 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-black bg-gold hover:bg-gold-light transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed w-fit"
+        className="inline-flex items-center justify-center gap-2 h-12 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed w-fit"
       >
         {loading ? (
           <span className="w-4 h-4 border-2 border-black/30 border-t-black rounded-full animate-spin" />
@@ -489,7 +489,7 @@ export function SupportContent() {
                 href="https://donate.stripe.com/bJeaEX3dxdYj7g46ac9sk00"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center h-12 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
+                className="inline-flex items-center justify-center h-12 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
               >
                 Support the Festival
               </a>
@@ -571,7 +571,7 @@ export function SupportContent() {
                   href="https://donate.stripe.com/bJeaEX3dxdYj7g46ac9sk00"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full inline-flex items-center justify-center h-12 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
+                  className="w-full inline-flex items-center justify-center h-12 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
                 >
                   Support LoveNRnB
                 </a>
@@ -693,7 +693,7 @@ export function SupportContent() {
           <AnimatedSection delay={0.25} className="flex flex-wrap gap-3 mb-10">
             <a
               href="mailto:partnerships@lovenrnb.com"
-              className="inline-flex items-center justify-center h-12 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
+              className="inline-flex items-center justify-center h-12 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
             >
               Become a Sponsor
             </a>
@@ -789,7 +789,7 @@ export function SupportContent() {
                   setTimeout(() => document.getElementById('investor-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)
                 }
               }}
-              className="inline-flex items-center justify-center gap-2 h-12 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
+              className="inline-flex items-center justify-center gap-2 h-12 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
             >
               Investor Inquiries
               <ChevronDown size={13} className={cn('transition-transform duration-200', showInvestorForm && 'rotate-180')} />
@@ -984,7 +984,7 @@ export function SupportContent() {
                 href="https://donate.stripe.com/bJeaEX3dxdYj7g46ac9sk00"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center h-11 px-6 font-body text-xs font-semibold uppercase tracking-[0.15em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
+                className="inline-flex items-center justify-center h-11 px-6 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
               >
                 Support the Festival
               </a>

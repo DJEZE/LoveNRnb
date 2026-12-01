@@ -71,7 +71,7 @@ export function CharlotteCountdown({ showCountdownOnly, showFormOnly }: Props) {
         href="https://laylo.com/lovenrnb_/X16P9f?utm_campaign=live_2027_02_clt"
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex items-center justify-center gap-2 w-full h-14 font-body text-sm font-bold uppercase tracking-[0.2em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
+        className="inline-flex items-center justify-center gap-2 w-full h-14 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
       >
         Get Early Access <ArrowUpRight size={16} />
       </a>

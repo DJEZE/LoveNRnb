@@ -126,7 +126,7 @@ function FAQItem({ q, a, cta }: { q: string; a: string; cta?: { label: string; h
                 href={cta.href}
                 target={cta.href.startsWith('http') ? '_blank' : undefined}
                 rel={cta.href.startsWith('http') ? 'noopener noreferrer' : undefined}
-                className="inline-flex items-center h-10 px-6 mb-6 font-body text-xs font-semibold uppercase tracking-[0.15em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
+                className="inline-flex items-center h-10 px-6 mb-6 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
               >
                 {cta.label}
               </a>
@@ -151,7 +151,7 @@ export function FAQContent() {
             href="https://laylo.com/lovenrnb_/X16P9f"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center h-9 px-5 font-body text-xs font-semibold uppercase tracking-[0.15em] text-black bg-gold hover:bg-gold-light transition-colors"
+            className="inline-flex items-center h-9 px-5 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors"
           >
             Get Notified
           </a>
@@ -201,7 +201,7 @@ export function FAQContent() {
           </p>
           <a
             href="mailto:eze@lovenrnb.com"
-            className="inline-flex items-center h-12 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-black bg-gold hover:bg-gold-light transition-colors"
+            className="inline-flex items-center h-12 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors"
           >
             Contact Us
           </a>

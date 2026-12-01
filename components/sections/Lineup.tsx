@@ -333,7 +333,7 @@ export function Lineup({ artists, eventName, showAll = false }: LineupProps) {
             href="https://posh.vip/e/lovenrnb-festival"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center justify-center h-12 px-10 font-body text-xs font-semibold uppercase tracking-[0.2em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
+            className="inline-flex items-center justify-center h-12 px-10 font-body text-xs font-semibold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
           >
             Get Tickets
           </a>

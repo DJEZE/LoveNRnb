@@ -163,7 +163,7 @@ export function EmailCapture() {
                     <button
                       type="submit"
                       disabled={loading}
-                      className="h-12 lg:h-14 px-6 lg:px-8 inline-flex items-center justify-center gap-2 font-body text-xs font-semibold uppercase tracking-[0.15em] text-black bg-gold hover:bg-gold-light transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap flex-shrink-0"
+                      className="h-12 lg:h-14 px-6 lg:px-8 inline-flex items-center justify-center gap-2 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap flex-shrink-0"
                     >
                       {loading ? (
                         <span className="w-4 h-4 border-2 border-black/30 border-t-black rounded-full animate-spin" />

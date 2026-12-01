@@ -78,7 +78,7 @@ export default function EventsPage() {
                     </p>
                     <a
                       href="/live/charlotte"
-                      className="inline-flex items-center justify-center px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
+                      className="inline-flex items-center justify-center px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
                       style={{ height: '52px' }}
                     >
                       Get Early Access
@@ -119,7 +119,7 @@ export default function EventsPage() {
                     </p>
                     <a
                       href="/live/new-orleans"
-                      className="inline-flex items-center justify-center px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
+                      className="inline-flex items-center justify-center px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
                       style={{ height: '52px' }}
                     >
                       Get Early Access
@@ -190,7 +190,7 @@ export default function EventsPage() {
                 </p>
                 <a
                   href="mailto:eze@lovenrnb.com"
-                  className="inline-flex items-center justify-center h-11 px-8 font-body text-xs font-semibold uppercase tracking-[0.2em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
+                  className="inline-flex items-center justify-center h-11 px-8 font-body text-xs font-semibold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
                 >
                   eze@lovenrnb.com
                 </a>
