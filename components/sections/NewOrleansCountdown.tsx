@@ -45,9 +45,10 @@ interface Props {
 }
 
 export function NewOrleansCountdown({ showCountdownOnly, showFormOnly }: Props) {
-  const [timeLeft, setTimeLeft] = useState<TimeLeft>(getTimeLeft())
+  const [timeLeft, setTimeLeft] = useState<TimeLeft>({ days: 0, hours: 0, minutes: 0, seconds: 0 })
 
   useEffect(() => {
+    setTimeLeft(getTimeLeft())
     const id = setInterval(() => setTimeLeft(getTimeLeft()), 1000)
     return () => clearInterval(id)
   }, [])

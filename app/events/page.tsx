@@ -67,12 +67,12 @@ export default function EventsPage() {
                     <p className="font-body text-2xs text-gold/60 uppercase tracking-[0.3em] mb-3">
                       LoveNRnB Live · Charlotte, North Carolina
                     </p>
-                    <h3
+                    <h2
                       className="font-display font-black uppercase text-white leading-none mb-3"
                       style={{ fontSize: 'clamp(2.5rem, 6vw, 5rem)', letterSpacing: '-0.03em' }}
                     >
                       Charlotte,<br /><span className="text-gold">Feb 26.</span>
-                    </h3>
+                    </h2>
                     <p className="font-body text-base text-white/50 leading-relaxed mb-8 max-w-md">
                       The Concert &amp; Party Experience comes to the Queen City. Early access registration is open now.
                     </p>
@@ -108,12 +108,12 @@ export default function EventsPage() {
                     <p className="font-body text-2xs text-gold/60 uppercase tracking-[0.3em] mb-3">
                       LoveNRnB Live · New Orleans, Louisiana
                     </p>
-                    <h3
+                    <h2
                       className="font-display font-black uppercase text-white leading-none mb-3"
                       style={{ fontSize: 'clamp(2.5rem, 6vw, 5rem)', letterSpacing: '-0.03em' }}
                     >
                       New Orleans,<br /><span className="text-gold">Feb 27.</span>
-                    </h3>
+                    </h2>
                     <p className="font-body text-base text-white/50 leading-relaxed mb-8 max-w-md">
                       The Concert &amp; Party Experience comes to New Orleans. Early access registration is open now.
                     </p>

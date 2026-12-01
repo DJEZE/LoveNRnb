@@ -69,8 +69,8 @@ export function CartDrawer() {
               </span>
             )}
           </div>
-          <button onClick={closeCart} className="text-white/40 hover:text-white transition-colors p-1">
-            <X size={20} />
+          <button onClick={closeCart} aria-label="Close cart" className="text-white/40 hover:text-white transition-colors p-1">
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
 
