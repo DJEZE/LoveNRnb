@@ -105,7 +105,7 @@ export default function PartnershipsPage() {
               </p>
               <a
                 href="mailto:eze@lovenrnb.com"
-                className="inline-flex items-center justify-center h-11 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
+                className="inline-flex items-center justify-center h-11 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
               >
                 eze@lovenrnb.com
               </a>

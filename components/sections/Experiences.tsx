@@ -43,7 +43,7 @@ export function Experiences() {
             <p className="font-body text-xs text-white/30 uppercase tracking-[0.2em] mb-10">Annual festival · Houston, TX</p>
             <a
               href="/fest"
-              className="inline-flex items-center justify-center h-12 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-black bg-gold hover:bg-gold-light transition-colors duration-200 w-fit"
+              className="inline-flex items-center justify-center h-12 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200 w-fit"
             >
               Explore the Fest
             </a>
@@ -99,7 +99,7 @@ export function Experiences() {
               </p>
               <a
                 href="/live/charlotte"
-                className="inline-flex items-center justify-center h-11 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
+                className="inline-flex items-center justify-center h-11 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
               >
                 Get Early Access
               </a>
@@ -128,7 +128,7 @@ export function Experiences() {
               </p>
               <a
                 href="/live/new-orleans"
-                className="inline-flex items-center justify-center h-11 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
+                className="inline-flex items-center justify-center h-11 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
               >
                 Get Early Access
               </a>
@@ -171,7 +171,7 @@ export function Experiences() {
                 </p>
                 <a
                   href="/events"
-                  className="inline-flex items-center justify-center h-11 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
+                  className="inline-flex items-center justify-center h-11 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
                 >
                   Learn More
                 </a>

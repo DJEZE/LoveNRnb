@@ -35,7 +35,7 @@ export function OrderSuccessClient() {
       <div className="flex flex-col sm:flex-row gap-4 justify-center">
         <a
           href="/shop"
-          className="inline-flex items-center justify-center h-12 px-8 font-body text-xs font-bold uppercase tracking-[0.2em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
+          className="inline-flex items-center justify-center h-12 px-8 font-body text-xs font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
         >
           Keep Shopping
         </a>

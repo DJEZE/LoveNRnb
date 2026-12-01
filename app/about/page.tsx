@@ -129,7 +129,7 @@ export default function AboutPage() {
                   <p className="font-body text-base text-white/50 leading-relaxed mb-8">{description}</p>
                   <a
                     href={href}
-                    className="inline-flex items-center justify-center h-11 px-7 font-body text-xs font-semibold uppercase tracking-[0.15em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
+                    className="inline-flex items-center justify-center h-11 px-7 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
                   >
                     {cta}
                   </a>

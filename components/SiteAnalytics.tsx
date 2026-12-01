@@ -16,7 +16,7 @@ export function SiteAnalytics() {
     <>
       <Script src="https://cdn.amplitude.com/script/b62c1eec1c46d2963a218a94de0163ea.js" strategy="afterInteractive" />
       <Script id="amplitude-init" strategy="afterInteractive">{`
-        window.amplitude.init("b62c1eec1c46d2963a218a94de0163ea", undefined, {
+        window.amplitude && window.amplitude.init("b62c1eec1c46d2963a218a94de0163ea", undefined, {
           autocapture: {
             attribution: true,
             pageViews: true,

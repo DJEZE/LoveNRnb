@@ -188,7 +188,7 @@ export function ProductDetailClient({ product }: Props) {
             href={product.metadata.payment_link}
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full flex items-center justify-center gap-2 h-14 font-body text-sm font-bold uppercase tracking-[0.2em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
+            className="w-full flex items-center justify-center gap-2 h-14 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
           >
             <ShoppingBag size={16} /> Buy Now
           </a>
@@ -200,7 +200,7 @@ export function ProductDetailClient({ product }: Props) {
           <button
             onClick={handleAddToCart}
             className={`w-full flex items-center justify-center gap-2 h-14 font-body text-sm font-bold uppercase tracking-[0.2em] transition-all duration-200 ${
-              added ? 'bg-white text-black' : 'text-black bg-gold hover:bg-gold-light'
+              added ? 'bg-white text-black' : 'text-white bg-gold hover:bg-gold-light'
             }`}
           >
             {added ? <><Check size={16} /> Added to Cart</> : <><ShoppingBag size={16} /> Add to Cart</>}

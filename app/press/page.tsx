@@ -18,7 +18,7 @@ export default function PressPage() {
             href="https://posh.vip/e/lovenrnb-festival"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center h-9 px-5 font-body text-xs font-semibold uppercase tracking-[0.15em] text-black bg-gold hover:bg-gold-light transition-colors"
+            className="inline-flex items-center h-9 px-5 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors"
           >
             Get Tickets
           </a>
@@ -120,7 +120,7 @@ export default function PressPage() {
             <div className="w-full h-px bg-white/10 mb-8" />
             <a
               href="mailto:press@lovenrnb.com"
-              className="inline-flex items-center h-12 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
+              className="inline-flex items-center h-12 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
             >
               Apply at press@lovenrnb.com
             </a>

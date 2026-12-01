@@ -47,7 +47,7 @@ export function FinalCTA() {
             href="https://posh.vip/e/lovenrnb-festival"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center justify-center h-16 px-14 font-body text-sm font-bold uppercase tracking-[0.25em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
+            className="inline-flex items-center justify-center h-16 px-14 font-body text-sm font-bold uppercase tracking-[0.25em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
           >
             Get Your Tickets Now
           </a>

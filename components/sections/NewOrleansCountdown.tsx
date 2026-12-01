@@ -45,9 +45,10 @@ interface Props {
 }
 
 export function NewOrleansCountdown({ showCountdownOnly, showFormOnly }: Props) {
-  const [timeLeft, setTimeLeft] = useState<TimeLeft>(getTimeLeft())
+  const [timeLeft, setTimeLeft] = useState<TimeLeft>({ days: 0, hours: 0, minutes: 0, seconds: 0 })
 
   useEffect(() => {
+    setTimeLeft(getTimeLeft())
     const id = setInterval(() => setTimeLeft(getTimeLeft()), 1000)
     return () => clearInterval(id)
   }, [])
@@ -70,7 +71,7 @@ export function NewOrleansCountdown({ showCountdownOnly, showFormOnly }: Props) 
         href="https://laylo.com/lovenrnb_/OmnUoi"
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex items-center justify-center gap-2 w-full h-14 font-body text-sm font-bold uppercase tracking-[0.2em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
+        className="inline-flex items-center justify-center gap-2 w-full h-14 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
       >
         Get Early Access <ArrowUpRight size={16} />
       </a>

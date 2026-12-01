@@ -95,7 +95,7 @@ export default function LivePage() {
               </div>
               <a
                 href="/live/charlotte"
-                className="inline-flex items-center justify-center h-9 px-6 font-body text-xs font-semibold uppercase tracking-[0.15em] text-black bg-gold hover:bg-gold-light transition-colors duration-200 flex-shrink-0"
+                className="inline-flex items-center justify-center h-9 px-6 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200 flex-shrink-0"
               >
                 Get Early Access
               </a>
@@ -179,7 +179,7 @@ export default function LivePage() {
                   <p className="font-body text-sm text-white/45 leading-relaxed mb-6">{description}</p>
                   <a
                     href={href}
-                    className="inline-flex items-center justify-center h-10 px-6 font-body text-xs font-semibold uppercase tracking-[0.15em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
+                    className="inline-flex items-center justify-center h-10 px-6 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
                   >
                     Get Early Access
                   </a>
@@ -230,7 +230,7 @@ export default function LivePage() {
                     href="https://laylo.com/lovenrnb_/X16P9f"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center h-11 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-black bg-gold hover:bg-gold-light transition-colors duration-200"
+                    className="inline-flex items-center justify-center h-11 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
                   >
                     Get Notified
                   </a>

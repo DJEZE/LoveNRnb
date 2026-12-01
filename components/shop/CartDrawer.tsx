@@ -69,8 +69,8 @@ export function CartDrawer() {
               </span>
             )}
           </div>
-          <button onClick={closeCart} className="text-white/40 hover:text-white transition-colors p-1">
-            <X size={20} />
+          <button onClick={closeCart} aria-label="Close cart" className="text-white/40 hover:text-white transition-colors p-1">
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
 
@@ -180,7 +180,7 @@ export function CartDrawer() {
             <button
               onClick={handleCheckout}
               disabled={loading}
-              className="w-full flex items-center justify-center gap-2 h-14 font-body text-sm font-bold uppercase tracking-[0.2em] text-black bg-gold hover:bg-gold-light disabled:opacity-60 disabled:cursor-not-allowed transition-colors duration-200"
+              className="w-full flex items-center justify-center gap-2 h-14 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light disabled:opacity-60 disabled:cursor-not-allowed transition-colors duration-200"
             >
               {loading ? (
                 <><Loader2 size={16} className="animate-spin" /> Processing…</>
