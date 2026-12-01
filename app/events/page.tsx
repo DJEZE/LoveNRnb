@@ -263,6 +263,28 @@ export default function EventsPage() {
                 </div>
 
                 <div className="border-t border-white/10" />
+
+                {/* Sample event link — visible on dev and Vercel preview, hidden on production */}
+                {(process.env.VERCEL_ENV === 'preview' || process.env.NODE_ENV === 'development') && (
+                  <div className="border-t border-white/10 py-6">
+                    <div className="flex items-start justify-between gap-6">
+                      <div>
+                        <p className="font-body text-2xs text-white/20 uppercase tracking-[0.2em] mb-2">
+                          Dev Preview
+                        </p>
+                        <h3
+                          className="font-display font-black uppercase text-white/40 leading-none mb-3"
+                          style={{ fontSize: 'clamp(1rem, 2vw, 1.5rem)', letterSpacing: '-0.02em' }}
+                        >
+                          Sample Event
+                        </h3>
+                        <a href="/buy/sample-example-hall" className="font-body text-xs text-white/30 uppercase tracking-[0.15em] hover:text-white/60 transition-colors">
+                          Test Checkout →
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </AnimatedSection>
           </div>

@@ -64,12 +64,8 @@ export default async function BuyEventPage({
     )
   } catch (error) {
     if (error instanceof ConfigError) {
-      return (
-        <main className="bg-black min-h-screen text-white p-8">
-          <h1 className="font-display text-3xl mb-4">Ticket checkout is not configured</h1>
-          <p className="font-body">{error.message}</p>
-        </main>
-      )
+      console.error('[buy/page] checkout not configured:', error.message)
+      notFound()
     }
     throw error
   }
