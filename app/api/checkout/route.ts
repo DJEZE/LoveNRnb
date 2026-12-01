@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
+import { getStripe } from '@/lib/shop'
 
 // ---------------------------------------------------------------------------
 // POST /api/checkout
@@ -11,10 +12,6 @@ import Stripe from 'stripe'
 //
 // Body: { priceId: string }   — the Stripe Price ID for the selected tier
 // ---------------------------------------------------------------------------
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY ?? '', {
-  apiVersion: '2024-06-20',
-})
 
 export async function POST(req: NextRequest) {
   const { priceId } = await req.json()
@@ -31,6 +28,7 @@ export async function POST(req: NextRequest) {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://lovenrnb.com'
 
   try {
+    const stripe = getStripe()
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
       line_items: [{ price: priceId, quantity: 1 }],
@@ -38,8 +36,10 @@ export async function POST(req: NextRequest) {
       cancel_url: `${siteUrl}/tickets?canceled=1`,
       billing_address_collection: 'required',
       phone_number_collection: { enabled: true },
+      // This legacy route already limited methods. The cast keeps that request
+      // compiling on the current SDK. Ticket checkout does not send this field.
       payment_method_types: ['card', 'afterpay_clearpay', 'klarna'],
-    })
+    } as Stripe.Checkout.SessionCreateParams)
 
     return NextResponse.json({ url: session.url })
   } catch (err) {

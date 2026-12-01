@@ -1,6 +1,18 @@
 
 
 const nextConfig = {
+  async headers() {
+    const privateHeaders = [
+      { key: 'Referrer-Policy', value: 'no-referrer' },
+      { key: 'X-Robots-Tag', value: 'noindex' },
+    ]
+    return [
+      { source: '/buy', headers: privateHeaders },
+      { source: '/buy/:path*', headers: privateHeaders },
+      { source: '/pass', headers: privateHeaders },
+      { source: '/pass/:path*', headers: privateHeaders },
+    ]
+  },
   images: {
     remotePatterns: [
       {

@@ -4,32 +4,44 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "sh -c 'DATABASE_URL=\"${DATABASE_URL:-postgresql://placeholder:placeholder@127.0.0.1:5432/placeholder}\" DIRECT_URL=\"${DIRECT_URL:-postgresql://placeholder:placeholder@127.0.0.1:5432/placeholder}\" prisma generate' && next build",
+    "postinstall": "sh -c 'DATABASE_URL=\"${DATABASE_URL:-postgresql://placeholder:placeholder@127.0.0.1:5432/placeholder}\" DIRECT_URL=\"${DIRECT_URL:-postgresql://placeholder:placeholder@127.0.0.1:5432/placeholder}\" prisma generate'",
     "start": "next start",
     "lint": "next lint",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "test:tickets": "node --import tsx --test --test-concurrency=1 tests/tickets/*.test.ts",
+    "db:seed-sample": "tsx prisma/seed.ts"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
+    "@prisma/client": "^6.19.3",
     "@tailwindcss/forms": "^0.5.7",
     "clsx": "^2.1.1",
     "date-fns": "^3.6.0",
     "framer-motion": "^11.3.24",
+    "jose": "^6.2.19",
     "lucide-react": "^0.426.0",
     "next": "14.2.35",
+    "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-hook-form": "^7.52.2",
-    "stripe": "^16.0.0"
+    "stripe": "^23.2.0"
   },
   "devDependencies": {
     "@types/node": "^20.14.14",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
     "autoprefixer": "^10.4.20",
     "eslint": "^8.57.0",
     "eslint-config-next": "14.2.35",
     "postcss": "^8.4.41",
+    "prisma": "^6.19.3",
     "tailwindcss": "^3.4.7",
+    "tsx": "^4.23.15",
     "typescript": "^5.5.4"
   }
 }

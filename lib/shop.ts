@@ -30,10 +30,12 @@ export interface CartItem {
   quantity: number
 }
 
-function getStripe(): Stripe {
+export function getStripe(): Stripe {
   const key = process.env.STRIPE_SECRET_KEY
   if (!key) throw new Error('Missing STRIPE_SECRET_KEY')
-  return new Stripe(key, { apiVersion: '2024-06-20' })
+  // Shirt checkout keeps sending the API version it already used.
+  // Ticket checkout has its own client on the current Stripe API version.
+  return new Stripe(key, { apiVersion: '2024-06-20' as Stripe.LatestApiVersion })
 }
 
 function parseList(value: string | undefined): string[] {

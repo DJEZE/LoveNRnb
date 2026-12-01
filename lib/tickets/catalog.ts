@@ -1,0 +1,195 @@
+import { formatWhen } from './money'
+import { getPrisma } from './db'
+import { lockTicketType, releaseSignaledHolds } from './inventory'
+
+const publicEventWhere = {
+  status: 'published' as const,
+  confirmation: 'founder_confirmed' as const,
+}
+
+export type PublicTier = {
+  id: string
+  name: string
+  priceCents: number
+  currency: string
+  admits: number
+  minPerOrder: number
+  maxPerOrder: number
+  remaining: number
+  onSale: boolean
+  reason: string | null
+  selectable: number
+}
+
+export type PublicEvent = {
+  id: string
+  slug: string
+  name: string
+  description: string
+  agePolicy: string
+  heroImageUrl: string | null
+  isSample: boolean
+  salesMode: string
+  startsAt: string
+  endsAt: string | null
+  doorsAt: string
+  doorsLabel: string
+  showLabel: string
+  venue: {
+    name: string
+    address: string
+    city: string
+    state: string
+    postalCode: string
+    timezone: string
+  }
+  tiers: PublicTier[]
+}
+
+type TierRow = {
+  id: string
+  name: string
+  priceCents: number
+  currency: string
+  admits: number
+  minPerOrder: number
+  maxPerOrder: number
+  inventoryCap: number
+  soldCount: number
+  saleStartsAt: Date | null
+  saleEndsAt: Date | null
+  presaleOnly: boolean
+  isActive: boolean
+  sortOrder: number
+}
+
+function presentTier(tier: TierRow, held: number, timeZone: string, now: Date): PublicTier | null {
+  if (!tier.isActive || tier.presaleOnly) return null
+  const remaining = Math.max(0, tier.inventoryCap - tier.soldCount - held)
+  if (tier.saleStartsAt && tier.saleStartsAt > now) {
+    return {
+      ...base(tier, remaining),
+      onSale: false,
+      reason: `Sale starts ${formatWhen(tier.saleStartsAt, timeZone)}`,
+      selectable: 0,
+    }
+  }
+  if (tier.saleEndsAt && tier.saleEndsAt <= now) {
+    return { ...base(tier, remaining), onSale: false, reason: 'Sale ended', selectable: 0 }
+  }
+  if (remaining <= 0) {
+    return { ...base(tier, 0), onSale: false, reason: 'Sold out', selectable: 0 }
+  }
+  const selectable = Math.min(tier.maxPerOrder, Math.floor(remaining / Math.max(tier.admits, 1)))
+  if (selectable < tier.minPerOrder) {
+    return { ...base(tier, remaining), onSale: false, reason: 'Not enough left for an order', selectable: 0 }
+  }
+  return { ...base(tier, remaining), onSale: true, reason: null, selectable }
+}
+
+function base(tier: TierRow, remaining: number) {
+  return {
+    id: tier.id,
+    name: tier.name,
+    priceCents: tier.priceCents,
+    currency: tier.currency,
+    admits: tier.admits,
+    minPerOrder: tier.minPerOrder,
+    maxPerOrder: tier.maxPerOrder,
+    remaining,
+  }
+}
+
+async function sweepEvent(eventId: string): Promise<void> {
+  const prisma = getPrisma()
+  const tiers = await prisma.ticketType.findMany({
+    where: { eventId },
+    select: { id: true },
+  })
+  for (const tier of tiers) {
+    await prisma.$transaction(async (tx) => {
+      await lockTicketType(tx, tier.id)
+      await releaseSignaledHolds(tx, tier.id)
+    })
+  }
+}
+
+function toPublicEvent(
+  event: {
+    id: string
+    slug: string
+    name: string
+    description: string
+    agePolicy: string
+    heroImageUrl: string | null
+    isSample: boolean
+    salesMode: string
+    startsAt: Date
+    endsAt: Date | null
+    doorsAt: Date
+    venue: PublicEvent['venue']
+    ticketTypes: TierRow[]
+  },
+  heldByTier: Map<string, number>,
+  now: Date,
+): PublicEvent {
+  const tiers = event.ticketTypes
+    .slice()
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((tier) => presentTier(tier, heldByTier.get(tier.id) ?? 0, event.venue.timezone, now))
+    .filter((tier): tier is PublicTier => tier !== null)
+
+  return {
+    id: event.id,
+    slug: event.slug,
+    name: event.name,
+    description: event.description,
+    agePolicy: event.agePolicy,
+    heroImageUrl: event.heroImageUrl,
+    isSample: event.isSample,
+    salesMode: event.salesMode,
+    startsAt: event.startsAt.toISOString(),
+    endsAt: event.endsAt?.toISOString() ?? null,
+    doorsAt: event.doorsAt.toISOString(),
+    doorsLabel: formatWhen(event.doorsAt, event.venue.timezone),
+    showLabel: formatWhen(event.startsAt, event.venue.timezone),
+    venue: event.venue,
+    tiers,
+  }
+}
+
+export async function listPublicEvents(now = new Date()): Promise<PublicEvent[]> {
+  const prisma = getPrisma()
+  const events = await prisma.event.findMany({
+    where: publicEventWhere,
+    include: { venue: true, ticketTypes: true },
+    orderBy: { startsAt: 'asc' },
+  })
+  for (const event of events) {
+    await sweepEvent(event.id)
+  }
+  const holds = await prisma.inventoryHold.groupBy({
+    by: ['ticketTypeId'],
+    where: { status: 'active', ticketType: { event: publicEventWhere } },
+    _sum: { admissions: true },
+  })
+  const heldByTier = new Map(holds.map((row) => [row.ticketTypeId, row._sum.admissions ?? 0]))
+  return events.map((event) => toPublicEvent(event, heldByTier, now))
+}
+
+export async function getPublicEventBySlug(slug: string, now = new Date()): Promise<PublicEvent | null> {
+  const prisma = getPrisma()
+  const event = await prisma.event.findFirst({
+    where: { slug, ...publicEventWhere },
+    include: { venue: true, ticketTypes: true },
+  })
+  if (!event) return null
+  await sweepEvent(event.id)
+  const holds = await prisma.inventoryHold.groupBy({
+    by: ['ticketTypeId'],
+    where: { status: 'active', ticketType: { eventId: event.id } },
+    _sum: { admissions: true },
+  })
+  const heldByTier = new Map(holds.map((row) => [row.ticketTypeId, row._sum.admissions ?? 0]))
+  return toPublicEvent(event, heldByTier, now)
+}
