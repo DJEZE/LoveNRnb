@@ -18,6 +18,13 @@ const MARKETS_2027 = [
     href: '/live/new-orleans',
     description: "The city that runs on music. We're bringing LoveNRnB energy to the culture capital of the South.",
   },
+  {
+    city: 'Austin',
+    state: 'TX',
+    status: 'Apr 17, 2027',
+    href: '/live/austin',
+    description: 'US vs. UK R&B. Two cultures, two sounds, one unforgettable night at Rivere in Austin.',
+  },
 ]
 
 const FORMAT = [
@@ -75,13 +82,19 @@ export default function LivePage() {
                   <span className="font-body text-2xs text-gold uppercase tracking-[0.2em]">Just Announced</span>
                 </div>
                 <p className="font-body text-sm text-white/70">
-                  <span className="font-semibold text-white">LoveNRnB Live: New Orleans</span>
+                  <span className="font-semibold text-white">New Orleans</span>
                   <span className="text-white/40 mx-2">·</span>
-                  February 27, 2027
+                  Feb 27
+                  <span className="text-white/20 mx-3 hidden sm:inline">|</span>
+                </p>
+                <p className="font-body text-sm text-white/70 hidden sm:block">
+                  <span className="font-semibold text-white">Austin</span>
+                  <span className="text-white/40 mx-2">·</span>
+                  Apr 17, 2027
                 </p>
               </div>
               <a
-                href="/live/new-orleans"
+                href="/live/austin"
                 className="inline-flex items-center justify-center h-9 px-6 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200 flex-shrink-0"
               >
                 Get Early Access
@@ -104,7 +117,7 @@ export default function LivePage() {
                     Think intimate venue, top tier sound, R&amp;B artists performing live alongside DJ sets that keep the energy going all night.
                   </p>
                   <p>
-                    After proving the concept in Houston, we&apos;re taking it on the road. First stop: New Orleans, Feb 27, 2027. More cities to be announced.
+                    After proving the concept in Houston, we&apos;re taking it on the road. New Orleans, Feb 27. Austin, April 17, 2027. More cities to be announced.
                   </p>
                 </div>
               </AnimatedSection>
@@ -149,7 +162,7 @@ export default function LivePage() {
             </AnimatedSection>
 
             <div className="w-full h-px bg-white/10 mb-0" />
-            <div className="grid grid-cols-1 max-w-xl gap-px bg-white/10">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-px bg-white/10">
               {MARKETS_2027.map(({ city, state, status, href, description }) => (
                 <div key={city} className="bg-black p-10 lg:p-12 border border-gold/30 relative">
                   <div className="inline-flex items-center gap-2 border border-gold/40 px-3 py-1.5 mb-5">
