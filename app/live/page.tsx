@@ -23,7 +23,7 @@ const MARKETS_2027 = [
     state: 'TX',
     status: 'Apr 17, 2027',
     href: '/live/austin',
-    description: 'US vs. UK R&B. Two cultures, two sounds, one unforgettable night at Rivere in Austin.',
+    description: 'US vs. UK R&B. Two cultures, two sounds, one unforgettable night at Riviere in Austin.',
   },
 ]
 
