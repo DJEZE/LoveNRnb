@@ -94,7 +94,7 @@ export function Experiences() {
                 The Valentine&apos;s<br />Experience
               </h3>
               <p className="font-body text-base text-white/50 leading-relaxed mb-3">
-                DJ sets curated in the spirit of KWN and Summer Walker. SZA, Kehlani, Bryson Tiller, PARTYNEXTDOOR and more. 500 guests. Houston.
+                DJ sets curated in the spirit of KWN and Summer Walker. SZA, Kehlani, Bryson Tiller, PARTYNEXTDOOR and more. Houston.
               </p>
               <p className="font-body text-xs text-white/25 uppercase tracking-[0.15em] mb-8">VIP Seating Available · DJ-Led Experience</p>
               <a
