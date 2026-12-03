@@ -149,6 +149,57 @@ export default function EventsPage() {
           <div className="w-full h-px bg-white/10" />
         </section>
 
+        {/* ── Austin Feature Card ── */}
+        <section className="bg-black">
+          <div className="container mx-auto px-6 py-16 lg:py-20">
+            <div className="max-w-3xl mx-auto">
+              <AnimatedSection>
+                <div
+                  className="relative overflow-hidden border border-gold/30 p-8 lg:p-10"
+                  style={{
+                    background: 'radial-gradient(ellipse 80% 70% at 80% 50%, rgba(204,0,0,0.12) 0%, rgba(140,0,0,0.04) 55%, transparent 75%), #0a0a0a',
+                  }}
+                >
+                  <div className="absolute right-0 top-0 bottom-0 flex items-center pr-6 pointer-events-none select-none" aria-hidden="true">
+                    <span className="font-display font-black uppercase text-white/[0.04] leading-none hidden lg:block" style={{ fontSize: 'clamp(4rem, 9vw, 8rem)', letterSpacing: '-0.04em' }}>
+                      APR<br />17
+                    </span>
+                  </div>
+                  <div className="relative z-10">
+                    <div className="inline-flex items-center gap-2 border border-gold/40 px-3 py-1.5 mb-6">
+                      <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse flex-shrink-0" />
+                      <span className="font-body text-2xs text-gold uppercase tracking-[0.2em]">Just Announced</span>
+                    </div>
+                    <p className="font-body text-2xs text-gold/60 uppercase tracking-[0.3em] mb-3">
+                      LoveNRnB Live · Austin, Texas · Rivere
+                    </p>
+                    <h2
+                      className="font-display font-black uppercase text-white leading-none mb-3"
+                      style={{ fontSize: 'clamp(2.5rem, 6vw, 5rem)', letterSpacing: '-0.03em' }}
+                    >
+                      US vs. UK<br /><span className="text-gold">R&amp;B.</span>
+                    </h2>
+                    <p className="font-body text-base text-white/50 leading-relaxed mb-3 max-w-md">
+                      Two cultures. Two sounds. One unforgettable night. April 17, 2027 at Rivere, Austin.
+                    </p>
+                    <p className="font-body text-xs text-white/30 uppercase tracking-[0.15em] mb-8">
+                      Special Guest To Be Announced
+                    </p>
+                    <a
+                      href="/live/austin"
+                      className="inline-flex items-center justify-center px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
+                      style={{ height: '52px' }}
+                    >
+                      Get Early Access
+                    </a>
+                  </div>
+                </div>
+              </AnimatedSection>
+            </div>
+          </div>
+          <div className="w-full h-px bg-white/10" />
+        </section>
+
         {/* ── SXSW 2027 ── */}
         <section className="bg-black">
           <div className="container mx-auto px-6 py-16 lg:py-24">
