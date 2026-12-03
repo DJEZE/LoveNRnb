@@ -32,8 +32,8 @@ export const metadata: Metadata = {
 const DETAILS = [
   { label: 'Date', value: 'Friday, February 12, 2027' },
   { label: 'City', value: 'Houston, TX' },
-  { label: 'Capacity', value: '500 Guests' },
   { label: 'Format', value: 'DJ-Led Experience' },
+  { label: 'Vibe', value: 'Intimate R&B Night' },
 ]
 
 const SOUNDS = [
@@ -100,7 +100,7 @@ export default function ValentinesPage() {
               </p>
 
               <p className="font-body text-base lg:text-lg text-white/55 max-w-2xl leading-relaxed mb-14">
-                Valentine&apos;s weekend in Houston. 500 guests. DJ sets curated in the spirit of KWN and Summer Walker,
+                Valentine&apos;s weekend in Houston. DJ sets curated in the spirit of KWN and Summer Walker,
                 with music from SZA, Kehlani, Bryson Tiller, PARTYNEXTDOOR and more.
                 An atmosphere built for the music.
               </p>
@@ -193,7 +193,7 @@ export default function ValentinesPage() {
                 </h2>
                 <div className="space-y-5 font-body text-base text-white/50 leading-relaxed">
                   <p>
-                    500 guests. One room. R&amp;B all night.
+                    One room. R&amp;B all night.
                     This is LoveNRnB the way it was built — an atmosphere where the music is the event.
                   </p>
                   <p>
@@ -211,8 +211,7 @@ export default function ValentinesPage() {
                 <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-6">What to Expect</p>
                 <div className="space-y-0 border-t border-white/10">
                   {[
-                    { label: 'Intimate Venue', desc: 'A curated space built for 500 — no bad spots, no wasted room.' },
-                    { label: 'Ladies BOGO', desc: 'Buy one ticket, bring your person. Valid on select admission tiers.' },
+                    { label: 'Intimate Venue', desc: 'A curated space — no bad spots, no wasted room.' },
                     { label: 'Reserved VIP Seating', desc: 'Elevated experience with reserved tables and premium positioning.' },
                     { label: 'DJ-Led From Start to Finish', desc: 'No breaks in the music. The set runs all night.' },
                   ].map(({ label, desc }) => (
@@ -254,7 +253,7 @@ export default function ValentinesPage() {
                   Be in<br /><span className="text-gold">the Room.</span>
                 </h2>
                 <p className="font-body text-base text-white/50 leading-relaxed mb-10">
-                  500 guests. Houston, TX. Sign up for early access to tickets and event updates.
+                  Houston, TX. Sign up for early access to tickets and event updates.
                 </p>
                 <a
                   href="https://laylo.com/lovenrnb_/X16P9f"

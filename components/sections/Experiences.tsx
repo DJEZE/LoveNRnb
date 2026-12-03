@@ -96,7 +96,7 @@ export function Experiences() {
               <p className="font-body text-base text-white/50 leading-relaxed mb-3">
                 DJ sets curated in the spirit of KWN and Summer Walker. SZA, Kehlani, Bryson Tiller, PARTYNEXTDOOR and more. 500 guests. Houston.
               </p>
-              <p className="font-body text-xs text-white/25 uppercase tracking-[0.15em] mb-8">Ladies BOGO · VIP Seating Available</p>
+              <p className="font-body text-xs text-white/25 uppercase tracking-[0.15em] mb-8">VIP Seating Available · DJ-Led Experience</p>
               <a
                 href="/valentines"
                 className="inline-flex items-center justify-center h-11 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
