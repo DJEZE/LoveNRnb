@@ -239,7 +239,7 @@ export default function EventsPage() {
                       <span className="font-body text-2xs text-gold uppercase tracking-[0.2em]">Just Announced</span>
                     </div>
                     <p className="font-body text-2xs text-gold/60 uppercase tracking-[0.3em] mb-3">
-                      LoveNRnB Live · Austin, Texas · Riviere
+                      LoveNRnB Live · Austin, Texas · Rivere
                     </p>
                     <h2
                       className="font-display font-black uppercase text-white leading-none mb-3"
@@ -248,7 +248,7 @@ export default function EventsPage() {
                       US vs. UK<br /><span className="text-gold">R&amp;B.</span>
                     </h2>
                     <p className="font-body text-base text-white/50 leading-relaxed mb-3 max-w-md">
-                      Two cultures. Two sounds. One unforgettable night. April 17, 2027 at Riviere, Austin.
+                      Two cultures. Two sounds. One unforgettable night. April 17, 2027 at Rivere, Austin.
                     </p>
                     <p className="font-body text-xs text-white/30 uppercase tracking-[0.15em] mb-8">
                       Special Guest To Be Announced

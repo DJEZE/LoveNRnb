@@ -7,11 +7,11 @@ import { AnimatedSection } from '@/components/ui/AnimatedSection'
 export const metadata: Metadata = {
   title: 'LoveNRnB Live: US vs. UK R&B — Austin, April 17, 2027',
   description:
-    'LoveNRnB Live: US vs. UK R&B. April 17, 2027 at Riviere in Austin, TX. Two cultures. Two sounds. One unforgettable night. Special guest to be announced. Sign up for exclusive presale access.',
+    'LoveNRnB Live: US vs. UK R&B. April 17, 2027 at Rivere in Austin, TX. Two cultures. Two sounds. One unforgettable night. Special guest to be announced. Sign up for exclusive presale access.',
   openGraph: {
     title: 'LoveNRnB Live: US vs. UK R&B — Austin, April 17, 2027',
     description:
-      'April 17, 2027 · Riviere · Austin, TX. Two cultures. Two sounds. One unforgettable night. Special guest to be announced.',
+      'April 17, 2027 · Rivere · Austin, TX. Two cultures. Two sounds. One unforgettable night. Special guest to be announced.',
     images: [
       {
         url: '/images/hero-concert.jpg',
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'LoveNRnB Live: US vs. UK R&B · Austin, April 17',
-    description: 'Riviere · Austin, TX. Two cultures. Two sounds. Special guest to be announced.',
+    description: 'Rivere · Austin, TX. Two cultures. Two sounds. Special guest to be announced.',
     images: ['/images/hero-concert.jpg'],
   },
 }
@@ -89,7 +89,7 @@ export default function AustinPage() {
 
               <p className="font-body text-base lg:text-lg text-white/50 max-w-2xl leading-relaxed mb-14">
                 Experience the best of American and British R&amp;B through curated DJ sets,
-                immersive production and incredible energy. At Riviere in Austin, Texas.
+                immersive production and incredible energy. At Rivere in Austin, Texas.
               </p>
 
               <div className="flex flex-col sm:flex-row gap-4">
@@ -121,7 +121,7 @@ export default function AustinPage() {
               {[
                 { label: 'Date', value: 'April 17, 2027' },
                 { label: 'Day', value: 'Friday' },
-                { label: 'Venue', value: 'Riviere' },
+                { label: 'Venue', value: 'Rivere' },
                 { label: 'City', value: 'Austin, TX' },
               ].map(({ label, value }) => (
                 <div key={label} className="bg-black px-6 py-8 lg:px-10 lg:py-10">
@@ -225,7 +225,7 @@ export default function AustinPage() {
                   Get Early Access
                 </a>
                 <p className="font-body text-2xs text-white/20 mt-6">
-                  Riviere · Austin, TX · April 17, 2027
+                  Rivere · Austin, TX · April 17, 2027
                 </p>
               </AnimatedSection>
             </div>
