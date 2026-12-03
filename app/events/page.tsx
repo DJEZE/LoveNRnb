@@ -131,7 +131,7 @@ export default function EventsPage() {
                       New Orleans,<br /><span className="text-gold">Feb 27.</span>
                     </h2>
                     <p className="font-body text-base text-white/50 leading-relaxed mb-8 max-w-md">
-                      The Concert &amp; Party Experience comes to New Orleans. Early access registration is open now.
+                      The Concert &amp; Party Experience comes to New Orleans for a celebration of 2000s vs. 2010s R&amp;B featuring a special guest to be announced.
                     </p>
                     <a
                       href="/live/new-orleans"
