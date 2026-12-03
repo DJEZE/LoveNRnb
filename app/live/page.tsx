@@ -16,7 +16,7 @@ const MARKETS_2027 = [
     state: 'LA',
     status: 'Feb 27, 2027',
     href: '/live/new-orleans',
-    description: "The city that runs on music. We're bringing LoveNRnB energy to the culture capital of the South.",
+    description: "A celebration of 2000s vs. 2010s R&B with a special guest to be announced. The Concert & Party Experience comes to the culture capital of the South.",
   },
   {
     city: 'Austin',

@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'LoveNRnB Live: New Orleans — February 27, 2027',
     description:
-      "New Orleans, we're coming. LoveNRnB Live brings its Concert & Party Experience to New Orleans on February 27, 2027. Sign up for early access.",
+      "New Orleans, we're coming. A celebration of 2000s vs. 2010s R&B with a special guest to be announced. February 27, 2027. Sign up for early access.",
     images: [
       {
         url: '/images/hero-concert.jpg',
@@ -98,8 +98,8 @@ export default function NewOrleansPage() {
 
               {/* Body */}
               <p className="font-body text-base lg:text-lg text-white/55 max-w-2xl leading-relaxed mb-12">
-                LoveNRnB Live is bringing its signature Concert &amp; Party Experience to New Orleans on February 27, 2027.
-                A night dedicated to R&amp;B, culture, community and unforgettable live experiences.
+                The Concert &amp; Party Experience comes to New Orleans on February 27, 2027 for a celebration of 2000s vs. 2010s R&amp;B.
+                Special guest to be announced.
               </p>
 
               {/* CTAs */}
