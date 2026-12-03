@@ -8,17 +8,13 @@ import { SPONSORS } from '@/lib/data'
 
 export const metadata: Metadata = {
   title: 'Partnerships — LoveNRnB',
-  description: 'Partner with LoveNRnB — the R&B entertainment brand behind LoveNRnB Fest, LoveNRnB Live, and an official SXSW 2027 showcase. Sponsorships, artist bookings, and brand collaborations.',
+  description: 'Partner with LoveNRnB — the R&B entertainment brand behind LoveNRnB Fest, LoveNRnB Live, and an official SXSW 2027 showcase. Sponsorships and brand collaborations.',
 }
 
 const PARTNERSHIP_TYPES = [
   {
     title: 'Event Sponsorship',
     description: 'Get your brand in front of R&B music fans at LoveNRnB Fest, LoveNRnB Live tour stops, and our SXSW 2027 showcase.',
-  },
-  {
-    title: 'Artist Bookings',
-    description: 'Submit talent for LoveNRnB stages across Houston, the national Live tour, and our SXSW 2027 lineup.',
   },
   {
     title: 'Brand Collaborations',
