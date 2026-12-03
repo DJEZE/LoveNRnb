@@ -75,6 +75,38 @@ export function Experiences() {
           </motion.div>
         </StaggerContainer>
 
+        {/* Valentine's Experience Feature */}
+        <div className="mb-6">
+          <AnimatedSection>
+            <div
+              className="relative overflow-hidden border border-gold/40 p-10 lg:p-12"
+              style={{ background: 'radial-gradient(ellipse 100% 70% at 50% 40%, rgba(204,0,0,0.15) 0%, rgba(140,0,0,0.05) 55%, transparent 80%)' }}
+            >
+              <div className="inline-flex items-center gap-2 border border-gold/40 px-4 py-2 mb-8">
+                <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse flex-shrink-0" />
+                <span className="font-body text-2xs text-gold uppercase tracking-[0.25em]">Houston · Valentine&apos;s Weekend</span>
+              </div>
+              <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-3">Houston, Texas · February 12, 2027</p>
+              <h3
+                className="font-display font-black uppercase text-white leading-none mb-5"
+                style={{ fontSize: 'clamp(2rem, 4vw, 4rem)', letterSpacing: '-0.03em' }}
+              >
+                The Valentine&apos;s<br />Experience
+              </h3>
+              <p className="font-body text-base text-white/50 leading-relaxed mb-3">
+                DJ sets curated in the spirit of KWN and Summer Walker. SZA, Kehlani, Bryson Tiller, PARTYNEXTDOOR and more. 500 guests. Houston.
+              </p>
+              <p className="font-body text-xs text-white/25 uppercase tracking-[0.15em] mb-8">Ladies BOGO · VIP Seating Available</p>
+              <a
+                href="/valentines"
+                className="inline-flex items-center justify-center h-11 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
+              >
+                Get Early Access
+              </a>
+            </div>
+          </AnimatedSection>
+        </div>
+
         {/* New Orleans Feature */}
         <div className="mb-12 lg:mb-16">
           <AnimatedSection>
