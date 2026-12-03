@@ -78,7 +78,7 @@ export default function EventsPage() {
                       featuring the sounds of SZA, Kehlani, Bryson Tiller, PARTYNEXTDOOR and more.
                     </p>
                     <p className="font-body text-xs text-white/30 uppercase tracking-[0.15em] mb-8">
-                      500 Guests · Ladies BOGO · VIP Seating Available
+                      VIP Seating Available · DJ-Led Experience
                     </p>
                     <a
                       href="/valentines"
