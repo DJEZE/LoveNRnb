@@ -178,6 +178,41 @@ export default function ValentinesPage() {
           <div className="w-full h-px bg-white/10" />
         </section>
 
+        {/* ── Photo Gallery ── */}
+        <section className="bg-black">
+          <div className="container mx-auto px-6 py-16 lg:py-20">
+            <AnimatedSection>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="relative aspect-[3/4] overflow-hidden">
+                  <Image
+                    src="/images/valentines-selfie.jpg"
+                    alt="Guests at a LoveNRnB event"
+                    fill
+                    className="object-cover object-center"
+                  />
+                </div>
+                <div className="relative aspect-[3/4] overflow-hidden md:mt-8">
+                  <Image
+                    src="/images/valentines-crowd.jpg"
+                    alt="Guests at a LoveNRnB event"
+                    fill
+                    className="object-cover object-center"
+                  />
+                </div>
+                <div className="relative aspect-[3/4] overflow-hidden">
+                  <Image
+                    src="/images/valentines-red-dress.jpg"
+                    alt="Guest at a LoveNRnB event"
+                    fill
+                    className="object-cover object-center"
+                  />
+                </div>
+              </div>
+            </AnimatedSection>
+          </div>
+          <div className="w-full h-px bg-white/10" />
+        </section>
+
         {/* ── Experience Details ── */}
         <section className="bg-black">
           <div className="container mx-auto px-6 py-20 lg:py-28">
