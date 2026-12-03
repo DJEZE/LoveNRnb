@@ -107,12 +107,12 @@ export default function ValentinesPage() {
 
               <div className="flex flex-col sm:flex-row gap-4">
                 <a
-                  href="https://laylo.com/lovenrnb_/X16P9f"
+                  href="https://posh.vip/e/lovenrnb-the-valentines-experience"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center h-14 px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
                 >
-                  Get Early Access
+                  Get Tickets
                 </a>
                 <a
                   href="/events"
@@ -288,15 +288,15 @@ export default function ValentinesPage() {
                   Be in<br /><span className="text-gold">the Room.</span>
                 </h2>
                 <p className="font-body text-base text-white/50 leading-relaxed mb-10">
-                  Houston, TX. Sign up for early access to tickets and event updates.
+                  Houston, TX. Tickets available now via Posh.
                 </p>
                 <a
-                  href="https://laylo.com/lovenrnb_/X16P9f"
+                  href="https://posh.vip/e/lovenrnb-the-valentines-experience"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center h-14 px-14 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
                 >
-                  Get Early Access
+                  Get Tickets
                 </a>
                 <p className="font-body text-2xs text-white/20 mt-6">
                   Venue and full event details to be announced · 21+ · Houston, TX
