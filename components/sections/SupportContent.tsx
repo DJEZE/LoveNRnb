@@ -543,7 +543,7 @@ export function SupportContent() {
                   festival forward.
                 </p>
                 <p>
-                  That support can go toward things like artist bookings, production, marketing,
+                  That support can go toward things like production, marketing,
                   infrastructure, guest experience, staffing, and everything else it takes to put on
                   a festival at this level.
                 </p>

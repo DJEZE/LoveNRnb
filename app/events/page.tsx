@@ -202,7 +202,7 @@ export default function EventsPage() {
                   Sponsorship &amp; Partnership Opportunities
                 </p>
                 <p className="font-body text-sm text-white/50 leading-relaxed mb-6">
-                  Interested in partnering with LoveNRnB at SXSW 2027? For sponsorships, artist submissions, brand partnerships, and general inquiries:
+                  Interested in partnering with LoveNRnB at SXSW 2027? For sponsorships, brand partnerships, and general inquiries:
                 </p>
                 <a
                   href="mailto:eze@lovenrnb.com"
