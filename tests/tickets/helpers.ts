@@ -115,6 +115,16 @@ export function fakePayments() {
       sessions.set(input.idempotencyKey, created)
       return created
     },
+    async createMultiCheckoutSession(input) {
+      const existing = sessions.get(input.idempotencyKey)
+      if (existing) return existing
+      const created = {
+        id: `cs_test_multi_${input.idempotencyKey.replace(/[^a-zA-Z0-9]/g, '').slice(0, 20)}`,
+        url: `https://checkout.stripe.test/multi/${input.idempotencyKey}`,
+      }
+      sessions.set(input.idempotencyKey, created)
+      return created
+    },
     async createRefund(input) {
       refunds.push(input)
       const existing = refundIds.get(input.idempotencyKey)
