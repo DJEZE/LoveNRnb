@@ -5,6 +5,7 @@ import { getPrisma, isUniqueConflict } from './db'
 import { heldAdmissions, lockTicketType, releaseSignaledHolds } from './inventory'
 import { consumeRateLimit } from './rate-limit'
 import { stripePayments, type TicketPayments } from './payments'
+import { checkoutBuyerMetadata } from './buyer'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const IDEMPOTENCY = /^[A-Za-z0-9_-]{8,200}$/
@@ -15,6 +16,9 @@ export type CheckoutInput = {
   name: string
   email: string
   phone?: string | null
+  firstName?: string | null
+  lastName?: string | null
+  gender?: string | null
   idempotencyKey: string
   rateSubject: string
 }
@@ -91,7 +95,13 @@ export async function createTicketCheckout(
     })
   if (!('hold' in reserved)) return reserved
 
-  return openStripeSession(reserved.hold, deps?.payments ?? stripePayments())
+  return openStripeSession(reserved.hold, deps?.payments ?? stripePayments(), checkoutBuyerMetadata({
+    name,
+    firstName: input.firstName,
+    lastName: input.lastName,
+    phone,
+    gender: input.gender,
+  }))
 }
 
 async function reserveHold(input: {
@@ -192,7 +202,7 @@ async function reserveHold(input: {
   }
 }
 
-async function openStripeSession(hold: HoldRecord, payments: TicketPayments): Promise<CheckoutResult> {
+async function openStripeSession(hold: HoldRecord, payments: TicketPayments, buyerMetadata: Record<string, string>): Promise<CheckoutResult> {
   const prisma = getPrisma()
   if (hold.checkoutUrl && hold.stripeCheckoutSessionId) return { ok: true, url: hold.checkoutUrl }
 
@@ -226,6 +236,7 @@ async function openStripeSession(hold: HoldRecord, payments: TicketPayments): Pr
         ticket_type_id: tier.id,
         quantity: String(hold.quantity),
         admissions: String(hold.admissions),
+        ...buyerMetadata,
       },
     })
     await prisma.inventoryHold.update({

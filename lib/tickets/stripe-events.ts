@@ -7,6 +7,7 @@ export type SessionSnapshot = {
   currency: string | null
   payment_intent: string | null
   metadata: Record<string, string>
+  customerName?: string | null
 }
 
 export type ChargeSnapshot = {
@@ -62,6 +63,7 @@ export function toTicketEvent(event: Stripe.Event): TicketWebhookEvent | null {
           currency: session.currency,
           payment_intent: idOf(session.payment_intent),
           metadata: session.metadata ?? {},
+          customerName: session.customer_details?.name ?? null,
         },
       }
     }

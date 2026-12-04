@@ -5,6 +5,7 @@ import { getPrisma, isUniqueConflict } from './db'
 import { heldAdmissions, lockTicketType, releaseSignaledHolds } from './inventory'
 import { consumeRateLimit } from './rate-limit'
 import { stripePayments, type TicketPayments } from './payments'
+import { checkoutBuyerMetadata } from './buyer'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const IDEMPOTENCY = /^[A-Za-z0-9_-]{8,200}$/
@@ -19,6 +20,9 @@ export type MultiCheckoutInput = {
   name: string
   email: string
   phone?: string | null
+  firstName?: string | null
+  lastName?: string | null
+  gender?: string | null
   idempotencyKey: string
   rateSubject: string
 }
@@ -124,7 +128,13 @@ export async function createMultiTicketCheckout(
     if (url) return { ok: true, url }
   }
 
-  return openMultiStripeSession(holds, deps?.payments ?? stripePayments())
+  return openMultiStripeSession(holds, deps?.payments ?? stripePayments(), checkoutBuyerMetadata({
+    name,
+    firstName: input.firstName,
+    lastName: input.lastName,
+    phone,
+    gender: input.gender,
+  }))
 }
 
 async function reserveSingleHold(input: {
@@ -215,7 +225,7 @@ async function reserveSingleHold(input: {
   }
 }
 
-async function openMultiStripeSession(holds: HoldRecord[], payments: TicketPayments): Promise<MultiCheckoutResult> {
+async function openMultiStripeSession(holds: HoldRecord[], payments: TicketPayments, buyerMetadata: Record<string, string>): Promise<MultiCheckoutResult> {
   const prisma = getPrisma()
   const holdIds = holds.map((h) => h.id)
 
@@ -258,6 +268,7 @@ async function openMultiStripeSession(holds: HoldRecord[], payments: TicketPayme
       metadata: {
         hold_ids: holdIds.join(','),
         event_id: event.id,
+        ...buyerMetadata,
       },
     })
 

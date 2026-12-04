@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { ConfigError } from '@/lib/tickets/config'
 import { createMultiTicketCheckout } from '@/lib/tickets/checkout-multi'
+import { parsePublicCheckout } from '@/lib/tickets/buyer'
 import { clientIp } from '@/lib/tickets/rate-limit'
 
 export const runtime = 'nodejs'
@@ -12,20 +13,27 @@ export async function POST(req: NextRequest) {
     const idempotencyKey = req.headers.get('idempotency-key') ?? ''
     const body = await req.json().catch(() => null) as {
       items?: { ticketTypeId: string; quantity: number }[]
-      name?: string
+      firstName?: string
+      lastName?: string
       email?: string
       phone?: string | null
+      gender?: string | null
     } | null
 
     if (!body || !Array.isArray(body.items) || body.items.length === 0) {
       return NextResponse.json({ error: 'Choose at least one ticket.' }, { status: 400 })
     }
+    const buyer = parsePublicCheckout(body)
+    if (!buyer.ok) return NextResponse.json({ error: buyer.error }, { status: 400 })
 
     const result = await createMultiTicketCheckout({
       items: body.items,
-      name: typeof body.name === 'string' ? body.name : '',
-      email: typeof body.email === 'string' ? body.email : '',
-      phone: typeof body.phone === 'string' ? body.phone : null,
+      name: buyer.buyer.name,
+      email: buyer.buyer.email,
+      phone: buyer.buyer.phone,
+      firstName: buyer.buyer.firstName,
+      lastName: buyer.buyer.lastName,
+      gender: buyer.buyer.gender,
       idempotencyKey,
       rateSubject,
     })
