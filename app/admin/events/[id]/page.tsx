@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { formatCents } from '@/lib/tickets/money'
 import { MultiImageUpload } from '@/components/admin/MultiImageUpload'
+import { LineupEditor } from '@/components/admin/LineupEditor'
 import { DEFAULT_TICKET_KIND, TICKET_KIND_LABELS, TICKET_KINDS, optionalText } from '@/lib/admin/tickets'
 import { AgeChoice } from '@/components/admin/AgeChoice'
 import { ageMinimumFromStored, type AgeMinimum } from '@/lib/tickets/age'
@@ -73,6 +74,7 @@ type Event = {
   scanOpensAt?: string | null
   ticketTypes: Tier[]
   ticketGroups?: TicketGroupRow[]
+  performers?: { id: string; name: string; role: string; photoUrl: string | null; linkUrl: string | null; sortOrder: number }[]
 }
 
 type Tab = 'details' | 'tickets' | 'orders' | 'analytics' | 'checkin'
@@ -151,7 +153,12 @@ export default function AdminEventPage() {
         ))}
       </div>
 
-      {tab === 'details' && <DetailsTab event={event} onSaved={setEvent} />}
+      {tab === 'details' && (
+        <>
+          <DetailsTab event={event} onSaved={setEvent} />
+          <LineupEditor eventId={id} initial={event.performers ?? []} />
+        </>
+      )}
       {tab === 'tickets' && (
         <TicketsTab
           eventId={id}

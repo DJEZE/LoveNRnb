@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import { formatWhen } from './money'
 import { publicVisible } from './visibility'
 import { ticketsInBundle } from './bundle'
+import { publicLineup, type PublicPerformer } from './performers'
 import { getPrisma } from './db'
 import { lockTicketType, releaseSignaledHolds } from './inventory'
 
@@ -64,6 +65,7 @@ export type PublicEvent = {
   }
   tiers: PublicTier[]
   groups: PublicTicketGroup[]
+  lineup: PublicPerformer[]
 }
 
 type TierRow = {
@@ -173,6 +175,14 @@ function toPublicEvent(
       sortOrder: number
       isHidden: boolean
     }[]
+    performers?: {
+      id: string
+      name: string
+      role: string
+      photoUrl: string | null
+      linkUrl: string | null
+      sortOrder: number
+    }[]
   },
   heldByTier: Map<string, number>,
   now: Date,
@@ -209,6 +219,7 @@ function toPublicEvent(
     venue: event.venue,
     tiers,
     groups: publicGroups(event.ticketGroups ?? [], tiers),
+    lineup: publicLineup(event.performers ?? []),
   }
 }
 
@@ -237,7 +248,7 @@ export async function listPublicEvents(now = new Date()): Promise<PublicEvent[]>
   const prisma = getPrisma()
   const events = await prisma.event.findMany({
     where: publicEventWhere,
-    include: { venue: true, ticketTypes: true, ticketGroups: { orderBy: { sortOrder: 'asc' } } },
+    include: { venue: true, ticketTypes: true, ticketGroups: { orderBy: { sortOrder: 'asc' } }, performers: { orderBy: { sortOrder: 'asc' } } },
     orderBy: { startsAt: 'asc' },
   })
   for (const event of events) {
@@ -256,7 +267,7 @@ export async function getPublicEventBySlug(slug: string, now = new Date()): Prom
   const prisma = getPrisma()
   const event = await prisma.event.findFirst({
     where: { slug, ...publicEventWhere },
-    include: { venue: true, ticketTypes: true, ticketGroups: { orderBy: { sortOrder: 'asc' } } },
+    include: { venue: true, ticketTypes: true, ticketGroups: { orderBy: { sortOrder: 'asc' } }, performers: { orderBy: { sortOrder: 'asc' } } },
   })
   if (!event) return null
   await sweepEvent(event.id)

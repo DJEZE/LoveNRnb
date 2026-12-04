@@ -12,7 +12,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
   const source = await getPrisma().event.findUnique({
     where: { id: params.id },
-    include: { ticketTypes: true },
+    include: { ticketTypes: true, performers: { orderBy: { sortOrder: 'asc' } } },
   })
   if (!source) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
@@ -74,6 +74,19 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         releasesAfterTypeId: null,
         promoCodeEligible: tt.promoCodeEligible,
       },
+    })
+  }
+
+  if (source.performers.length > 0) {
+    await getPrisma().eventPerformer.createMany({
+      data: source.performers.map((performer) => ({
+        eventId: newEvent.id,
+        name: performer.name,
+        role: performer.role,
+        photoUrl: performer.photoUrl,
+        linkUrl: performer.linkUrl,
+        sortOrder: performer.sortOrder,
+      })),
     })
   }
 
