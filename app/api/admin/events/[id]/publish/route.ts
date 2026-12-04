@@ -18,10 +18,10 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       ? { status: 'draft', salesMode: 'off', publishedAt: null }
       : {
           status: 'published',
-          confirmation: 'founder_confirmed',
           salesMode: 'onsale',
           publishedAt: new Date(),
         },
+    include: { venue: true, ticketTypes: { orderBy: { sortOrder: 'asc' } } },
   })
 
   return NextResponse.json(event)
