@@ -470,7 +470,7 @@ export default function NewEventPage() {
         <button
           id="create-event"
           type="submit"
-          disabled={pending}
+          disabled={pending || uploading}
           className="w-full bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-white font-semibold py-4 rounded-2xl text-sm uppercase tracking-wider transition-colors"
         >
           {pending ? 'Creating…' : 'Create event'}
