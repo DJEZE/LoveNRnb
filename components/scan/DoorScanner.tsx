@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import { decodeQrFromPixels } from '@/lib/scan/decode-qr'
 import { scanReasonLabel } from '@/lib/scan/reasons'
 import { formatWallTime } from '@/lib/tickets/zoned-time'
@@ -33,12 +34,14 @@ function barcodeDetector(): DetectorCtor | null {
 export function DoorScanner({
   title,
   backHref,
+  ordersHref,
   allowOverride = false,
   scanCutoffAt = null,
   timeZone = 'America/Chicago',
 }: {
   title: string
   backHref?: string
+  ordersHref?: string
   allowOverride?: boolean
   scanCutoffAt?: string | null
   timeZone?: string
@@ -208,10 +211,18 @@ export function DoorScanner({
         ) : (
           <div className="h-2 w-2 rounded-full bg-green-400" />
         )}
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="text-base font-semibold">{title}</h1>
           <p className="text-xs text-zinc-300" role="status">{status}</p>
         </div>
+        {ordersHref ? (
+          <Link
+            href={ordersHref}
+            className="inline-flex h-11 shrink-0 items-center rounded-full bg-white px-4 text-sm font-semibold text-black"
+          >
+            Orders
+          </Link>
+        ) : null}
       </div>
 
       {scanCutoffAt ? <CutoffBanner cutoffAt={scanCutoffAt} timeZone={timeZone} /> : null}
