@@ -3,12 +3,15 @@
 import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { MultiImageUpload } from '@/components/admin/MultiImageUpload'
+import { DEFAULT_TICKET_KIND, TICKET_KIND_LABELS, TICKET_KINDS, type TicketKindName } from '@/lib/admin/tickets'
 
-type Tier = { id: string; name: string; price: string }
+type Tier = { id: string; name: string; price: string; kind: TicketKindName }
 
 export default function NewEventPage() {
   const router = useRouter()
   const [pending, setPending] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const [founderConfirmed, setFounderConfirmed] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [images, setImages] = useState<string[]>([])
   const [name, setName] = useState('')
@@ -25,14 +28,22 @@ export default function NewEventPage() {
   const [venueState, setVenueState] = useState('')
   const [venuePostalCode, setVenuePostalCode] = useState('')
   const [venueTimezone, setVenueTimezone] = useState('America/Chicago')
-  const [tiers, setTiers] = useState<Tier[]>([{ id: '1', name: 'General Admission', price: '' }])
+  const [tiers, setTiers] = useState<Tier[]>([{ id: '1', name: 'General Admission', price: '', kind: DEFAULT_TICKET_KIND }])
 
   function addTier() {
-    setTiers((t) => [...t, { id: String(Date.now()), name: '', price: '' }])
+    setTiers((t) => [...t, { id: String(Date.now()), name: '', price: '', kind: DEFAULT_TICKET_KIND }])
   }
 
-  function updateTier(id: string, field: 'name' | 'price', value: string) {
-    setTiers((ts) => ts.map((t) => t.id === id ? { ...t, [field]: value } : t))
+  function updateTier(id: string, field: 'name' | 'price' | 'kind', value: string) {
+    setTiers((ts) => ts.map((tier) => {
+      if (tier.id !== id) return tier
+      if (field === 'kind') {
+        const kind = (TICKET_KINDS as readonly string[]).includes(value) ? value as TicketKindName : tier.kind
+        return { ...tier, kind }
+      }
+      if (field === 'price') return { ...tier, price: value }
+      return { ...tier, name: value }
+    }))
   }
 
   function removeTier(id: string) {
@@ -47,7 +58,16 @@ export default function NewEventPage() {
     e.preventDefault()
     if (!name.trim()) { setError('Event name is required'); return }
     if (!startsDate || !startsTime) { setError('Start date and time are required'); return }
-    if (!venueName.trim() || !venueCity.trim() || !venueState.trim()) { setError('Venue name, city, and state are required'); return }
+    if (!venueName.trim() || !venueAddress.trim() || !venueCity.trim() || !venueState.trim() || !venuePostalCode.trim()) {
+      setError('Venue name, street address, city, state, and ZIP code are required.')
+      return
+    }
+    const startedTiers = tiers.filter((tier) => tier.name.trim() || tier.price.trim())
+    const tierReady = (tier: Tier) => tier.name.trim().length > 0 && tier.price.trim().length > 0 && Number.isFinite(Number(tier.price)) && Number(tier.price) >= 0
+    if (startedTiers.length === 0 || startedTiers.some((tier) => !tierReady(tier))) {
+      setError('Each ticket tier needs a name and a price.')
+      return
+    }
 
     setPending(true)
     setError(null)
@@ -80,22 +100,22 @@ export default function NewEventPage() {
           flyerUrl: images.length > 1 ? JSON.stringify(images.slice(1)) : null,
           status: 'draft',
           salesMode: 'onsale',
-          confirmation: 'founder_confirmed',
+          confirmation: founderConfirmed ? 'founder_confirmed' : 'unconfirmed',
           feeMode: 'all_in',
         }),
       })
       const eventBody = await eventRes.json().catch(() => ({})) as { id?: string; error?: string }
-      if (!eventRes.ok) { setError(eventBody.error ?? 'Could not create event'); setPending(false); return }
+      if (!eventRes.ok || !eventBody.id) { setError(eventBody.error ?? 'Could not create event'); setPending(false); return }
 
-      // Create ticket tiers
-      const validTiers = tiers.filter((t) => t.name.trim() && t.price)
-      for (const tier of validTiers) {
-        await fetch('/api/admin/ticket-types', {
+      const createdTierIds: string[] = []
+      for (const tier of startedTiers) {
+        const tierRes = await fetch('/api/admin/ticket-types', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
             eventId: eventBody.id,
             name: tier.name.trim(),
+            kind: tier.kind,
             priceCents: Math.round(Number(tier.price) * 100),
             inventoryCap: 500,
             admits: 1,
@@ -104,6 +124,20 @@ export default function NewEventPage() {
             visibility: 'public',
           }),
         })
+        const tierBody = await tierRes.json().catch(() => ({})) as { id?: string; error?: string }
+        if (!tierRes.ok || !tierBody.id) {
+          for (const tierId of createdTierIds) {
+            await fetch(`/api/admin/ticket-types/${tierId}`, { method: 'DELETE' }).catch(() => null)
+          }
+          const removed = await fetch(`/api/admin/events/${eventBody.id}`, { method: 'DELETE' })
+          const reason = tierBody.error ?? `Could not create the “${tier.name.trim()}” tier.`
+          setError(removed.ok
+            ? `${reason} The event was not saved.`
+            : `${reason} The unfinished event is still in the events list. Delete it before trying again.`)
+          setPending(false)
+          return
+        }
+        createdTierIds.push(tierBody.id)
       }
 
       router.push(`/admin/events/${eventBody.id}`)
@@ -117,7 +151,7 @@ export default function NewEventPage() {
   const tz = tzOffset[venueTimezone as keyof typeof tzOffset] ?? 'GMT'
 
   return (
-    <form onSubmit={onSubmit} className="bg-black min-h-screen pb-28">
+    <form onSubmit={onSubmit} className="bg-black min-h-screen pb-64 md:pb-40">
 
       {/* Full-bleed hero — first uploaded image */}
       <div className="relative h-64 bg-zinc-950 overflow-hidden">
@@ -243,29 +277,30 @@ export default function NewEventPage() {
             <span className="text-white font-semibold text-base">Event Details</span>
           </div>
           <div className="bg-zinc-900 rounded-2xl overflow-hidden border border-zinc-800 divide-y divide-zinc-800">
-            <label className="flex items-center gap-3 px-4 py-3.5">
-              <svg className="w-4 h-4 text-zinc-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
+            <label className="block px-4 py-3" htmlFor="venue-name">
+              <span className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 mb-1">Venue name *</span>
               <input
+                id="venue-name"
                 type="text"
-                value={venueAddress}
-                onChange={(e) => setVenueAddress(e.target.value)}
-                placeholder="Location / Address"
-                className="flex-1 bg-transparent text-white text-sm focus:outline-none placeholder-zinc-500"
-              />
-            </label>
-            <label className="flex items-center gap-3 px-4 py-3.5">
-              <svg className="w-4 h-4 text-zinc-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <input
-                type="text"
+                required
                 value={venueName}
                 onChange={(e) => setVenueName(e.target.value)}
-                placeholder="Venue Name"
-                className="flex-1 bg-transparent text-white text-sm focus:outline-none placeholder-zinc-500"
+                placeholder="The Example Hall"
+                autoComplete="organization"
+                className="w-full bg-transparent text-white text-sm focus:outline-none placeholder-zinc-600"
+              />
+            </label>
+            <label className="block px-4 py-3" htmlFor="venue-address">
+              <span className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 mb-1">Street address *</span>
+              <input
+                id="venue-address"
+                type="text"
+                required
+                value={venueAddress}
+                onChange={(e) => setVenueAddress(e.target.value)}
+                placeholder="100 Sample Street"
+                autoComplete="street-address"
+                className="w-full bg-transparent text-white text-sm focus:outline-none placeholder-zinc-600"
               />
             </label>
             <div className="flex items-center gap-3 px-4 py-3.5">
@@ -290,6 +325,20 @@ export default function NewEventPage() {
                 <input type="text" value={venuePostalCode} onChange={(e) => setVenuePostalCode(e.target.value)} placeholder="ZIP" className="w-16 bg-transparent text-white text-sm focus:outline-none placeholder-zinc-500 text-center" />
               </div>
             </div>
+            <label className="block px-4 py-3" htmlFor="venue-zip">
+              <span className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 mb-1">ZIP code *</span>
+              <input
+                id="venue-zip"
+                type="text"
+                required
+                inputMode="numeric"
+                autoComplete="postal-code"
+                value={venuePostalCode}
+                onChange={(e) => setVenuePostalCode(e.target.value)}
+                placeholder="77002"
+                className="w-full bg-transparent text-white text-sm focus:outline-none placeholder-zinc-600"
+              />
+            </label>
             <div className="flex items-center gap-3 px-4 py-3.5">
               <svg className="w-4 h-4 text-zinc-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -312,7 +361,7 @@ export default function NewEventPage() {
 
         {/* Images */}
         <div className="mb-6">
-          <MultiImageUpload images={images} onChange={setImages} />
+          <MultiImageUpload images={images} onChange={setImages} onUploading={setUploading} />
         </div>
 
         <div className="border-t border-zinc-900 mb-6" />
@@ -328,33 +377,50 @@ export default function NewEventPage() {
 
           <div className="space-y-2 mb-3">
             {tiers.map((tier, idx) => (
-              <div key={tier.id} className="bg-zinc-900 rounded-2xl border border-zinc-800 px-4 py-3.5 flex items-center gap-3">
-                <input
-                  type="text"
-                  value={tier.name}
-                  onChange={(e) => updateTier(tier.id, 'name', e.target.value)}
-                  placeholder={`Tier ${idx + 1} name`}
-                  className="flex-1 bg-transparent text-white text-sm font-medium focus:outline-none placeholder-zinc-500"
-                />
-                <div className="flex items-center gap-1">
-                  <span className="text-zinc-400 text-sm">$</span>
+              <div key={tier.id} className="bg-zinc-900 rounded-2xl border border-zinc-800 px-4 py-3.5 space-y-2">
+                <div className="flex items-center gap-3">
                   <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={tier.price}
-                    onChange={(e) => updateTier(tier.id, 'price', e.target.value)}
-                    placeholder="0.00"
-                    className="bg-transparent text-white text-sm font-medium focus:outline-none w-20 text-right placeholder-zinc-500"
+                    type="text"
+                    value={tier.name}
+                    onChange={(e) => updateTier(tier.id, 'name', e.target.value)}
+                    placeholder={`Tier ${idx + 1} name`}
+                    aria-label={`Tier ${idx + 1} name`}
+                    className="flex-1 bg-transparent text-white text-sm font-medium focus:outline-none placeholder-zinc-500 min-w-0"
                   />
+                  <div className="flex items-center gap-1">
+                    <span className="text-zinc-400 text-sm">$</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={tier.price}
+                      onChange={(e) => updateTier(tier.id, 'price', e.target.value)}
+                      placeholder="0.00"
+                      aria-label={`Tier ${idx + 1} price`}
+                      className="bg-transparent text-white text-sm font-medium focus:outline-none w-20 text-right placeholder-zinc-500"
+                    />
+                  </div>
+                  {tiers.length > 1 && (
+                    <button type="button" onClick={() => removeTier(tier.id)} aria-label={`Remove tier ${idx + 1}`} className="text-zinc-600 hover:text-zinc-400 transition-colors ml-1">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  )}
                 </div>
-                {tiers.length > 1 && (
-                  <button type="button" onClick={() => removeTier(tier.id)} className="text-zinc-600 hover:text-zinc-400 transition-colors ml-1">
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  </button>
-                )}
+                <label className="flex items-center gap-2">
+                  <span className="text-[11px] uppercase tracking-wider text-zinc-500 w-10 shrink-0">Kind</span>
+                  <select
+                    aria-label={`Tier ${idx + 1} kind`}
+                    value={tier.kind}
+                    onChange={(e) => updateTier(tier.id, 'kind', e.target.value)}
+                    className="flex-1 bg-transparent text-white text-sm focus:outline-none"
+                  >
+                    {TICKET_KINDS.map((kind) => (
+                      <option key={kind} value={kind}>{TICKET_KIND_LABELS[kind]}</option>
+                    ))}
+                  </select>
+                </label>
               </div>
             ))}
           </div>
@@ -368,18 +434,29 @@ export default function NewEventPage() {
           </button>
         </div>
 
-        {error && (
-          <div className="bg-red-950/50 border border-red-900 rounded-xl px-4 py-3 mb-4">
-            <p className="text-red-400 text-sm">{error}</p>
-          </div>
-        )}
       </div>
 
-      {/* Sticky bottom "Create event" button */}
-      <div className="fixed bottom-0 inset-x-0 bg-gradient-to-t from-black via-black/90 to-transparent pt-6 pb-6 px-5">
+      <div className="fixed inset-x-0 z-40 bottom-24 md:bottom-0 bg-gradient-to-t from-black via-black to-transparent px-5 pt-3 pb-3 md:pb-6">
+        <label className="flex items-start gap-3 mb-3 bg-black/80 rounded-xl px-1 py-1" htmlFor="founder-confirmed">
+          <input
+            id="founder-confirmed"
+            type="checkbox"
+            checked={founderConfirmed}
+            onChange={(e) => setFounderConfirmed(e.target.checked)}
+            className="mt-0.5"
+          />
+          <span>
+            <span className="block text-white text-sm font-medium">Details confirmed by founder</span>
+            <span className="block text-zinc-500 text-xs mt-0.5">Off until confirmed. Unconfirmed events stay hidden and cannot be sold.</span>
+          </span>
+        </label>
+        {error && (
+          <p className="text-red-400 text-sm mb-2" role="alert">{error}</p>
+        )}
         <button
+          id="create-event"
           type="submit"
-          disabled={pending}
+          disabled={pending || uploading}
           className="w-full bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-white font-semibold py-4 rounded-2xl text-sm uppercase tracking-wider transition-colors"
         >
           {pending ? 'Creating…' : 'Create event'}

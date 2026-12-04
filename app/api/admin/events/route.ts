@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
+import { optionalText } from '@/lib/admin/tickets'
 import { getPrisma } from '@/lib/tickets/db'
 
 export const runtime = 'nodejs'
@@ -39,7 +40,7 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null) as Record<string, unknown> | null
   if (!body) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
 
-  const required = ['name', 'slug', 'venueId', 'startsAt', 'doorsAt', 'agePolicy', 'description', 'status', 'salesMode', 'confirmation', 'feeMode']
+  const required = ['name', 'slug', 'venueId', 'startsAt', 'doorsAt', 'agePolicy', 'status', 'salesMode', 'confirmation', 'feeMode']
   for (const key of required) {
     if (!body[key]) return NextResponse.json({ error: `${key} is required` }, { status: 400 })
   }
@@ -53,7 +54,7 @@ export async function POST(req: NextRequest) {
       endsAt: body.endsAt ? new Date(String(body.endsAt)) : null,
       doorsAt: new Date(String(body.doorsAt)),
       agePolicy: String(body.agePolicy).trim(),
-      description: String(body.description).trim(),
+      description: optionalText(body.description) ?? '',
       dresscode: body.dresscode ? String(body.dresscode).trim() : null,
       termsAndConditions: body.termsAndConditions ? String(body.termsAndConditions).trim() : null,
       admissionCap: body.admissionCap ? Number(body.admissionCap) : null,
