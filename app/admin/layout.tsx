@@ -43,7 +43,6 @@ const PRIMARY: NavItem[] = [
   },
 ]
 
-/** Everything else stays reachable, just not in the primary row. Routes are unchanged. */
 const MORE: NavItem[] = [
   {
     href: '/admin',
