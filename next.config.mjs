@@ -1,6 +1,9 @@
 
 
 const nextConfig = {
+  async redirects() {
+    return [{ source: '/live/charlotte', destination: '/live', permanent: false }]
+  },
   async headers() {
     const privateHeaders = [
       { key: 'Referrer-Policy', value: 'no-referrer' },
