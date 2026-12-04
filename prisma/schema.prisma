@@ -129,6 +129,7 @@ model Event {
   endsAt             DateTime?          @map("ends_at")
   doorsAt            DateTime           @map("doors_at")
   agePolicy          String             @map("age_policy")
+  ageMinimum         Int                @default(21) @map("age_minimum")
   description        String
   dresscode          String?            @map("dress_code")
   termsAndConditions String?            @map("terms_and_conditions")

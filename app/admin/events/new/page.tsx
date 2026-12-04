@@ -4,6 +4,8 @@ import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { MultiImageUpload } from '@/components/admin/MultiImageUpload'
 import { DEFAULT_TICKET_KIND, TICKET_KIND_LABELS, TICKET_KINDS, type TicketKindName } from '@/lib/admin/tickets'
+import { AgeChoice } from '@/components/admin/AgeChoice'
+import { formatAgePolicy, type AgeMinimum } from '@/lib/tickets/age'
 
 type DraftGroup = { id: string; name: string }
 type Tier = { id: string; name: string; price: string; cap: string; kind: TicketKindName; groupId: string }
@@ -21,7 +23,7 @@ export default function NewEventPage() {
   const [startsTime, setStartsTime] = useState('')
   const [endsDate, setEndsDate] = useState('')
   const [endsTime, setEndsTime] = useState('')
-  const [agePolicy, setAgePolicy] = useState('18+')
+  const [age, setAge] = useState<AgeMinimum>(21)
   const [venueName, setVenueName] = useState('')
   const [venueAddress, setVenueAddress] = useState('')
   const [venueCity, setVenueCity] = useState('')
@@ -93,7 +95,8 @@ export default function NewEventPage() {
           name: name.trim(),
           slug: slugify(name),
           description: description.trim(),
-          agePolicy,
+          ageMinimum: age,
+          agePolicy: formatAgePolicy(age),
           startsAt: startsAt.toISOString(),
           doorsAt: startsAt.toISOString(),
           endsAt: endsAt?.toISOString() ?? null,
@@ -322,17 +325,8 @@ export default function NewEventPage() {
                 className="w-full bg-transparent text-white text-sm focus:outline-none placeholder-zinc-600"
               />
             </label>
-            <div className="flex items-center gap-3 px-4 py-3.5">
-              <svg className="w-4 h-4 text-zinc-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-              <input
-                type="text"
-                value={agePolicy}
-                onChange={(e) => setAgePolicy(e.target.value)}
-                placeholder="Age policy (e.g. 18+)"
-                className="flex-1 bg-transparent text-white text-sm focus:outline-none placeholder-zinc-500"
-              />
+            <div className="px-4 py-3.5">
+              <AgeChoice value={age} onChange={setAge} />
             </div>
             <div className="grid grid-cols-2 gap-3 px-4 py-3">
               <label className="block min-w-0" htmlFor="venue-city">
