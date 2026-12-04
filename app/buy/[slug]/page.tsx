@@ -1,8 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { Navigation } from '@/components/Navigation'
-import { Footer } from '@/components/Footer'
-import { BuyForm } from '@/components/tickets/BuyForm'
+import Link from 'next/link'
+import { TicketDrawer } from '@/components/tickets/TicketDrawer'
 import { SampleBanner } from '@/components/tickets/SampleBanner'
 import { ConfigError } from '@/lib/tickets/config'
 import { getPublicEventBySlug } from '@/lib/tickets/catalog'
@@ -24,6 +23,21 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   }
 }
 
+function formatDateRange(startsAt: string, endsAt: string | null, timezone: string): string {
+  const start = new Date(startsAt)
+  const dateStr = start.toLocaleDateString('en-US', {
+    weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: timezone,
+  })
+  const startTime = start.toLocaleTimeString('en-US', {
+    hour: 'numeric', minute: '2-digit', timeZone: timezone,
+  })
+  if (!endsAt) return `${dateStr} at ${startTime}`
+  const endTime = new Date(endsAt).toLocaleTimeString('en-US', {
+    hour: 'numeric', minute: '2-digit', timeZone: timezone,
+  })
+  return `${dateStr} at ${startTime} - ${endTime}`
+}
+
 export default async function BuyEventPage({
   params,
   searchParams,
@@ -35,92 +49,117 @@ export default async function BuyEventPage({
     const event = await getPublicEventBySlug(params.slug)
     if (!event) notFound()
 
-    const dateLabel = new Date(event.startsAt).toLocaleDateString('en-US', {
-      weekday: 'long',
-      month: 'long',
-      day: 'numeric',
-      year: 'numeric',
-    })
-    const venue = event.venue
+    const { venue } = event
+    const dateRange = formatDateRange(event.startsAt, event.endsAt, venue.timezone)
+    const mapsUrl = `https://maps.google.com/?q=${encodeURIComponent(`${venue.address}, ${venue.city}, ${venue.state} ${venue.postalCode}`)}`
+
+    const availableTiers = event.tiers.filter((t) => t.visibility === 'public' && t.onSale && t.selectable > 0)
+    const minPriceCents = availableTiers.length > 0
+      ? Math.min(...availableTiers.map((t) => t.priceCents))
+      : event.tiers[0]?.priceCents ?? 0
 
     return (
-      <>
-        <Navigation />
-        <main className="bg-black min-h-screen pt-16 text-white">
-          {event.isSample && <SampleBanner />}
+      <main className="bg-black min-h-screen text-white">
+        {event.isSample && <SampleBanner />}
 
-          {/* Hero */}
-          <div className="relative">
-            {event.heroImageUrl ? (
-              <div className="relative h-72 md:h-96 overflow-hidden">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={event.heroImageUrl}
-                  alt=""
-                  className="w-full h-full object-cover object-center"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-transparent" />
-              </div>
-            ) : (
-              <div className="h-24 bg-zinc-950" />
+        {/* Full-bleed hero */}
+        <div className="relative">
+          {event.heroImageUrl ? (
+            <div className="relative" style={{ height: '62vmax', maxHeight: '72vh', minHeight: '300px' }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={event.heroImageUrl}
+                alt={event.name}
+                className="w-full h-full object-cover object-top"
+              />
+              {/* Subtle bottom fade */}
+              <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black to-transparent" />
+            </div>
+          ) : (
+            <div className="h-56 bg-zinc-900" />
+          )}
+
+          {/* Floating back button */}
+          <div className="absolute top-0 inset-x-0 pt-14 px-4 flex items-center justify-between pointer-events-none">
+            <Link
+              href="/"
+              className="pointer-events-auto w-10 h-10 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center hover:bg-black/70 transition-colors"
+              aria-label="Back"
+            >
+              <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+              </svg>
+            </Link>
+          </div>
+        </div>
+
+        {/* Event info */}
+        <div className="px-5 pt-6 pb-36">
+          {searchParams.canceled === '1' && (
+            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl px-4 py-3 mb-5">
+              <p className="text-zinc-400 text-sm">No charge was made. Held seats return to the pool in about 30 minutes.</p>
+            </div>
+          )}
+
+          {/* Event name */}
+          <h1 className="text-4xl font-bold text-white leading-tight mb-4">
+            {event.name}
+          </h1>
+
+          {/* Date */}
+          <p className="text-white text-sm mb-1">{dateRange}</p>
+
+          {/* Venue */}
+          <p className="text-zinc-500 text-sm mb-6">
+            {venue.name}
+            {venue.address && (
+              <>
+                {' • '}
+                <a
+                  href={mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-zinc-400 hover:text-white transition-colors"
+                >
+                  View Location
+                </a>
+              </>
             )}
+          </p>
 
-            {/* Event identity — overlaid on hero */}
-            <div className="container mx-auto px-6 max-w-5xl">
-              <div className={event.heroImageUrl ? '-mt-24 relative z-10 pb-6' : 'pt-8 pb-6'}>
-                <p className="font-body text-xs uppercase tracking-[0.25em] text-white/60 mb-2">LoveNRnB</p>
-                <h1 className="font-display font-black uppercase text-4xl md:text-6xl leading-none mb-3">
-                  {event.name}
-                </h1>
-                <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-white/70 font-body">
-                  <span>{dateLabel}</span>
-                  <span>{venue.name}</span>
-                  <span>{venue.city}, {venue.state}</span>
-                </div>
-              </div>
+          {/* Description */}
+          {event.description && (
+            <p className="text-zinc-400 text-sm leading-relaxed mb-6">{event.description}</p>
+          )}
+
+          {/* Details pills */}
+          <div className="flex flex-wrap gap-2">
+            <span className="bg-zinc-900 border border-zinc-800 text-zinc-400 text-xs px-3 py-1.5 rounded-full">
+              {event.agePolicy}
+            </span>
+            {event.tiers[0] && (
+              <span className="bg-zinc-900 border border-zinc-800 text-zinc-400 text-xs px-3 py-1.5 rounded-full">
+                Doors {event.doorsLabel}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Ticket drawer (sticky CTA + slide-up sheet) */}
+        {event.salesMode === 'onsale' ? (
+          <TicketDrawer
+            tiers={event.tiers}
+            minPriceCents={minPriceCents}
+            eventName={event.name}
+          />
+        ) : (
+          <div className="fixed bottom-0 inset-x-0 z-40 pb-6 pt-3 px-5 bg-gradient-to-t from-black via-black/95 to-transparent">
+            <div className="w-full bg-zinc-800 text-zinc-400 font-semibold text-base py-4 rounded-full text-center">
+              {event.salesMode === 'presale' ? 'Presale — not yet on sale' : 'Tickets not on sale yet'}
             </div>
           </div>
-
-          {/* Body */}
-          <div className="container mx-auto px-6 max-w-5xl pb-20">
-            {searchParams.canceled === '1' && (
-              <p role="status" className="font-body text-sm border border-white/20 p-4 mb-8 text-white/70">
-                No charge was made. Held seats return to the pool in about 30 minutes.
-              </p>
-            )}
-
-            <div className="grid md:grid-cols-[1fr_380px] gap-10">
-              {/* Left column — description */}
-              <div>
-                {event.description && (
-                  <p className="font-body text-white/80 leading-relaxed mb-6">{event.description}</p>
-                )}
-                <div className="space-y-1 text-sm font-body text-white/60">
-                  <p>Doors {event.doorsLabel}</p>
-                  <p>Show {event.showLabel}</p>
-                  <p>Age policy: {event.agePolicy}</p>
-                  <p>{venue.address}, {venue.city}, {venue.state} {venue.postalCode}</p>
-                </div>
-              </div>
-
-              {/* Right column — ticket form */}
-              <div>
-                <p className="font-body text-xs uppercase tracking-[0.2em] text-white/50 mb-4">Tickets</p>
-                {event.salesMode === 'onsale' ? (
-                  <BuyForm tiers={event.tiers} />
-                ) : (
-                  <div className="border border-white/10 p-6">
-                    <p className="font-body text-white/60 text-sm">
-                      {event.salesMode === 'presale' ? 'Presale is active.' : 'Tickets are not on sale yet.'}
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </main>
-        <Footer />
-      </>
+        )}
+      </main>
     )
   } catch (error) {
     if (error instanceof ConfigError) {
