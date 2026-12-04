@@ -124,6 +124,11 @@ export default async function PassPage({ params }: { params: { token: string } }
     )
   } catch (error) {
     if (error instanceof ConfigError) {
+      console.error(JSON.stringify({
+        level: 'error',
+        msg: 'ticket_pass_unavailable',
+        error: error.message,
+      }))
       return (
         <main className="bg-black min-h-screen text-white p-8">
           <h1 className="font-display text-3xl mb-4">Ticket checkout is not configured</h1>
