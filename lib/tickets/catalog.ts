@@ -3,6 +3,7 @@ import { formatWhen } from './money'
 import { publicVisible } from './visibility'
 import { ticketsInBundle } from './bundle'
 import { publicLineup, type PublicPerformer } from './performers'
+import { canonicalSpotifyTrackUrl } from '../spotify'
 import { getPrisma } from './db'
 import { lockTicketType, releaseSignaledHolds } from './inventory'
 
@@ -67,6 +68,7 @@ export type PublicEvent = {
   tiers: PublicTier[]
   groups: PublicTicketGroup[]
   lineup: PublicPerformer[]
+  spotifyTrackUrl: string | null
 }
 
 type TierRow = {
@@ -164,6 +166,7 @@ function toPublicEvent(
     heroImageUrl: string | null
     flyerUrl: string | null
     isSample: boolean
+    spotifyTrackUrl: string | null
     salesMode: string
     startsAt: Date
     endsAt: Date | null
@@ -223,6 +226,7 @@ function toPublicEvent(
     tiers,
     groups: publicGroups(event.ticketGroups ?? [], tiers),
     lineup: publicLineup(event.performers ?? []),
+    spotifyTrackUrl: canonicalSpotifyTrackUrl(event.spotifyTrackUrl),
   }
 }
 

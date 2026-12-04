@@ -9,6 +9,8 @@ import { AgeChoice } from '@/components/admin/AgeChoice'
 import { AddressSuggest } from '@/components/admin/AddressSuggest'
 import type { PlaceAddress } from '@/lib/places'
 import { formatAgePolicy, type AgeMinimum } from '@/lib/tickets/age'
+import { SpotifyTrackField } from '@/components/admin/SpotifyTrackField'
+import { parseSpotifyTrackUrl } from '@/lib/spotify'
 
 function timezoneForState(state: string): string | null {
   const code = state.trim().toUpperCase()
@@ -35,6 +37,8 @@ export default function NewEventPage() {
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [longDescription, setLongDescription] = useState('')
+  const [spotifyTrackUrl, setSpotifyTrackUrl] = useState('')
+  const [spotifyError, setSpotifyError] = useState<string | null>(null)
   const [startsDate, setStartsDate] = useState('')
   const [startsTime, setStartsTime] = useState('')
   const [endsDate, setEndsDate] = useState('')
@@ -89,6 +93,12 @@ export default function NewEventPage() {
     }
     const copyError = shortDescriptionError(description) ?? longDescriptionError(longDescription)
     if (copyError) { setError(copyError); return }
+    const spotify = parseSpotifyTrackUrl(spotifyTrackUrl)
+    if (!spotify.ok) {
+      setSpotifyError(spotify.error)
+      setError(spotify.error)
+      return
+    }
 
     setPending(true)
     setError(null)
@@ -121,6 +131,7 @@ export default function NewEventPage() {
           endsAt: endsAt?.toISOString() ?? null,
           heroImageUrl: images[0] ?? null,
           flyerUrl: images.length > 1 ? JSON.stringify(images.slice(1)) : null,
+          spotifyTrackUrl: spotify.url,
           status: 'draft',
           salesMode: 'onsale',
           confirmation: 'unconfirmed',
@@ -247,6 +258,16 @@ export default function NewEventPage() {
           onDescriptionChange={setDescription}
           onLongDescriptionChange={setLongDescription}
           variant="create"
+        />
+
+        <SpotifyTrackField
+          variant="create"
+          value={spotifyTrackUrl}
+          error={spotifyError}
+          onChange={(next) => {
+            setSpotifyTrackUrl(next)
+            if (parseSpotifyTrackUrl(next).ok) setSpotifyError(null)
+          }}
         />
 
         <div className="border-t border-zinc-900 mb-6" />

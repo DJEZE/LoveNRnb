@@ -11,6 +11,8 @@ import { EventDescriptionFields } from '@/components/admin/EventDescriptionField
 import { AgeChoice } from '@/components/admin/AgeChoice'
 import { ageMinimumFromStored, type AgeMinimum } from '@/lib/tickets/age'
 import { utcToZonedInput, zonedLocalToUtc } from '@/lib/tickets/zoned-time'
+import { SpotifyTrackField } from '@/components/admin/SpotifyTrackField'
+import { parseSpotifyTrackUrl } from '@/lib/spotify'
 
 type Tier = {
   id: string
@@ -77,6 +79,7 @@ type Event = {
   ticketTypes: Tier[]
   ticketGroups?: TicketGroupRow[]
   performers?: { id: string; name: string; role: string; photoUrl: string | null; linkUrl: string | null; sortOrder: number }[]
+  spotifyTrackUrl?: string | null
 }
 
 type Tab = 'details' | 'tickets' | 'orders' | 'analytics' | 'checkin'
@@ -293,6 +296,8 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
     longDescription: event.longDescription ?? '',
     admissionCap: event.admissionCap?.toString() ?? '',
   })
+  const [spotifyTrackUrl, setSpotifyTrackUrl] = useState(event.spotifyTrackUrl ?? '')
+  const [spotifyError, setSpotifyError] = useState<string | null>(null)
   const [age, setAge] = useState<AgeMinimum>(ageMinimumFromStored(event.ageMinimum ?? event.agePolicy))
   const zone = event.venue?.timezone ?? 'America/Chicago'
   const [cutoffLocal, setCutoffLocal] = useState(event.scanCutoffAt ? utcToZonedInput(new Date(event.scanCutoffAt), zone) : '')
@@ -307,6 +312,14 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
     if (copyError) { setMsg(copyError); return }
     setPending(true)
     setMsg(null)
+    const spotify = parseSpotifyTrackUrl(spotifyTrackUrl)
+    if (!spotify.ok) {
+      setSpotifyError(spotify.error)
+      setMsg(spotify.error)
+      setPending(false)
+      setTimeout(() => setMsg(null), 3000)
+      return
+    }
     const [cover, ...extras] = images
     const res = await fetch(`/api/admin/events/${event.id}`, {
       method: 'PATCH',
@@ -320,6 +333,7 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
         scanOpensAt: opensLocal ? zonedLocalToUtc(opensLocal, zone)?.toISOString() ?? null : null,
         heroImageUrl: cover ?? null,
         flyerUrl: extras.length > 0 ? JSON.stringify(extras) : null,
+        spotifyTrackUrl: spotify.url,
         admissionCap: form.admissionCap ? Number(form.admissionCap) : null,
       }),
     })
@@ -340,6 +354,15 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
         onDescriptionChange={(value) => setForm({ ...form, description: value })}
         onLongDescriptionChange={(value) => setForm({ ...form, longDescription: value })}
         variant="edit"
+      />
+      <SpotifyTrackField
+        variant="edit"
+        value={spotifyTrackUrl}
+        error={spotifyError}
+        onChange={(next) => {
+          setSpotifyTrackUrl(next)
+          if (parseSpotifyTrackUrl(next).ok) setSpotifyError(null)
+        }}
       />
       <AgeChoice value={age} onChange={setAge} />
       <Field label="Admission cap" value={form.admissionCap} onChange={(v) => setForm({ ...form, admissionCap: v })} type="number" />

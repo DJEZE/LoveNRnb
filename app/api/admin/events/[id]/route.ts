@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
 import { longDescriptionError, optionalText, shortDescriptionError } from '@/lib/admin/tickets'
 import { formatAgePolicy, parseAgeMinimum } from '@/lib/tickets/age'
+import { parseSpotifyTrackUrl } from '@/lib/spotify'
 import { zonedLocalToUtc } from '@/lib/tickets/zoned-time'
 import { getPrisma } from '@/lib/tickets/db'
 
@@ -96,6 +97,11 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     const longError = longDescriptionError(longDescription ?? '')
     if (longError) return NextResponse.json({ error: longError }, { status: 400 })
     updateData.longDescription = longDescription
+  }
+  if ('spotifyTrackUrl' in body) {
+    const spotify = parseSpotifyTrackUrl(body.spotifyTrackUrl)
+    if (!spotify.ok) return NextResponse.json({ error: spotify.error }, { status: 400 })
+    updateData.spotifyTrackUrl = spotify.url
   }
   if ('startsAt' in body && body.startsAt) updateData.startsAt = new Date(String(body.startsAt))
   if ('endsAt' in body) updateData.endsAt = body.endsAt ? new Date(String(body.endsAt)) : null

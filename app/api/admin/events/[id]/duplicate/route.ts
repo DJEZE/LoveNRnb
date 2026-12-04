@@ -41,6 +41,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       admissionCap: source.admissionCap,
       flyerUrl: source.flyerUrl,
       heroImageUrl: source.heroImageUrl,
+      spotifyTrackUrl: source.spotifyTrackUrl,
       status: 'draft',
       salesMode: 'off',
       confirmation: 'unconfirmed',
