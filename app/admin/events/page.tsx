@@ -21,12 +21,20 @@ export default async function AdminEventsPage() {
     <div className="p-8">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-xl font-bold text-white">Events</h1>
-        <Link
-          href="/admin/events/new"
-          className="bg-[#CC0000] text-white px-4 py-2 text-sm uppercase tracking-wider hover:bg-red-700 transition-colors"
-        >
-          + New event
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/admin/scan"
+            className="inline-flex h-11 items-center bg-white px-4 text-sm font-semibold text-black"
+          >
+            Open scanner
+          </Link>
+          <Link
+            href="/admin/events/new"
+            className="bg-[#CC0000] text-white px-4 py-2 text-sm uppercase tracking-wider hover:bg-red-700 transition-colors"
+          >
+            + New event
+          </Link>
+        </div>
       </div>
 
       {events.length === 0 ? (
