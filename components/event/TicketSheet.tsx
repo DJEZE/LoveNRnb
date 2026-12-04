@@ -60,7 +60,7 @@ function TierRow({
         {tier.description ? <p className="mt-0.5 font-body text-xs text-white/45">{tier.description}</p> : null}
         <p className="mt-1 font-body text-sm text-white">{formatCents(tier.priceCents, tier.currency)}</p>
         {tier.admits > 1 ? (
-          <p className="font-body text-xs text-white/45">Admits {tier.admits}</p>
+          <p className="font-body text-xs text-white/45">{tier.admits} tickets</p>
         ) : null}
         {!tier.onSale && tier.reason ? <p className="mt-1 font-body text-xs text-white/40">{tier.reason}</p> : null}
       </div>

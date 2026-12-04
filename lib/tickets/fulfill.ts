@@ -6,6 +6,7 @@ import { heldAdmissions, lockTicketType, releaseSignaledHolds } from './inventor
 import type { TicketPayments } from './payments'
 import { completeOversellRefund } from './refunds'
 import { buyerFeeQuote } from './buyer-fee'
+import { feeTicketCount } from './bundle'
 import { buyerForOrder, type StoredBuyer } from './buyer'
 import { syncBuyerToLaylo } from './laylo'
 import type { PrismaClient } from '@prisma/client'
@@ -115,7 +116,7 @@ export async function fulfillPaidSession(
     throw new Error(`Paid checkout ${session.id} has no payment intent`)
   }
   const face = hold.quantity * hold.unitPriceCents
-  const quote = buyerFeeQuote(face, hold.quantity)
+  const quote = buyerFeeQuote(face, feeTicketCount(hold.quantity, hold.admits))
   const buyer = storedBuyer(session, hold)
   if (session.amount_total !== quote.totalCents || (session.currency ?? '').toLowerCase() !== 'usd') {
     throw new Error(
@@ -292,7 +293,7 @@ export async function fulfillMultiTierSession(
   }
 
   const faceTotal = holds.reduce((sum, hold) => sum + hold.quantity * hold.unitPriceCents, 0)
-  const ticketCount = holds.reduce((sum, hold) => sum + hold.quantity, 0)
+  const ticketCount = holds.reduce((sum, hold) => sum + feeTicketCount(hold.quantity, hold.admits), 0)
   const quote = buyerFeeQuote(faceTotal, ticketCount)
   const buyer = storedBuyer(session, holds[0])
   if (session.amount_total !== quote.totalCents || (session.currency ?? '').toLowerCase() !== 'usd') {
@@ -454,7 +455,7 @@ async function recordOversellAfterCap(session: SessionSnapshot, holdId: string) 
     }
   }
   const face = hold.quantity * hold.unitPriceCents
-  const quote = buyerFeeQuote(face, hold.quantity)
+  const quote = buyerFeeQuote(face, feeTicketCount(hold.quantity, hold.admits))
   const order = await prisma.order.create({
     data: {
       publicNumber: await prisma.$transaction((tx) => nextPublicNumber(tx, hold.ticketType.event.isSample)),

@@ -99,7 +99,7 @@ export function BuyForm({ tiers }: { tiers: PublicTier[] }) {
                 )}
                 <p className="font-body text-sm text-white/70 mt-1">
                   {formatCents(tier.priceCents, tier.currency)} all-in
-                  {tier.admits > 1 ? ` · admits ${tier.admits}` : ''}
+                  {tier.admits > 1 ? ` · ${tier.admits} tickets` : ''}
                 </p>
                 {!tier.onSale && tier.reason && (
                   <p className="font-body text-xs text-white/50 mt-1">{tier.reason}</p>

@@ -152,7 +152,7 @@ export function TicketDrawer({
                       )}
                       <p className="text-zinc-400 text-sm mt-0.5">
                         {formatCents(tier.priceCents, tier.currency)}
-                        {tier.admits > 1 ? ` · admits ${tier.admits}` : ''}
+                        {tier.admits > 1 ? ` · ${tier.admits} tickets` : ''}
                       </p>
                       {isSoldOut && tier.reason && (
                         <p className="text-zinc-600 text-xs mt-0.5">{tier.reason}</p>

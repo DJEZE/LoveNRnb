@@ -165,6 +165,7 @@ model TicketType {
   currency             String           @default("usd")
   inventoryCap         Int              @map("inventory_cap")
   admits               Int
+  bundleSize           Int              @default(1) @map("bundle_size")
   soldCount            Int              @default(0) @map("sold_count")
   saleStartsAt         DateTime?        @map("sale_starts_at")
   saleEndsAt           DateTime?        @map("sale_ends_at")

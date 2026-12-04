@@ -361,6 +361,7 @@ function TicketsTab({
         priceCents: Math.round(Number(form.priceCents) * 100),
         inventoryCap: Number(form.inventoryCap),
         admits: Number(form.admits),
+        bundleSize: Number(form.admits),
         minPerOrder: Number(form.minPerOrder),
         maxPerOrder: Number(form.maxPerOrder),
         kind: form.kind,
@@ -524,7 +525,14 @@ function TicketsTab({
           </label>
           <div className="grid grid-cols-3 gap-3">
             <Field label="Capacity" value={form.inventoryCap} onChange={(v) => setForm({ ...form, inventoryCap: v })} type="number" required />
-            <Field label="Admits" value={form.admits} onChange={(v) => setForm({ ...form, admits: v })} type="number" required />
+            <div>
+              <Field label="Tickets per bundle" value={form.admits} onChange={(v) => setForm({ ...form, admits: v })} type="number" required />
+              <p className="mt-1 text-[11px] text-zinc-500">
+                {Number(form.admits) > 1
+                  ? `Name it like “Group of ${form.admits}”. ${form.priceCents ? `About $${(Number(form.priceCents) / Number(form.admits)).toFixed(2)} per ticket.` : 'The price is for the whole bundle.'}`
+                  : '1 is a single ticket. Up to 20.'}
+              </p>
+            </div>
             <div>
               <span className="block text-xs text-zinc-400 mb-1 uppercase tracking-wider">Visibility</span>
               <select

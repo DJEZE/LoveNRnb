@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
 import { isTicketKind, optionalText } from '@/lib/admin/tickets'
+import { parseBundleSize } from '@/lib/tickets/bundle'
 import { getPrisma } from '@/lib/tickets/db'
 
 export const runtime = 'nodejs'
@@ -22,6 +23,10 @@ export async function POST(req: NextRequest) {
   if (!isTicketKind(body.kind)) {
     return NextResponse.json({ error: 'kind must be a valid ticket kind' }, { status: 400 })
   }
+  const bundleSize = parseBundleSize(body.bundleSize ?? body.admits)
+  if (!bundleSize) {
+    return NextResponse.json({ error: 'Tickets per bundle must be a whole number from 1 to 20.' }, { status: 400 })
+  }
 
   const ticketType = await getPrisma().ticketType.create({
     data: {
@@ -32,7 +37,8 @@ export async function POST(req: NextRequest) {
       priceCents: Number(body.priceCents),
       currency: body.currency ? String(body.currency) : 'usd',
       inventoryCap: Number(body.inventoryCap),
-      admits: Number(body.admits),
+      admits: bundleSize,
+      bundleSize,
       minPerOrder: body.minPerOrder ? Number(body.minPerOrder) : 1,
       maxPerOrder: Number(body.maxPerOrder),
       saleStartsAt: body.saleStartsAt ? new Date(String(body.saleStartsAt)) : null,

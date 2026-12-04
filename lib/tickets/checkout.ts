@@ -1,4 +1,5 @@
 import { buyerFeeQuote } from './buyer-fee'
+import { feeTicketCount, ticketsInBundle } from './bundle'
 import { publicVisible } from './visibility'
 import { assertTestStripeKey, holdWindow, randomSuffix, requireEnv, siteOrigin } from './config'
 import { getPrisma, isUniqueConflict } from './db'
@@ -151,7 +152,8 @@ async function reserveHold(input: {
       if (tier.saleEndsAt && tier.saleEndsAt <= input.now) {
         return { ok: false, status: 409, error: 'Sale has ended.' } as CheckoutResult
       }
-      if (tier.admits < 1) {
+      const perPurchase = ticketsInBundle(tier)
+      if (perPurchase < 1) {
         return { ok: false, status: 409, error: 'That tier does not admit anyone.' } as CheckoutResult
       }
       if (input.quantity < tier.minPerOrder || input.quantity > tier.maxPerOrder) {
@@ -162,7 +164,7 @@ async function reserveHold(input: {
         } as CheckoutResult
       }
 
-      const admissions = input.quantity * tier.admits
+      const admissions = input.quantity * perPurchase
       const held = await heldAdmissions(tx, tier.id)
       const remaining = tier.inventoryCap - tier.soldCount - held
       if (admissions > remaining) {
@@ -179,7 +181,7 @@ async function reserveHold(input: {
         data: {
           ticketTypeId: tier.id,
           quantity: input.quantity,
-          admits: tier.admits,
+          admits: perPurchase,
           admissions,
           unitPriceCents: tier.priceCents,
           status: 'active',
@@ -226,7 +228,7 @@ async function openStripeSession(hold: HoldRecord, payments: TicketPayments, buy
       unitAmountCents: hold.unitPriceCents,
       quantity: hold.quantity,
       currency: tier.currency,
-      feeCents: buyerFeeQuote(hold.quantity * hold.unitPriceCents, hold.quantity).feeCents,
+      feeCents: buyerFeeQuote(hold.quantity * hold.unitPriceCents, feeTicketCount(hold.quantity, hold.admits)).feeCents,
       successUrl: `${origin}/buy/success?session_id={CHECKOUT_SESSION_ID}`,
       cancelUrl: `${origin}/buy/${tier.event.slug}?canceled=1`,
       sample: tier.event.isSample,
