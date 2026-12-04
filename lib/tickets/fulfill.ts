@@ -40,7 +40,7 @@ export async function expireCheckoutSession(session: SessionSnapshot): Promise<v
   await prisma.$transaction(async (tx) => {
     await lockTicketType(tx, hold.ticketTypeId)
     if (!hold.stripeCheckoutSessionId) {
-      const clash = await tx.inventoryHold.findUnique({ where: { stripeCheckoutSessionId: session.id } })
+      const clash = await tx.inventoryHold.findFirst({ where: { stripeCheckoutSessionId: session.id } })
       if (!clash) {
         await tx.inventoryHold.update({
           where: { id: hold.id },
