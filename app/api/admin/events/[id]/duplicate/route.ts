@@ -35,6 +35,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       agePolicy: formatAgePolicy(parseAgeMinimum(source.ageMinimum) ?? ageMinimumFromStored(source.agePolicy)),
       ageMinimum: parseAgeMinimum(source.ageMinimum) ?? ageMinimumFromStored(source.agePolicy),
       description: source.description,
+      longDescription: source.longDescription,
       dresscode: source.dresscode,
       termsAndConditions: source.termsAndConditions,
       admissionCap: source.admissionCap,

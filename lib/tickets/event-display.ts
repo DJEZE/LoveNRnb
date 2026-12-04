@@ -5,6 +5,12 @@ export function eventTagline(description: string, tagline?: string | null): stri
   return line ?? ''
 }
 
+/** Full description for the public about section. Blank and whitespace-only values hide it. */
+export function eventAboutText(longDescription: string | null | undefined): string | null {
+  const text = longDescription?.trim() ?? ''
+  return text.length > 0 ? text : null
+}
+
 export function publicAddress(
   venue: { address?: string | null; city?: string | null; state?: string | null; postalCode?: string | null },
   options?: { hideAddress?: boolean },
