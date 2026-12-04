@@ -6,7 +6,8 @@ import Link from 'next/link'
 import { formatCents } from '@/lib/tickets/money'
 import { MultiImageUpload } from '@/components/admin/MultiImageUpload'
 import { LineupEditor } from '@/components/admin/LineupEditor'
-import { DEFAULT_TICKET_KIND, TICKET_KIND_LABELS, TICKET_KINDS, optionalText } from '@/lib/admin/tickets'
+import { DEFAULT_TICKET_KIND, TICKET_KIND_LABELS, TICKET_KINDS, longDescriptionError, optionalText, shortDescriptionError } from '@/lib/admin/tickets'
+import { EventDescriptionFields } from '@/components/admin/EventDescriptionFields'
 import { AgeChoice } from '@/components/admin/AgeChoice'
 import { ageMinimumFromStored, type AgeMinimum } from '@/lib/tickets/age'
 import { utcToZonedInput, zonedLocalToUtc } from '@/lib/tickets/zoned-time'
@@ -59,6 +60,7 @@ type Event = {
   name: string
   slug: string
   description: string
+  longDescription?: string | null
   status: string
   salesMode: string
   startsAt: string
@@ -282,6 +284,7 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
   const [form, setForm] = useState({
     name: event.name,
     description: event.description,
+    longDescription: event.longDescription ?? '',
     admissionCap: event.admissionCap?.toString() ?? '',
   })
   const [age, setAge] = useState<AgeMinimum>(ageMinimumFromStored(event.ageMinimum ?? event.agePolicy))
@@ -294,6 +297,8 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
+    const copyError = shortDescriptionError(form.description) ?? longDescriptionError(form.longDescription)
+    if (copyError) { setMsg(copyError); return }
     setPending(true)
     setMsg(null)
     const [cover, ...extras] = images
@@ -303,6 +308,7 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
       body: JSON.stringify({
         name: form.name,
         description: form.description,
+        longDescription: form.longDescription,
         ageMinimum: age,
         scanCutoffAt: cutoffLocal ? zonedLocalToUtc(cutoffLocal, zone)?.toISOString() ?? null : null,
         scanOpensAt: opensLocal ? zonedLocalToUtc(opensLocal, zone)?.toISOString() ?? null : null,
@@ -322,15 +328,13 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
     <form onSubmit={onSubmit} className="space-y-4 max-w-xl">
       <MultiImageUpload images={images} onChange={setImages} />
       <Field label="Event name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} required />
-      <div>
-        <span className="block text-xs text-zinc-400 mb-1 uppercase tracking-wider">Description</span>
-        <textarea
-          value={form.description}
-          onChange={(e) => setForm({ ...form, description: e.target.value })}
-          rows={3}
-          className="w-full bg-zinc-900 border border-zinc-700 text-white px-3 py-2.5 text-sm focus:outline-none focus:border-[#CC0000] resize-none"
-        />
-      </div>
+      <EventDescriptionFields
+        description={form.description}
+        longDescription={form.longDescription}
+        onDescriptionChange={(value) => setForm({ ...form, description: value })}
+        onLongDescriptionChange={(value) => setForm({ ...form, longDescription: value })}
+        variant="edit"
+      />
       <AgeChoice value={age} onChange={setAge} />
       <Field label="Admission cap" value={form.admissionCap} onChange={(v) => setForm({ ...form, admissionCap: v })} type="number" />
       <div className="space-y-2 border border-zinc-800 p-3">

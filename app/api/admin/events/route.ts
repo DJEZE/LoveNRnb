@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
-import { optionalText } from '@/lib/admin/tickets'
+import { longDescriptionError, optionalText, shortDescriptionError } from '@/lib/admin/tickets'
 import { formatAgePolicy, parseAgeMinimum } from '@/lib/tickets/age'
 import { getPrisma } from '@/lib/tickets/db'
 
@@ -48,6 +48,13 @@ export async function POST(req: NextRequest) {
   const age = parseAgeMinimum(body.ageMinimum ?? body.agePolicy)
   if (!age) return NextResponse.json({ error: 'Age must be 18+ or 21+.' }, { status: 400 })
 
+  const description = optionalText(body.description) ?? ''
+  const shortError = shortDescriptionError(description)
+  if (shortError) return NextResponse.json({ error: shortError }, { status: 400 })
+  const longDescription = optionalText(body.longDescription)
+  const longError = longDescriptionError(longDescription ?? '')
+  if (longError) return NextResponse.json({ error: longError }, { status: 400 })
+
   const event = await getPrisma().event.create({
     data: {
       name: String(body.name).trim(),
@@ -58,7 +65,8 @@ export async function POST(req: NextRequest) {
       doorsAt: new Date(String(body.doorsAt)),
       agePolicy: formatAgePolicy(age),
       ageMinimum: age,
-      description: optionalText(body.description) ?? '',
+      description,
+      longDescription,
       dresscode: body.dresscode ? String(body.dresscode).trim() : null,
       termsAndConditions: body.termsAndConditions ? String(body.termsAndConditions).trim() : null,
       admissionCap: body.admissionCap ? Number(body.admissionCap) : null,

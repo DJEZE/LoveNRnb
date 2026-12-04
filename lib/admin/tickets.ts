@@ -37,3 +37,22 @@ export function optionalText(value: unknown): string | null {
   const trimmed = value.trim()
   return trimmed.length > 0 ? trimmed : null
 }
+
+export const SHORT_DESCRIPTION_MAX = 140
+export const LONG_DESCRIPTION_MAX = 5000
+
+export const SHORT_DESCRIPTION_TOO_LONG =
+  'Short description must be 140 characters or fewer. Shorten it before saving.'
+
+export const LONG_DESCRIPTION_TOO_LONG =
+  'Full description must be 5000 characters or fewer. Shorten it before saving.'
+
+/** Length is measured after trimming. Internal line breaks count. */
+export function shortDescriptionError(value: string): string | null {
+  return value.trim().length > SHORT_DESCRIPTION_MAX ? SHORT_DESCRIPTION_TOO_LONG : null
+}
+
+/** Length is measured after trimming. Internal line breaks count. */
+export function longDescriptionError(value: string): string | null {
+  return value.trim().length > LONG_DESCRIPTION_MAX ? LONG_DESCRIPTION_TOO_LONG : null
+}
