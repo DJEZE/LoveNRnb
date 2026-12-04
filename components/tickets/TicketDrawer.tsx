@@ -23,6 +23,7 @@ export function TicketDrawer({
   const [phone, setPhone] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  const [agreedToTerms, setAgreedToTerms] = useState(false)
   const idempotencyKey = useRef<string | null>(null)
 
   const onSaleTiers = tiers.filter((t) => t.onSale && t.visibility === 'public')
@@ -227,10 +228,27 @@ export function TicketDrawer({
                     </div>
                     <span className="text-zinc-500 text-xs">{totalItems} ticket{totalItems > 1 ? 's' : ''}</span>
                   </div>
+                  {/* T&C checkbox */}
+                  <label className="flex items-start gap-3 cursor-pointer mb-4">
+                    <input
+                      type="checkbox"
+                      checked={agreedToTerms}
+                      onChange={(e) => setAgreedToTerms(e.target.checked)}
+                      className="mt-0.5 w-4 h-4 rounded accent-red-500 shrink-0"
+                    />
+                    <span className="text-zinc-400 text-xs leading-relaxed">
+                      I agree to the{' '}
+                      <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-white underline">Terms &amp; Conditions</a>
+                      {' '}and{' '}
+                      <a href="/refund-policy" target="_blank" rel="noopener noreferrer" className="text-white underline">Refund Policy</a>.
+                      All sales are final. No refunds except at organizer discretion.
+                    </span>
+                  </label>
+
                   {error && <p className="text-red-400 text-sm mb-3">{error}</p>}
                   <button
                     type="submit"
-                    disabled={pending}
+                    disabled={pending || !agreedToTerms}
                     className="w-full bg-red-500 hover:bg-red-400 disabled:opacity-40 text-white font-semibold py-4 rounded-full text-base transition-colors"
                   >
                     {pending ? 'Opening checkout…' : `Checkout · ${formatCents(totalCents)}`}
