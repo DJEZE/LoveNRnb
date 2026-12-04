@@ -12,7 +12,6 @@ export default function NewEventPage() {
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [uploading, setUploading] = useState(false)
-  const [founderConfirmed, setFounderConfirmed] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [images, setImages] = useState<string[]>([])
   const [name, setName] = useState('')
@@ -102,7 +101,7 @@ export default function NewEventPage() {
           flyerUrl: images.length > 1 ? JSON.stringify(images.slice(1)) : null,
           status: 'draft',
           salesMode: 'onsale',
-          confirmation: founderConfirmed ? 'founder_confirmed' : 'unconfirmed',
+          confirmation: 'unconfirmed',
           feeMode: 'all_in',
         }),
       })
@@ -503,20 +502,6 @@ export default function NewEventPage() {
       </div>
 
       <div className="fixed inset-x-0 z-40 bottom-24 md:bottom-0 bg-gradient-to-t from-black via-black to-transparent px-5 pt-3 pb-3 md:pb-6">
-        <label className="flex items-start gap-3 mb-3 bg-black/80 rounded-xl px-1 py-1" htmlFor="founder-confirmed">
-          <input
-            id="founder-confirmed"
-            type="checkbox"
-            autoComplete="off"
-            checked={founderConfirmed}
-            onChange={(e) => setFounderConfirmed(e.target.checked)}
-            className="mt-0.5"
-          />
-          <span>
-            <span className="block text-white text-sm font-medium">Details confirmed by founder</span>
-            <span className="block text-zinc-500 text-xs mt-0.5">Off until confirmed. Unconfirmed events stay hidden and cannot be sold.</span>
-          </span>
-        </label>
         {error && (
           <p className="text-red-400 text-sm mb-2" role="alert">{error}</p>
         )}
