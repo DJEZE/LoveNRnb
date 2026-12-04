@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
 import { optionalText } from '@/lib/admin/tickets'
 import { formatAgePolicy, parseAgeMinimum } from '@/lib/tickets/age'
+import { zonedLocalToUtc } from '@/lib/tickets/zoned-time'
 import { getPrisma } from '@/lib/tickets/db'
 
 export const runtime = 'nodejs'
@@ -36,6 +37,44 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
   const updateData: Record<string, unknown> = {}
   const textFields = ['name', 'slug', 'venueId', 'dresscode', 'termsAndConditions', 'flyerUrl', 'heroImageUrl', 'status', 'salesMode', 'feeMode']
+  if ('scanCutoffAt' in body) {
+    updateData.scanCutoffAt = body.scanCutoffAt ? new Date(String(body.scanCutoffAt)) : null
+  }
+  if ('scanOpensAt' in body) {
+    updateData.scanOpensAt = body.scanOpensAt ? new Date(String(body.scanOpensAt)) : null
+  }
+  if ('scanCutoffLocal' in body || 'scanOpensLocal' in body || 'scanClosesHoursAfterStart' in body || body.stopScanningNow === true) {
+    const current = await getPrisma().event.findUnique({
+      where: { id: params.id },
+      include: { venue: { select: { timezone: true } } },
+    })
+    if (!current) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    const zone = current.venue.timezone
+    if ('scanCutoffLocal' in body) {
+      if (!body.scanCutoffLocal) updateData.scanCutoffAt = null
+      else {
+        const utc = zonedLocalToUtc(String(body.scanCutoffLocal), zone)
+        if (!utc) return NextResponse.json({ error: 'Enter a scan cutoff time.' }, { status: 400 })
+        updateData.scanCutoffAt = utc
+      }
+    }
+    if ('scanOpensLocal' in body) {
+      if (!body.scanOpensLocal) updateData.scanOpensAt = null
+      else {
+        const utc = zonedLocalToUtc(String(body.scanOpensLocal), zone)
+        if (!utc) return NextResponse.json({ error: 'Enter a scan open time.' }, { status: 400 })
+        updateData.scanOpensAt = utc
+      }
+    }
+    if ('scanClosesHoursAfterStart' in body) {
+      const hours = Number(body.scanClosesHoursAfterStart)
+      if (!Number.isFinite(hours) || hours < 0 || hours > 48) {
+        return NextResponse.json({ error: 'Choose how many hours after the start scanning closes.' }, { status: 400 })
+      }
+      updateData.scanCutoffAt = new Date(current.startsAt.getTime() + hours * 60 * 60 * 1000)
+    }
+    if (body.stopScanningNow === true) updateData.scanCutoffAt = new Date()
+  }
   if ('ageMinimum' in body || 'agePolicy' in body) {
     const age = parseAgeMinimum('ageMinimum' in body ? body.ageMinimum : body.agePolicy)
     if (!age) return NextResponse.json({ error: 'Age must be 18+ or 21+.' }, { status: 400 })

@@ -30,6 +30,7 @@ export async function resetDb() {
   await getPrisma().$executeRawUnsafe(`
     TRUNCATE TABLE
       ticket_emails,
+      scan_overrides,
       refunds,
       disputes,
       tickets,

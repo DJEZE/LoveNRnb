@@ -8,6 +8,7 @@ import { MultiImageUpload } from '@/components/admin/MultiImageUpload'
 import { DEFAULT_TICKET_KIND, TICKET_KIND_LABELS, TICKET_KINDS, optionalText } from '@/lib/admin/tickets'
 import { AgeChoice } from '@/components/admin/AgeChoice'
 import { ageMinimumFromStored, type AgeMinimum } from '@/lib/tickets/age'
+import { utcToZonedInput, zonedLocalToUtc } from '@/lib/tickets/zoned-time'
 
 type Tier = {
   id: string
@@ -67,7 +68,9 @@ type Event = {
   flyerUrl: string | null
   admissionCap: number | null
   confirmation: string
-  venue: { name: string; city: string; state: string } | null
+  venue: { name: string; city: string; state: string; timezone?: string } | null
+  scanCutoffAt?: string | null
+  scanOpensAt?: string | null
   ticketTypes: Tier[]
   ticketGroups?: TicketGroupRow[]
 }
@@ -275,6 +278,9 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
     admissionCap: event.admissionCap?.toString() ?? '',
   })
   const [age, setAge] = useState<AgeMinimum>(ageMinimumFromStored(event.ageMinimum ?? event.agePolicy))
+  const zone = event.venue?.timezone ?? 'America/Chicago'
+  const [cutoffLocal, setCutoffLocal] = useState(event.scanCutoffAt ? utcToZonedInput(new Date(event.scanCutoffAt), zone) : '')
+  const [opensLocal, setOpensLocal] = useState(event.scanOpensAt ? utcToZonedInput(new Date(event.scanOpensAt), zone) : '')
   const [images, setImages] = useState<string[]>(() => parseImages(event))
   const [pending, setPending] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
@@ -291,6 +297,8 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
         name: form.name,
         description: form.description,
         ageMinimum: age,
+        scanCutoffAt: cutoffLocal ? zonedLocalToUtc(cutoffLocal, zone)?.toISOString() ?? null : null,
+        scanOpensAt: opensLocal ? zonedLocalToUtc(opensLocal, zone)?.toISOString() ?? null : null,
         heroImageUrl: cover ?? null,
         flyerUrl: extras.length > 0 ? JSON.stringify(extras) : null,
         admissionCap: form.admissionCap ? Number(form.admissionCap) : null,
@@ -317,6 +325,36 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
       </div>
       <AgeChoice value={age} onChange={setAge} />
       <Field label="Admission cap" value={form.admissionCap} onChange={(v) => setForm({ ...form, admissionCap: v })} type="number" />
+      <div className="space-y-2 border border-zinc-800 p-3">
+        <p className="text-xs uppercase tracking-wider text-zinc-400">Scanning window ({zone})</p>
+        <label className="block text-xs text-zinc-400">
+          Opens
+          <input type="datetime-local" value={opensLocal} onChange={(e) => setOpensLocal(e.target.value)} className="mt-1 w-full bg-zinc-900 border border-zinc-700 px-3 py-2 text-sm text-white" />
+        </label>
+        <label className="block text-xs text-zinc-400">
+          Closes
+          <input type="datetime-local" value={cutoffLocal} onChange={(e) => setCutoffLocal(e.target.value)} className="mt-1 w-full bg-zinc-900 border border-zinc-700 px-3 py-2 text-sm text-white" />
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              const closes = new Date(new Date(event.startsAt).getTime() + 2 * 60 * 60 * 1000)
+              setCutoffLocal(utcToZonedInput(closes, zone))
+            }}
+            className="border border-zinc-600 px-3 py-2 text-xs text-white"
+          >
+            Closes 2 hours after start
+          </button>
+          <button
+            type="button"
+            onClick={() => setCutoffLocal(utcToZonedInput(new Date(), zone))}
+            className="border border-zinc-600 px-3 py-2 text-xs text-white"
+          >
+            Stop scanning now
+          </button>
+        </div>
+      </div>
       <MultiImageUpload images={images} onChange={setImages} />
       {event.venue && (
         <p className="text-xs text-zinc-500">{event.venue.name} · {event.venue.city}, {event.venue.state}</p>
@@ -720,7 +758,7 @@ function CheckInTab({ eventId }: { eventId: string }) {
 
   return (
     <div className="max-w-sm">
-      <Link href="/admin/scan" className="mb-4 flex h-14 items-center justify-center bg-white text-base font-semibold text-black">
+      <Link href={`/admin/scan?event=${eventId}`} className="mb-4 flex h-14 items-center justify-center bg-white text-base font-semibold text-black">
         Open scanner
       </Link>
       <p className="text-zinc-400 text-sm mb-4">Paste or scan a ticket token to check in.</p>
