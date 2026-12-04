@@ -58,8 +58,7 @@ export default function ScanPage() {
   useEffect(() => {
     let BarcodeDetector: { new(opts: { formats: string[] }): { detect(src: HTMLVideoElement): Promise<{ rawValue: string }[]> } } | undefined
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    if ('BarcodeDetector' in window) BarcodeDetector = (window as any).BarcodeDetector
+    if ('BarcodeDetector' in window) BarcodeDetector = (window as { BarcodeDetector?: typeof BarcodeDetector }).BarcodeDetector
 
     async function startCamera() {
       try {

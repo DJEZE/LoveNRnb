@@ -140,8 +140,8 @@ function Scanner() {
   }, [submitting])
 
   useEffect(() => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const BarcodeDetector = 'BarcodeDetector' in window ? (window as any).BarcodeDetector : null
+    type BD = { new(opts: { formats: string[] }): { detect(src: HTMLVideoElement): Promise<{ rawValue: string }[]> } }
+    const BarcodeDetector = 'BarcodeDetector' in window ? (window as unknown as { BarcodeDetector: BD }).BarcodeDetector : null
 
     async function startCamera() {
       try {

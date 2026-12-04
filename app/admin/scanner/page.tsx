@@ -73,7 +73,7 @@ export default function ScannerPage() {
           <input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder='Label (e.g. "Front door — Marcus")'
+            placeholder="Label (e.g. Front door - Marcus)"
             className="flex-1 bg-zinc-800 border border-zinc-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-600"
           />
           <button
