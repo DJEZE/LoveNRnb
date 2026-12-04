@@ -190,6 +190,10 @@ export default function NewEventPage() {
   return (
     <form onSubmit={onSubmit} className="bg-black min-h-screen pb-64 md:pb-40">
 
+      <div className="px-5 pt-6">
+        <MultiImageUpload images={images} onChange={setImages} onUploading={setUploading} />
+      </div>
+
       {/* Full-bleed hero — first uploaded image */}
       <div className="relative h-64 bg-zinc-950 overflow-hidden">
         {images[0] ? (
@@ -376,13 +380,6 @@ export default function NewEventPage() {
               </select>
             </div>
           </div>
-        </div>
-
-        <div className="border-t border-zinc-900 mb-6" />
-
-        {/* Images */}
-        <div className="mb-6">
-          <MultiImageUpload images={images} onChange={setImages} onUploading={setUploading} />
         </div>
 
         <div className="border-t border-zinc-900 mb-6" />

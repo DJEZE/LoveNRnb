@@ -165,7 +165,7 @@ export default function AdminEventPage() {
       )}
       {tab === 'orders' && <OrdersTab orders={orders} />}
       {tab === 'analytics' && <AnalyticsTab analytics={analytics} />}
-      {tab === 'checkin' && <CheckInTab eventId={id} />}
+      {tab === 'checkin' && <CheckInTab />}
     </div>
   )
 }
@@ -313,6 +313,7 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
 
   return (
     <form onSubmit={onSubmit} className="space-y-4 max-w-xl">
+      <MultiImageUpload images={images} onChange={setImages} />
       <Field label="Event name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} required />
       <div>
         <span className="block text-xs text-zinc-400 mb-1 uppercase tracking-wider">Description</span>
@@ -355,7 +356,6 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
           </button>
         </div>
       </div>
-      <MultiImageUpload images={images} onChange={setImages} />
       {event.venue && (
         <p className="text-xs text-zinc-500">{event.venue.name} · {event.venue.city}, {event.venue.state}</p>
       )}
@@ -731,7 +731,7 @@ function AnalyticsTab({ analytics }: { analytics: Analytics | null }) {
   )
 }
 
-function CheckInTab({ eventId }: { eventId: string }) {
+function CheckInTab() {
   const [input, setInput] = useState('')
   const [result, setResult] = useState<{ ok: boolean; name?: string; tier?: string; reason?: string } | null>(null)
   const [pending, setPending] = useState(false)
@@ -758,9 +758,6 @@ function CheckInTab({ eventId }: { eventId: string }) {
 
   return (
     <div className="max-w-sm">
-      <Link href={`/admin/scan?event=${eventId}`} className="mb-4 flex h-14 items-center justify-center bg-white text-base font-semibold text-black">
-        Open scanner
-      </Link>
       <p className="text-zinc-400 text-sm mb-4">Paste or scan a ticket token to check in.</p>
       <form onSubmit={scan} className="flex gap-2 mb-4">
         <input
