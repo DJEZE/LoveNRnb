@@ -55,7 +55,7 @@ export default async function BuySuccessPage({
                   ? `${formatCents(order.totalCents)} has been refunded to the same card.`
                   : 'A refund is being issued to the same card — this typically takes 3–5 business days.'}
               </p>
-              <Link href={`/buy/${order.event.slug}`} className="font-body text-sm text-white/50 underline hover:text-white">
+              <Link href={`/e/${order.event.slug}`} className="font-body text-sm text-white/50 underline hover:text-white">
                 ← Back to event
               </Link>
             </div>
