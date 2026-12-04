@@ -619,6 +619,7 @@ function completedEventPayload(hold: {
   id: string
   quantity: number
   unitPriceCents: number
+  admits?: number
   stripeCheckoutSessionId: string | null
 }, livemode: boolean) {
   if (!hold.stripeCheckoutSessionId) throw new Error('Hold has no Checkout session')
@@ -632,7 +633,7 @@ function completedEventPayload(hold: {
         id: hold.stripeCheckoutSessionId,
         object: 'checkout.session',
         payment_status: 'paid',
-        amount_total: buyerFeeQuote(hold.quantity * hold.unitPriceCents, hold.quantity).totalCents,
+        amount_total: buyerFeeQuote(hold.quantity * hold.unitPriceCents, hold.quantity * Math.max(hold.admits ?? 1, 1)).totalCents,
         currency: 'usd',
         payment_intent: `pi_${hold.id}`,
         metadata: { hold_id: hold.id },

@@ -1,4 +1,5 @@
 import { buyerFeeQuote } from './buyer-fee'
+import { feeTicketCount, ticketsInBundle } from './bundle'
 import { publicVisible } from './visibility'
 import { assertTestStripeKey, holdWindow, randomSuffix, requireEnv, siteOrigin } from './config'
 import { getPrisma, isUniqueConflict } from './db'
@@ -178,14 +179,15 @@ async function reserveSingleHold(input: {
       if (tier.saleEndsAt && tier.saleEndsAt <= input.now) {
         return { ok: false, status: 409, error: 'Sale has ended for one of the selected tiers.' } as MultiCheckoutResult
       }
-      if (tier.admits < 1) {
+      const perPurchase = ticketsInBundle(tier)
+      if (perPurchase < 1) {
         return { ok: false, status: 409, error: 'That tier does not admit anyone.' } as MultiCheckoutResult
       }
       if (input.quantity < tier.minPerOrder || input.quantity > tier.maxPerOrder) {
         return { ok: false, status: 400, error: `Choose between ${tier.minPerOrder} and ${tier.maxPerOrder} for ${tier.name}.` } as MultiCheckoutResult
       }
 
-      const admissions = input.quantity * tier.admits
+      const admissions = input.quantity * perPurchase
       const held = await heldAdmissions(tx, tier.id)
       const remaining = tier.inventoryCap - tier.soldCount - held
       if (admissions > remaining) {
@@ -202,7 +204,7 @@ async function reserveSingleHold(input: {
         data: {
           ticketTypeId: tier.id,
           quantity: input.quantity,
-          admits: tier.admits,
+          admits: perPurchase,
           admissions,
           unitPriceCents: tier.priceCents,
           status: 'active',
@@ -252,7 +254,7 @@ async function openMultiStripeSession(holds: HoldRecord[], payments: TicketPayme
       currency: tierMap.get(holds[0].ticketTypeId)?.currency ?? 'usd',
       feeCents: buyerFeeQuote(
         holds.reduce((sum, hold) => sum + hold.quantity * hold.unitPriceCents, 0),
-        holds.reduce((sum, hold) => sum + hold.quantity, 0),
+        holds.reduce((sum, hold) => sum + feeTicketCount(hold.quantity, hold.admits), 0),
       ).feeCents,
       lineItems: holds.map((hold) => {
         const tier = tierMap.get(hold.ticketTypeId)

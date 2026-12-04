@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
 import { isTicketKind, optionalText } from '@/lib/admin/tickets'
+import { parseBundleSize } from '@/lib/tickets/bundle'
 import { getPrisma } from '@/lib/tickets/db'
 
 export const runtime = 'nodejs'
@@ -28,7 +29,14 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   }
   if ('priceCents' in body) updateData.priceCents = Number(body.priceCents)
   if ('inventoryCap' in body) updateData.inventoryCap = Number(body.inventoryCap)
-  if ('admits' in body) updateData.admits = Number(body.admits)
+  if ('bundleSize' in body || 'admits' in body) {
+    const bundleSize = parseBundleSize('bundleSize' in body ? body.bundleSize : body.admits)
+    if (!bundleSize) {
+      return NextResponse.json({ error: 'Tickets per bundle must be a whole number from 1 to 20.' }, { status: 400 })
+    }
+    updateData.bundleSize = bundleSize
+    updateData.admits = bundleSize
+  }
   if ('minPerOrder' in body) updateData.minPerOrder = Number(body.minPerOrder)
   if ('maxPerOrder' in body) updateData.maxPerOrder = Number(body.maxPerOrder)
   if ('saleStartsAt' in body) updateData.saleStartsAt = body.saleStartsAt ? new Date(String(body.saleStartsAt)) : null

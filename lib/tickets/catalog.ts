@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import { formatWhen } from './money'
 import { publicVisible } from './visibility'
+import { ticketsInBundle } from './bundle'
 import { getPrisma } from './db'
 import { lockTicketType, releaseSignaledHolds } from './inventory'
 
@@ -17,6 +18,7 @@ export type PublicTier = {
   priceCents: number
   currency: string
   admits: number
+  bundleSize: number
   minPerOrder: number
   maxPerOrder: number
   remaining: number
@@ -72,6 +74,7 @@ type TierRow = {
   priceCents: number
   currency: string
   admits: number
+  bundleSize: number
   minPerOrder: number
   maxPerOrder: number
   inventoryCap: number
@@ -105,7 +108,8 @@ function presentTier(tier: TierRow, held: number, timeZone: string, now: Date): 
   if (remaining <= 0) {
     return { ...base(tier, 0), onSale: false, reason: 'Sold out', selectable: 0 }
   }
-  const selectable = Math.min(tier.maxPerOrder, Math.floor(remaining / Math.max(tier.admits, 1)))
+  const perPurchase = ticketsInBundle(tier)
+  const selectable = Math.min(tier.maxPerOrder, Math.floor(remaining / Math.max(perPurchase, 1)))
   if (selectable < tier.minPerOrder) {
     return { ...base(tier, remaining), onSale: false, reason: 'Not enough left for an order', selectable: 0 }
   }
@@ -120,7 +124,8 @@ function base(tier: TierRow, remaining: number) {
     kind: tier.kind,
     priceCents: tier.priceCents,
     currency: tier.currency,
-    admits: tier.admits,
+    admits: ticketsInBundle(tier),
+    bundleSize: tier.bundleSize ?? 1,
     minPerOrder: tier.minPerOrder,
     maxPerOrder: tier.maxPerOrder,
     remaining,
