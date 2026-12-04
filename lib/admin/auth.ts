@@ -65,6 +65,29 @@ export async function deleteSession(token: string): Promise<void> {
 }
 
 export const SESSION_COOKIE = 'admin_session'
+export const SCANNER_COOKIE = 'scanner_token'
+
+export async function createScannerToken(label: string, adminUserId: string): Promise<{ token: string; id: string }> {
+  const token = crypto.randomBytes(32).toString('hex')
+  const record = await getPrisma().scannerToken.create({
+    data: { token, label, createdByAdminUserId: adminUserId },
+  })
+  return { token, id: record.id }
+}
+
+export async function verifyScannerToken(token: string): Promise<boolean> {
+  if (!token || token.length !== 64) return false
+  const record = await getPrisma().scannerToken.findUnique({ where: { token } })
+  return !!record?.isActive
+}
+
+export async function listScannerTokens() {
+  return getPrisma().scannerToken.findMany({ orderBy: { createdAt: 'desc' } })
+}
+
+export async function revokeScannerToken(id: string): Promise<void> {
+  await getPrisma().scannerToken.update({ where: { id }, data: { isActive: false } })
+}
 
 export function sessionCookieOptions(token: string, maxAge?: number) {
   return {

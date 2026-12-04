@@ -1,14 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
+import { verifySession, verifyScannerToken, SESSION_COOKIE, SCANNER_COOKIE } from '@/lib/admin/auth'
 import { decideEntry } from '@/lib/tickets/entry'
 import { getPrisma } from '@/lib/tickets/db'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
+async function isAuthorized(req: NextRequest): Promise<boolean> {
+  const adminToken = req.cookies.get(SESSION_COOKIE)?.value ?? ''
+  if (adminToken && await verifySession(adminToken)) return true
+  const scannerToken = req.cookies.get(SCANNER_COOKIE)?.value ?? ''
+  if (scannerToken && await verifyScannerToken(scannerToken)) return true
+  return false
+}
+
 export async function POST(req: NextRequest) {
-  const token = req.cookies.get(SESSION_COOKIE)?.value ?? ''
-  if (!await verifySession(token)) {
+  if (!await isAuthorized(req)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
@@ -23,13 +30,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, reason: decision.reason }, { status: 200 })
   }
 
-  // Mark checked in
   await getPrisma().ticket.update({
     where: { id: decision.ticketId },
     data: { status: 'checked_in', checkedInAt: new Date() },
   })
 
-  // Return ticket + attendee info
   const ticket = await getPrisma().ticket.findUnique({
     where: { id: decision.ticketId },
     include: {

@@ -8,6 +8,7 @@ const NAV: { href: string; label: string; exact?: boolean }[] = [
   { href: '/admin', label: 'Home', exact: true },
   { href: '/admin/events', label: 'Events' },
   { href: '/admin/analytics', label: 'Analytics' },
+  { href: '/admin/scanner', label: 'Scanners' },
 ]
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
@@ -30,6 +31,11 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     '/admin/analytics': (
       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+      </svg>
+    ),
+    '/admin/scanner': (
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 4v1m0 14v1M4 12h1m14 0h1M6.343 6.343l.707.707M16.95 16.95l.707.707M6.343 17.657l.707-.707M16.95 7.05l.707-.707M12 8a4 4 0 100 8 4 4 0 000-8z" />
       </svg>
     ),
   }
