@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import { formatWhen } from './money'
+import { publicVisible } from './visibility'
 import { getPrisma } from './db'
 import { lockTicketType, releaseSignaledHolds } from './inventory'
 
@@ -24,6 +25,16 @@ export type PublicTier = {
   selectable: number
   visibility: string
   requiresAccessCode: boolean
+  groupId: string | null
+  sortOrder: number
+}
+
+export type PublicTicketGroup = {
+  id: string
+  name: string
+  description: string | null
+  sortOrder: number
+  tiers: PublicTier[]
 }
 
 export type PublicEvent = {
@@ -50,6 +61,7 @@ export type PublicEvent = {
     timezone: string
   }
   tiers: PublicTier[]
+  groups: PublicTicketGroup[]
 }
 
 type TierRow = {
@@ -71,9 +83,11 @@ type TierRow = {
   sortOrder: number
   visibility: string
   accessCode: string | null
+  groupId: string | null
 }
 
 function presentTier(tier: TierRow, held: number, timeZone: string, now: Date): PublicTier | null {
+  if (!publicVisible(tier.kind)) return null
   if (!tier.isActive || tier.presaleOnly) return null
   if (tier.visibility === 'hidden') return null
   const remaining = Math.max(0, tier.inventoryCap - tier.soldCount - held)
@@ -112,6 +126,8 @@ function base(tier: TierRow, remaining: number) {
     remaining,
     visibility: tier.visibility,
     requiresAccessCode: tier.visibility === 'access_code' && !!tier.accessCode,
+    groupId: tier.groupId,
+    sortOrder: tier.sortOrder,
   }
 }
 
@@ -145,6 +161,13 @@ function toPublicEvent(
     doorsAt: Date
     venue: PublicEvent['venue']
     ticketTypes: TierRow[]
+    ticketGroups?: {
+      id: string
+      name: string
+      description: string | null
+      sortOrder: number
+      isHidden: boolean
+    }[]
   },
   heldByTier: Map<string, number>,
   now: Date,
@@ -180,14 +203,36 @@ function toPublicEvent(
     showLabel: formatWhen(event.startsAt, event.venue.timezone),
     venue: event.venue,
     tiers,
+    groups: publicGroups(event.ticketGroups ?? [], tiers),
   }
+}
+
+function publicGroups(
+  groups: { id: string; name: string; description: string | null; sortOrder: number; isHidden: boolean }[],
+  tiers: PublicTier[],
+): PublicTicketGroup[] {
+  return groups
+    .filter((group) => !group.isHidden)
+    .slice()
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((group) => ({
+      id: group.id,
+      name: group.name,
+      description: group.description,
+      sortOrder: group.sortOrder,
+      tiers: tiers
+        .filter((tier) => tier.groupId === group.id)
+        .slice()
+        .sort((a, b) => a.sortOrder - b.sortOrder),
+    }))
+    .filter((group) => group.tiers.length > 0)
 }
 
 export async function listPublicEvents(now = new Date()): Promise<PublicEvent[]> {
   const prisma = getPrisma()
   const events = await prisma.event.findMany({
     where: publicEventWhere,
-    include: { venue: true, ticketTypes: true },
+    include: { venue: true, ticketTypes: true, ticketGroups: { orderBy: { sortOrder: 'asc' } } },
     orderBy: { startsAt: 'asc' },
   })
   for (const event of events) {
@@ -206,7 +251,7 @@ export async function getPublicEventBySlug(slug: string, now = new Date()): Prom
   const prisma = getPrisma()
   const event = await prisma.event.findFirst({
     where: { slug, ...publicEventWhere },
-    include: { venue: true, ticketTypes: true },
+    include: { venue: true, ticketTypes: true, ticketGroups: { orderBy: { sortOrder: 'asc' } } },
   })
   if (!event) return null
   await sweepEvent(event.id)

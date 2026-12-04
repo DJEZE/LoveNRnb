@@ -212,6 +212,7 @@ export default async function EventPage({
       <TicketSheet
         slug={event.slug}
         tiers={publicTiers}
+        groups={event.groups}
         label={offer.label}
         enabled={offer.enabled}
       />

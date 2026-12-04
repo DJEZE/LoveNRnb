@@ -18,6 +18,15 @@ type Tier = {
   isActive: boolean
   visibility: string
   sortOrder: number
+  groupId: string | null
+}
+
+type TicketGroupRow = {
+  id: string
+  name: string
+  description: string | null
+  sortOrder: number
+  isHidden: boolean
 }
 
 type Order = {
@@ -57,6 +66,7 @@ type Event = {
   confirmation: string
   venue: { name: string; city: string; state: string } | null
   ticketTypes: Tier[]
+  ticketGroups?: TicketGroupRow[]
 }
 
 type Tab = 'details' | 'tickets' | 'orders' | 'analytics' | 'checkin'
@@ -136,7 +146,17 @@ export default function AdminEventPage() {
       </div>
 
       {tab === 'details' && <DetailsTab event={event} onSaved={setEvent} />}
-      {tab === 'tickets' && <TicketsTab eventId={id} tiers={event.ticketTypes} onUpdated={(tiers) => setEvent({ ...event, ticketTypes: tiers })} />}
+      {tab === 'tickets' && (
+        <TicketsTab
+          eventId={id}
+          tiers={event.ticketTypes}
+          groups={event.ticketGroups ?? []}
+          onReload={async () => {
+            const data = await fetch(`/api/admin/events/${id}`).then((r) => r.json()) as Event
+            setEvent(data)
+          }}
+        />
+      )}
       {tab === 'orders' && <OrdersTab orders={orders} />}
       {tab === 'analytics' && <AnalyticsTab analytics={analytics} />}
       {tab === 'checkin' && <CheckInTab eventId={id} />}
@@ -320,9 +340,20 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
   )
 }
 
-function TicketsTab({ eventId, tiers, onUpdated }: { eventId: string; tiers: Tier[]; onUpdated: (tiers: Tier[]) => void }) {
+function TicketsTab({
+  eventId,
+  tiers,
+  groups,
+  onReload,
+}: {
+  eventId: string
+  tiers: Tier[]
+  groups: TicketGroupRow[]
+  onReload: () => Promise<void>
+}) {
   const [showNew, setShowNew] = useState(false)
-  const [form, setForm] = useState({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND })
+  const [groupName, setGroupName] = useState('')
+  const [form, setForm] = useState({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND, groupId: '' })
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -344,20 +375,138 @@ function TicketsTab({ eventId, tiers, onUpdated }: { eventId: string; tiers: Tie
         kind: form.kind,
         visibility: form.visibility,
         description: optionalText(form.description),
+        groupId: form.groupId || null,
       }),
     })
     const body = await res.json().catch(() => ({})) as Tier & { error?: string }
     if (!res.ok) { setError(body.error ?? 'Failed'); setPending(false); return }
-    onUpdated([...tiers, body])
     setShowNew(false)
-    setForm({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND })
+    setForm({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND, groupId: form.groupId })
     setPending(false)
+    await onReload()
   }
 
+  async function addGroup() {
+    const name = groupName.trim()
+    if (!name) return
+    setPending(true)
+    setError(null)
+    const res = await fetch('/api/admin/ticket-groups', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ eventId, name, sortOrder: groups.length }),
+    })
+    const body = await res.json().catch(() => ({})) as { error?: string }
+    if (!res.ok) { setError(body.error ?? 'Could not add the group'); setPending(false); return }
+    setGroupName('')
+    setPending(false)
+    await onReload()
+  }
+
+  async function patchGroup(id: string, data: Record<string, unknown>) {
+    const res = await fetch(`/api/admin/ticket-groups/${id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(data),
+    })
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({})) as { error?: string }
+      setError(body.error ?? 'Could not update the group')
+      return
+    }
+    await onReload()
+  }
+
+  async function moveGroup(index: number, direction: -1 | 1) {
+    const ordered = [...groups].sort((a, b) => a.sortOrder - b.sortOrder)
+    const next = index + direction
+    if (next < 0 || next >= ordered.length) return
+    const current = ordered[index]
+    const swap = ordered[next]
+    await patchGroup(current.id, { sortOrder: swap.sortOrder })
+    await patchGroup(swap.id, { sortOrder: current.sortOrder })
+  }
+
+  async function deleteGroup(group: TicketGroupRow) {
+    const inside = tiers.filter((tier) => tier.groupId === group.id)
+    const moveTickets = inside.length > 0 && window.confirm(`Move ${inside.length} ticket${inside.length === 1 ? '' : 's'} out of “${group.name}” and delete the group?`)
+    if (inside.length > 0 && !moveTickets) return
+    const res = await fetch(`/api/admin/ticket-groups/${group.id}`, {
+      method: 'DELETE',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ moveTickets }),
+    })
+    const body = await res.json().catch(() => ({})) as { error?: string }
+    if (!res.ok) { setError(body.error ?? 'Could not delete the group'); return }
+    await onReload()
+  }
+
+  async function moveTier(tier: Tier, groupId: string) {
+    await fetch(`/api/admin/ticket-types/${tier.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ groupId: groupId || null }),
+    })
+    await onReload()
+  }
+
+  async function moveTierOrder(tier: Tier, direction: -1 | 1) {
+    const siblings = tiers
+      .filter((item) => item.groupId === tier.groupId)
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+    const index = siblings.findIndex((item) => item.id === tier.id)
+    const swap = siblings[index + direction]
+    if (!swap) return
+    await fetch(`/api/admin/ticket-types/${tier.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sortOrder: swap.sortOrder }),
+    })
+    await fetch(`/api/admin/ticket-types/${swap.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sortOrder: tier.sortOrder }),
+    })
+    await onReload()
+  }
+
+  const orderedGroups = [...groups].sort((a, b) => a.sortOrder - b.sortOrder)
+
   return (
-    <div>
+    <div className="pb-16">
+      <section className="mb-6 space-y-3">
+        <h2 className="text-sm font-semibold text-white">Ticket groups</h2>
+        <div className="flex gap-2">
+          <input
+            value={groupName}
+            onChange={(e) => setGroupName(e.target.value)}
+            placeholder="Group name"
+            aria-label="New group name"
+            className="flex-1 bg-zinc-900 border border-zinc-700 text-white px-3 py-2.5 text-sm focus:outline-none focus:border-[#CC0000]"
+          />
+          <button type="button" onClick={() => void addGroup()} disabled={pending || !groupName.trim()} className="bg-white text-black px-3 py-2 text-xs uppercase tracking-wider disabled:opacity-40">
+            Add group
+          </button>
+        </div>
+        {orderedGroups.map((group, index) => (
+          <div key={group.id} className="border border-zinc-800 bg-zinc-900 px-3 py-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm text-white flex-1">{group.name}{group.isHidden ? ' · hidden' : ''}</p>
+              <button type="button" aria-label={`Move ${group.name} up`} onClick={() => void moveGroup(index, -1)} className="text-xs text-zinc-400 px-2 py-1 border border-zinc-700">Up</button>
+              <button type="button" aria-label={`Move ${group.name} down`} onClick={() => void moveGroup(index, 1)} className="text-xs text-zinc-400 px-2 py-1 border border-zinc-700">Down</button>
+              <button type="button" onClick={() => void patchGroup(group.id, { isHidden: !group.isHidden })} className="text-xs text-zinc-400 px-2 py-1 border border-zinc-700">
+                {group.isHidden ? 'Show' : 'Hide'}
+              </button>
+              <button type="button" onClick={() => void deleteGroup(group)} className="text-xs text-red-300 px-2 py-1 border border-zinc-700">Delete</button>
+            </div>
+            <button type="button" onClick={() => { setForm((current) => ({ ...current, groupId: group.id })); setShowNew(true) }} className="mt-2 text-xs uppercase tracking-wider text-[#CC0000]">
+              Add ticket
+            </button>
+          </div>
+        ))}
+      </section>
       <div className="mb-4 flex justify-end">
-        <button onClick={() => setShowNew(!showNew)} className="bg-[#CC0000] text-white px-4 py-2 text-xs uppercase tracking-wider">
+        <button onClick={() => setShowNew(!showNew)} className="fixed bottom-20 right-4 z-40 md:static bg-[#CC0000] text-white px-4 py-2 text-xs uppercase tracking-wider">
           + Add tier
         </button>
       </div>
@@ -398,6 +547,20 @@ function TicketsTab({ eventId, tiers, onUpdated }: { eventId: string; tiers: Tie
               </select>
             </div>
           </div>
+          <label className="block">
+            <span className="block text-xs text-zinc-400 mb-1 uppercase tracking-wider">Group</span>
+            <select
+              aria-label="Ticket group"
+              value={form.groupId}
+              onChange={(e) => setForm({ ...form, groupId: e.target.value })}
+              className="w-full bg-zinc-800 border border-zinc-700 text-white px-3 py-2.5 text-sm focus:outline-none focus:border-[#CC0000]"
+            >
+              <option value="">Ungrouped</option>
+              {orderedGroups.map((group) => (
+                <option key={group.id} value={group.id}>{group.name}</option>
+              ))}
+            </select>
+          </label>
           <Field label="Description (optional)" value={form.description} onChange={(v) => setForm({ ...form, description: v })} />
           {error && <p className="text-red-400 text-xs">{error}</p>}
           <div className="flex gap-2">
@@ -425,7 +588,24 @@ function TicketsTab({ eventId, tiers, onUpdated }: { eventId: string; tiers: Tie
           <tbody className="divide-y divide-zinc-800">
             {tiers.sort((a, b) => a.sortOrder - b.sortOrder).map((tier) => (
               <tr key={tier.id}>
-                <td className="py-2.5 pr-6 text-white">{tier.name}</td>
+                <td className="py-2.5 pr-6 text-white">
+                  <div>{tier.name}</div>
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    <button type="button" aria-label={`Move ${tier.name} up`} onClick={() => void moveTierOrder(tier, -1)} className="text-[10px] text-zinc-400 border border-zinc-700 px-1.5 py-0.5">Up</button>
+                    <button type="button" aria-label={`Move ${tier.name} down`} onClick={() => void moveTierOrder(tier, 1)} className="text-[10px] text-zinc-400 border border-zinc-700 px-1.5 py-0.5">Down</button>
+                    <select
+                      aria-label={`Group for ${tier.name}`}
+                      value={tier.groupId ?? ''}
+                      onChange={(e) => void moveTier(tier, e.target.value)}
+                      className="bg-zinc-900 border border-zinc-700 text-zinc-300 text-[10px] px-1 py-0.5"
+                    >
+                      <option value="">Ungrouped</option>
+                      {orderedGroups.map((group) => (
+                        <option key={group.id} value={group.id}>{group.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                </td>
                 <td className="py-2.5 pr-6 text-zinc-400 text-xs">{tier.visibility}</td>
                 <td className="py-2.5 pr-6 text-right text-zinc-300">{formatCents(tier.priceCents)}</td>
                 <td className="py-2.5 pr-6 text-right text-zinc-300">{tier.soldCount}</td>

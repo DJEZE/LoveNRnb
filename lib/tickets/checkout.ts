@@ -1,4 +1,5 @@
 import { buyerFeeQuote } from './buyer-fee'
+import { publicVisible } from './visibility'
 import { assertTestStripeKey, holdWindow, randomSuffix, requireEnv, siteOrigin } from './config'
 import { getPrisma, isUniqueConflict } from './db'
 import { heldAdmissions, lockTicketType, releaseSignaledHolds } from './inventory'
@@ -121,7 +122,7 @@ async function reserveHold(input: {
         where: { id: input.ticketTypeId },
         include: { event: true },
       })
-      if (!tier || !tier.isActive || tier.presaleOnly) {
+      if (!tier || !tier.isActive || tier.presaleOnly || !publicVisible(tier.kind)) {
         return { ok: false, status: 404, error: 'Ticket not found' } as CheckoutResult
       }
       const event = tier.event

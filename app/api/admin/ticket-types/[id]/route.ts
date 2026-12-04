@@ -36,6 +36,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   if ('presaleOnly' in body) updateData.presaleOnly = Boolean(body.presaleOnly)
   if ('isActive' in body) updateData.isActive = Boolean(body.isActive)
   if ('sortOrder' in body) updateData.sortOrder = Number(body.sortOrder)
+  if ('groupId' in body) updateData.groupId = body.groupId ? String(body.groupId) : null
   if ('visibility' in body) updateData.visibility = body.visibility
   if ('accessCode' in body) updateData.accessCode = body.accessCode ? String(body.accessCode).trim() : null
   if ('scheduledReleaseAt' in body) updateData.scheduledReleaseAt = body.scheduledReleaseAt ? new Date(String(body.scheduledReleaseAt)) : null

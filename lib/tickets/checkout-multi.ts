@@ -1,4 +1,5 @@
 import { buyerFeeQuote } from './buyer-fee'
+import { publicVisible } from './visibility'
 import { assertTestStripeKey, holdWindow, randomSuffix, requireEnv, siteOrigin } from './config'
 import { getPrisma, isUniqueConflict } from './db'
 import { heldAdmissions, lockTicketType, releaseSignaledHolds } from './inventory'
@@ -148,7 +149,7 @@ async function reserveSingleHold(input: {
       await releaseSignaledHolds(tx, input.ticketTypeId, input.now)
 
       const tier = await tx.ticketType.findUnique({ where: { id: input.ticketTypeId }, include: { event: true } })
-      if (!tier || !tier.isActive || tier.presaleOnly) {
+      if (!tier || !tier.isActive || tier.presaleOnly || !publicVisible(tier.kind)) {
         return { ok: false, status: 404, error: 'Ticket not found' } as MultiCheckoutResult
       }
       const event = tier.event

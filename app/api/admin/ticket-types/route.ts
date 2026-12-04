@@ -40,6 +40,7 @@ export async function POST(req: NextRequest) {
       presaleOnly: Boolean(body.presaleOnly),
       isActive: body.isActive !== false,
       sortOrder: body.sortOrder ? Number(body.sortOrder) : 0,
+      groupId: body.groupId ? String(body.groupId) : null,
       visibility: (body.visibility as never) ?? 'public',
       accessCode: body.accessCode ? String(body.accessCode).trim() : null,
       scheduledReleaseAt: body.scheduledReleaseAt ? new Date(String(body.scheduledReleaseAt)) : null,
