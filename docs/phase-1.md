@@ -1,6 +1,6 @@
 # Phase 1 ticket checkout
 
-Stripe test mode only. The shirt shop and its webhook are unchanged. This document is the operator note for the preview. It does not change production.
+Ticket checkout refuses a live Stripe key (`sk_live_` or `rk_live_`) unless `TICKETS_ALLOW_LIVE_STRIPE` is exactly `yes`. Any other value keeps that refusal, so merging the switch does not turn on live ticket payments. When the switch is `yes` and the key is live, checkout creation also requires `STRIPE_TICKETS_WEBHOOK_SECRET` to be set and start with `whsec_`. `POST /api/webhooks/stripe-tickets` returns 400 when an event's livemode does not match the key, and it does not issue tickets for that event. The shirt shop and `/api/webhooks/stripe` are unchanged. This document is the operator note for the preview. It does not change production, and live payments stay off until `TICKETS_ALLOW_LIVE_STRIPE=yes` is set in the host environment.
 
 ## Database
 

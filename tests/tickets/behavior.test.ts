@@ -1,7 +1,10 @@
 import './env'
 import assert from 'node:assert/strict'
-import { CHECKOUT_RATE_LIMIT } from '../../lib/tickets/config'
+import { NextRequest } from 'next/server'
+import { CHECKOUT_RATE_LIMIT, ConfigError } from '../../lib/tickets/config'
 import { getPrisma } from '../../lib/tickets/db'
+import { getTicketStripe } from '../../lib/tickets/payments'
+import { POST as postStripeTicketsWebhook } from '../../app/api/webhooks/stripe-tickets/route'
 import { decideEntry } from '../../lib/tickets/entry'
 import { expireCheckoutSession, fulfillPaidSession } from '../../lib/tickets/fulfill'
 import { getPublicEventBySlug, listPublicEvents } from '../../lib/tickets/catalog'
@@ -418,22 +421,235 @@ serial('a failed ticket email retries with backoff and can be resent', async () 
 serial('ticket checkout rejects a live Stripe key', async () => {
   await resetDb()
   const { tier } = await createTier({ cap: 1 })
-  const previous = process.env.STRIPE_SECRET_KEY
+  const previous = rememberTicketEnv()
   process.env.STRIPE_SECRET_KEY = 'sk_live_not_for_tickets'
+  delete process.env.TICKETS_ALLOW_LIVE_STRIPE
   try {
     const { createTicketCheckout } = await import('../../lib/tickets/checkout')
-    await assert.rejects(
-      () => createTicketCheckout({
-        ticketTypeId: tier.id,
-        quantity: 1,
-        name: 'Live Key',
-        email: 'live@example.com',
-        idempotencyKey: 'live-key-abcdefgh',
-        rateSubject: 'live-key',
-      }),
-      /live Stripe key/,
-    )
+    const attempt = (idempotencyKey: string) => createTicketCheckout({
+      ticketTypeId: tier.id,
+      quantity: 1,
+      name: 'Live Key',
+      email: 'live@example.com',
+      idempotencyKey,
+      rateSubject: 'live-key',
+    })
+    await assert.rejects(() => attempt('live-key-abcdefgh'), (error: unknown) => {
+      assert.ok(error instanceof ConfigError)
+      assert.match(error.message, /live Stripe key/)
+      return true
+    })
+    process.env.STRIPE_SECRET_KEY = 'rk_live_not_for_tickets'
+    await assert.rejects(() => attempt('live-rk-abcdefgh'), /live Stripe key/)
+    process.env.STRIPE_SECRET_KEY = 'sk_live_not_for_tickets'
+    process.env.TICKETS_ALLOW_LIVE_STRIPE = 'YES'
+    await assert.rejects(() => attempt('live-YES-abcdefgh'), /live Stripe key/)
+    process.env.TICKETS_ALLOW_LIVE_STRIPE = 'Yes'
+    await assert.rejects(() => attempt('live-Yes-abcdefgh'), /live Stripe key/)
+    assert.equal(await getPrisma().inventoryHold.count(), 0)
   } finally {
-    process.env.STRIPE_SECRET_KEY = previous
+    restoreTicketEnv(previous)
   }
 })
+
+serial('live key with switch=yes and a whsec_ secret can create checkout', async () => {
+  await resetDb()
+  const { tier } = await createTier({ cap: 2, maxPerOrder: 1 })
+  const previous = rememberTicketEnv()
+  process.env.TICKETS_ALLOW_LIVE_STRIPE = 'yes'
+  process.env.STRIPE_TICKETS_WEBHOOK_SECRET = 'whsec_live_tickets'
+  process.env.STRIPE_SECRET_KEY = 'sk_live_allowed_for_test'
+  try {
+    const { createTicketCheckout } = await import('../../lib/tickets/checkout')
+    const payments = fakePayments()
+    const live = await createTicketCheckout({
+      ticketTypeId: tier.id,
+      quantity: 1,
+      name: 'Live Allowed',
+      email: 'live-allowed@example.com',
+      idempotencyKey: 'live-yes-abcdefgh',
+      rateSubject: 'live-yes',
+    }, { payments: payments.payments })
+    assert.equal(live.ok, true)
+    if (live.ok) assert.match(live.url, /^https:\/\/checkout\.stripe\.test\//)
+
+    process.env.STRIPE_SECRET_KEY = 'rk_live_allowed_for_test'
+    const restricted = await createTicketCheckout({
+      ticketTypeId: tier.id,
+      quantity: 1,
+      name: 'Live Restricted',
+      email: 'live-restricted@example.com',
+      idempotencyKey: 'live-rk-yes-abcdef',
+      rateSubject: 'live-rk-yes',
+    }, { payments: payments.payments })
+    assert.equal(restricted.ok, true)
+  } finally {
+    restoreTicketEnv(previous)
+  }
+})
+
+serial('live key with the switch but no webhook secret throws', async () => {
+  await resetDb()
+  const { tier } = await createTier({ cap: 1 })
+  const previous = rememberTicketEnv()
+  process.env.TICKETS_ALLOW_LIVE_STRIPE = 'yes'
+  process.env.STRIPE_SECRET_KEY = 'sk_live_allowed_for_test'
+  delete process.env.STRIPE_TICKETS_WEBHOOK_SECRET
+  try {
+    const { createTicketCheckout } = await import('../../lib/tickets/checkout')
+    const attempt = (idempotencyKey: string) => createTicketCheckout({
+      ticketTypeId: tier.id,
+      quantity: 1,
+      name: 'Live Missing Secret',
+      email: 'live-secret@example.com',
+      idempotencyKey,
+      rateSubject: 'live-secret',
+    })
+    await assert.rejects(() => attempt('live-nosecret-abcd'), (error: unknown) => {
+      assert.ok(error instanceof ConfigError)
+      assert.match(error.message, /STRIPE_TICKETS_WEBHOOK_SECRET/)
+      assert.match(error.message, /whsec_/)
+      return true
+    })
+    process.env.STRIPE_TICKETS_WEBHOOK_SECRET = 'not-a-stripe-webhook-secret'
+    await assert.rejects(() => attempt('live-badsecret-abcd'), (error: unknown) => {
+      assert.ok(error instanceof ConfigError)
+      assert.match(error.message, /whsec_/)
+      return true
+    })
+    process.env.STRIPE_TICKETS_WEBHOOK_SECRET = '   '
+    await assert.rejects(() => attempt('live-blanksecret-ab'), /whsec_/)
+    assert.equal(await getPrisma().inventoryHold.count(), 0)
+  } finally {
+    restoreTicketEnv(previous)
+  }
+})
+
+serial('a test Stripe key still creates ticket checkout', async () => {
+  await resetDb()
+  const { tier } = await createTier({ cap: 2, maxPerOrder: 1 })
+  const previous = rememberTicketEnv()
+  delete process.env.TICKETS_ALLOW_LIVE_STRIPE
+  process.env.STRIPE_SECRET_KEY = 'sk_test_ticket_tests'
+  delete process.env.STRIPE_TICKETS_WEBHOOK_SECRET
+  try {
+    const { createTicketCheckout } = await import('../../lib/tickets/checkout')
+    const payments = fakePayments()
+    const result = await createTicketCheckout({
+      ticketTypeId: tier.id,
+      quantity: 1,
+      name: 'Test Key',
+      email: 'test-key@example.com',
+      idempotencyKey: 'test-key-abcdefgh',
+      rateSubject: 'test-key',
+    }, { payments: payments.payments })
+    assert.equal(result.ok, true)
+
+    process.env.STRIPE_SECRET_KEY = 'rk_test_ticket_tests'
+    const restricted = await createTicketCheckout({
+      ticketTypeId: tier.id,
+      quantity: 1,
+      name: 'Restricted Test Key',
+      email: 'rk-test@example.com',
+      idempotencyKey: 'rk-test-abcdefgh',
+      rateSubject: 'rk-test',
+    }, { payments: payments.payments })
+    assert.equal(restricted.ok, true)
+  } finally {
+    restoreTicketEnv(previous)
+  }
+})
+
+serial('ticket webhook rejects a livemode that does not match the Stripe key', async () => {
+  await resetDb()
+  const { tier } = await createTier({ cap: 2, maxPerOrder: 1 })
+  const payments = fakePayments()
+  assert.equal((await buyer(1, tier.id, payments.payments)).ok, true)
+  assert.equal((await buyer(2, tier.id, payments.payments)).ok, true)
+  const holds = await getPrisma().inventoryHold.findMany({ orderBy: { buyerEmail: 'asc' } })
+  assert.equal(holds.length, 2)
+  const previous = rememberTicketEnv()
+  try {
+    process.env.TICKETS_ALLOW_LIVE_STRIPE = 'yes'
+    process.env.STRIPE_TICKETS_WEBHOOK_SECRET = 'whsec_live_tickets'
+    process.env.STRIPE_SECRET_KEY = 'sk_live_allowed_for_test'
+    const testModeEvent = await postTicketEvent(completedEventPayload(holds[0], false))
+    assert.equal(testModeEvent.status, 400)
+    const testBody = await testModeEvent.json() as { error?: string }
+    assert.match(testBody.error ?? '', /livemode/)
+    assert.match(testBody.error ?? '', /live key/)
+
+    delete process.env.TICKETS_ALLOW_LIVE_STRIPE
+    process.env.STRIPE_SECRET_KEY = 'sk_test_ticket_tests'
+    process.env.STRIPE_TICKETS_WEBHOOK_SECRET = 'whsec_ticket_tests'
+    const liveModeEvent = await postTicketEvent(completedEventPayload(holds[1], true))
+    assert.equal(liveModeEvent.status, 400)
+    const liveBody = await liveModeEvent.json() as { error?: string }
+    assert.match(liveBody.error ?? '', /livemode/)
+    assert.match(liveBody.error ?? '', /test key/)
+
+    assert.equal(await getPrisma().ticket.count(), 0)
+    assert.equal(await getPrisma().order.count(), 0)
+    assert.equal(await getPrisma().webhookEvent.count(), 0)
+    assert.equal(await getPrisma().inventoryHold.count({ where: { status: 'active' } }), 2)
+  } finally {
+    restoreTicketEnv(previous)
+  }
+})
+
+function rememberTicketEnv() {
+  return {
+    key: process.env.STRIPE_SECRET_KEY,
+    allow: process.env.TICKETS_ALLOW_LIVE_STRIPE,
+    webhook: process.env.STRIPE_TICKETS_WEBHOOK_SECRET,
+  }
+}
+
+function restoreTicketEnv(previous: ReturnType<typeof rememberTicketEnv>) {
+  if (previous.key === undefined) delete process.env.STRIPE_SECRET_KEY
+  else process.env.STRIPE_SECRET_KEY = previous.key
+  if (previous.allow === undefined) delete process.env.TICKETS_ALLOW_LIVE_STRIPE
+  else process.env.TICKETS_ALLOW_LIVE_STRIPE = previous.allow
+  if (previous.webhook === undefined) delete process.env.STRIPE_TICKETS_WEBHOOK_SECRET
+  else process.env.STRIPE_TICKETS_WEBHOOK_SECRET = previous.webhook
+}
+
+function completedEventPayload(hold: {
+  id: string
+  quantity: number
+  unitPriceCents: number
+  stripeCheckoutSessionId: string | null
+}, livemode: boolean) {
+  if (!hold.stripeCheckoutSessionId) throw new Error('Hold has no Checkout session')
+  return JSON.stringify({
+    id: `evt_${livemode ? 'live' : 'test'}_${hold.id}`,
+    object: 'event',
+    type: 'checkout.session.completed',
+    livemode,
+    data: {
+      object: {
+        id: hold.stripeCheckoutSessionId,
+        object: 'checkout.session',
+        payment_status: 'paid',
+        amount_total: hold.quantity * hold.unitPriceCents,
+        currency: 'usd',
+        payment_intent: `pi_${hold.id}`,
+        metadata: { hold_id: hold.id },
+      },
+    },
+  })
+}
+
+async function postTicketEvent(payload: string) {
+  const secret = process.env.STRIPE_TICKETS_WEBHOOK_SECRET
+  if (!secret) throw new Error('Missing STRIPE_TICKETS_WEBHOOK_SECRET in the livemode test')
+  const header = getTicketStripe().webhooks.generateTestHeaderString({ payload, secret })
+  return postStripeTicketsWebhook(new NextRequest('http://127.0.0.1:3000/api/webhooks/stripe-tickets', {
+    method: 'POST',
+    headers: {
+      'stripe-signature': header,
+      'content-type': 'application/json',
+    },
+    body: payload,
+  }))
+}
