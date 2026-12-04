@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { BadgeCheck } from 'lucide-react'
 import { Footer } from '@/components/Footer'
 import { AboutBlock } from '@/components/event/AboutBlock'
+import { EventLineup } from '@/components/event/EventLineup'
 import { AddToCalendarButton } from '@/components/event/AddToCalendarButton'
 import { EventActions } from '@/components/event/EventActions'
 import { EventTopBar } from '@/components/event/EventTopBar'
@@ -133,6 +134,8 @@ export default async function EventPage({
             <div className="mt-8 border-t border-white/10 pt-8">
               <AboutBlock text={event.description} />
             </div>
+
+            <EventLineup performers={event.lineup} />
 
             <section className="mt-8 border-t border-white/10 pt-8">
               <h2 className="mb-3 font-body text-xs uppercase tracking-[0.22em] text-white/50">Gallery</h2>
