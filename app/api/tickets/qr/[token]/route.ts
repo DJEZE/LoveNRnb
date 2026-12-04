@@ -28,7 +28,14 @@ export async function GET(
       },
     })
   } catch (error) {
-    if (error instanceof ConfigError) return new NextResponse(null, { status: 503 })
+    if (error instanceof ConfigError) {
+      console.error(JSON.stringify({
+        level: 'error',
+        msg: 'ticket_qr_unavailable',
+        error: error.message,
+      }))
+      return new NextResponse(null, { status: 503 })
+    }
     throw error
   }
 }
