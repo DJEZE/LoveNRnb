@@ -19,6 +19,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     include: {
       venue: true,
       ticketTypes: { orderBy: { sortOrder: 'asc' } },
+      ticketGroups: { orderBy: { sortOrder: 'asc' } },
       _count: { select: { orders: true, tickets: true } },
     },
   })

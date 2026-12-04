@@ -37,6 +37,7 @@ export async function resetDb() {
       orders,
       inventory_holds,
       ticket_types,
+      ticket_groups,
       webhook_events,
       events,
       venues,

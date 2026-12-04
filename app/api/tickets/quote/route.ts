@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { buyerFeeQuote } from '@/lib/tickets/buyer-fee'
+import { publicVisible } from '@/lib/tickets/visibility'
 import { ConfigError } from '@/lib/tickets/config'
 import { getPrisma } from '@/lib/tickets/db'
 
@@ -39,7 +40,7 @@ export async function POST(req: NextRequest) {
     let eventId: string | null = null
     for (const item of parsed) {
       const tier = byId.get(item.ticketTypeId)
-      if (!tier || !tier.isActive) {
+      if (!tier || !tier.isActive || !publicVisible(tier.kind)) {
         return NextResponse.json({ error: 'Ticket not found' }, { status: 404 })
       }
       if (tier.event.status !== 'published' || tier.event.confirmation !== 'founder_confirmed') {

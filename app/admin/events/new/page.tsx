@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation'
 import { MultiImageUpload } from '@/components/admin/MultiImageUpload'
 import { DEFAULT_TICKET_KIND, TICKET_KIND_LABELS, TICKET_KINDS, type TicketKindName } from '@/lib/admin/tickets'
 
-type Tier = { id: string; name: string; price: string; cap: string; kind: TicketKindName }
+type DraftGroup = { id: string; name: string }
+type Tier = { id: string; name: string; price: string; cap: string; kind: TicketKindName; groupId: string }
 
 export default function NewEventPage() {
   const router = useRouter()
@@ -28,13 +29,15 @@ export default function NewEventPage() {
   const [venueState, setVenueState] = useState('')
   const [venuePostalCode, setVenuePostalCode] = useState('')
   const [venueTimezone, setVenueTimezone] = useState('America/Chicago')
-  const [tiers, setTiers] = useState<Tier[]>([{ id: '1', name: 'General Admission', price: '', cap: '', kind: DEFAULT_TICKET_KIND }])
+  const [groups, setGroups] = useState<DraftGroup[]>([])
+  const [groupName, setGroupName] = useState('')
+  const [tiers, setTiers] = useState<Tier[]>([{ id: '1', name: 'General Admission', price: '', cap: '', kind: DEFAULT_TICKET_KIND, groupId: '' }])
 
   function addTier() {
-    setTiers((t) => [...t, { id: String(Date.now()), name: '', price: '', cap: '', kind: DEFAULT_TICKET_KIND }])
+    setTiers((t) => [...t, { id: String(Date.now()), name: '', price: '', cap: '', kind: DEFAULT_TICKET_KIND, groupId: '' }])
   }
 
-  function updateTier(id: string, field: 'name' | 'price' | 'cap' | 'kind', value: string) {
+  function updateTier(id: string, field: 'name' | 'price' | 'cap' | 'kind' | 'groupId', value: string) {
     setTiers((ts) => ts.map((tier) => {
       if (tier.id !== id) return tier
       if (field === 'kind') {
@@ -106,6 +109,23 @@ export default function NewEventPage() {
       const eventBody = await eventRes.json().catch(() => ({})) as { id?: string; error?: string }
       if (!eventRes.ok || !eventBody.id) { setError(eventBody.error ?? 'Could not create event'); setPending(false); return }
 
+      const groupIds = new Map<string, string>()
+      for (let index = 0; index < groups.length; index += 1) {
+        const group = groups[index]
+        const groupRes = await fetch('/api/admin/ticket-groups', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ eventId: eventBody.id, name: group.name, sortOrder: index }),
+        })
+        const groupBody = await groupRes.json().catch(() => ({})) as { id?: string; error?: string }
+        if (!groupRes.ok || !groupBody.id) {
+          setError(groupBody.error ?? 'Could not create a ticket group')
+          setPending(false)
+          return
+        }
+        groupIds.set(group.id, groupBody.id)
+      }
+
       const createdTierIds: string[] = []
       for (const tier of startedTiers) {
         const tierRes = await fetch('/api/admin/ticket-types', {
@@ -118,6 +138,7 @@ export default function NewEventPage() {
             priceCents: Math.round(Number(tier.price) * 100),
             inventoryCap: tier.cap ? Math.max(1, Math.round(Number(tier.cap))) : 500,
             admits: 1,
+            groupId: tier.groupId ? groupIds.get(tier.groupId) ?? null : null,
             minPerOrder: 1,
             maxPerOrder: 8,
             visibility: 'public',
@@ -364,6 +385,33 @@ export default function NewEventPage() {
             <span className="text-white font-semibold text-base flex-1">Tickets</span>
           </div>
 
+          <div className="mb-4 space-y-2">
+            <p className="text-sm text-white font-medium">Ticket groups</p>
+            <div className="flex gap-2">
+              <input
+                value={groupName}
+                onChange={(e) => setGroupName(e.target.value)}
+                placeholder="Group name"
+                aria-label="New group name"
+                className="flex-1 bg-zinc-900 border border-zinc-800 text-white px-3 py-2 text-sm focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const name = groupName.trim()
+                  if (!name) return
+                  setGroups((current) => [...current, { id: String(Date.now()), name }])
+                  setGroupName('')
+                }}
+                className="text-xs uppercase tracking-wider text-white border border-zinc-700 px-3"
+              >
+                Add group
+              </button>
+            </div>
+            {groups.map((group) => (
+              <p key={group.id} className="text-xs text-zinc-400">{group.name}</p>
+            ))}
+          </div>
           <div className="space-y-2 mb-3">
             {tiers.map((tier, idx) => (
               <div key={tier.id} className="bg-zinc-900 rounded-2xl border border-zinc-800 px-4 py-3.5 space-y-2">
@@ -423,6 +471,22 @@ export default function NewEventPage() {
                     ))}
                   </select>
                 </label>
+                {groups.length > 0 && (
+                  <label className="flex items-center gap-2">
+                    <span className="text-[11px] uppercase tracking-wider text-zinc-500 w-10 shrink-0">Group</span>
+                    <select
+                      aria-label={`Tier ${idx + 1} group`}
+                      value={tier.groupId}
+                      onChange={(e) => updateTier(tier.id, 'groupId', e.target.value)}
+                      className="flex-1 bg-transparent text-white text-sm focus:outline-none"
+                    >
+                      <option value="">Ungrouped</option>
+                      {groups.map((group) => (
+                        <option key={group.id} value={group.id}>{group.name}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
               </div>
             ))}
           </div>

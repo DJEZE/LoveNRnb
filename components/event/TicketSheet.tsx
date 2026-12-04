@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
 import type { PublicTier } from '@/lib/tickets/catalog'
-import { groupTicketTiers } from '@/lib/tickets/groups'
+import { publicSheetSections } from '@/lib/tickets/sheet-groups'
 import { formatCents } from '@/lib/tickets/money'
 import { tierSaleLabel, tierSaleState } from '@/lib/tickets/offer'
 
@@ -105,23 +105,25 @@ function TierRow({
 
 function TierGroups({
   tiers,
+  groups,
   quantities,
   onChange,
 }: {
   tiers: PublicTier[]
+  groups: { id: string; name: string; tiers: PublicTier[] }[]
   quantities: Record<string, number>
   onChange: (id: string, qty: number) => void
 }) {
-  const groups = groupTicketTiers(tiers)
+  const sections = publicSheetSections({ groups, tiers })
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
 
-  if (groups.length === 0) {
+  if (sections.length === 0) {
     return <p className="py-6 font-body text-sm text-white/50">No public tickets are on sale.</p>
   }
 
   return (
     <div>
-      {groups.map((group) => {
+      {sections.map((group) => {
         const open = collapsed[group.id] !== true
         return (
           <section key={group.id} className="border-b border-white/10">
@@ -152,11 +154,13 @@ function TierGroups({
 export function TicketSheet({
   slug,
   tiers: publicTiers,
+  groups,
   label,
   enabled,
 }: {
   slug: string
   tiers: PublicTier[]
+  groups: { id: string; name: string; tiers: PublicTier[] }[]
   label: string
   enabled: boolean
 }) {
@@ -384,7 +388,7 @@ export function TicketSheet({
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
-              <TierGroups tiers={tiers} quantities={quantities} onChange={setQty} />
+              <TierGroups tiers={tiers} groups={groups} quantities={quantities} onChange={setQty} />
 
               <div className="mt-4 border border-white/10 p-3">
                 <p className="font-body text-xs uppercase tracking-[0.16em] text-white/50">Access code</p>
