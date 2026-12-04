@@ -1,0 +1,72 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
+import { getPrisma } from '@/lib/tickets/db'
+
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+
+async function auth(req: NextRequest) {
+  const token = req.cookies.get(SESSION_COOKIE)?.value ?? ''
+  return verifySession(token)
+}
+
+export async function GET(req: NextRequest) {
+  if (!await auth(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const events = await getPrisma().event.findMany({
+    orderBy: { startsAt: 'desc' },
+    include: {
+      venue: true,
+      ticketTypes: { orderBy: { sortOrder: 'asc' } },
+      _count: { select: { orders: true, tickets: true } },
+    },
+  })
+
+  const withRevenue = await Promise.all(events.map(async (event) => {
+    const agg = await getPrisma().order.aggregate({
+      where: { eventId: event.id, status: 'paid' },
+      _sum: { totalCents: true },
+    })
+    return { ...event, grossRevenueCents: agg._sum.totalCents ?? 0 }
+  }))
+
+  return NextResponse.json(withRevenue)
+}
+
+export async function POST(req: NextRequest) {
+  if (!await auth(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const body = await req.json().catch(() => null) as Record<string, unknown> | null
+  if (!body) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
+
+  const required = ['name', 'slug', 'venueId', 'startsAt', 'doorsAt', 'agePolicy', 'description', 'status', 'salesMode', 'confirmation', 'feeMode']
+  for (const key of required) {
+    if (!body[key]) return NextResponse.json({ error: `${key} is required` }, { status: 400 })
+  }
+
+  const event = await getPrisma().event.create({
+    data: {
+      name: String(body.name).trim(),
+      slug: String(body.slug).trim().toLowerCase().replace(/[^a-z0-9-]/g, '-'),
+      venueId: String(body.venueId),
+      startsAt: new Date(String(body.startsAt)),
+      endsAt: body.endsAt ? new Date(String(body.endsAt)) : null,
+      doorsAt: new Date(String(body.doorsAt)),
+      agePolicy: String(body.agePolicy).trim(),
+      description: String(body.description).trim(),
+      dresscode: body.dresscode ? String(body.dresscode).trim() : null,
+      termsAndConditions: body.termsAndConditions ? String(body.termsAndConditions).trim() : null,
+      admissionCap: body.admissionCap ? Number(body.admissionCap) : null,
+      flyerUrl: body.flyerUrl ? String(body.flyerUrl).trim() : null,
+      heroImageUrl: body.heroImageUrl ? String(body.heroImageUrl).trim() : null,
+      status: body.status as never,
+      salesMode: body.salesMode as never,
+      confirmation: body.confirmation as never,
+      feeMode: body.feeMode as never,
+      isSample: Boolean(body.isSample),
+    },
+    include: { venue: true, ticketTypes: true },
+  })
+
+  return NextResponse.json(event, { status: 201 })
+}

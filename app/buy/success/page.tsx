@@ -11,7 +11,7 @@ import { loadSigningKeys, signTicketToken } from '@/lib/tickets/qr'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Tickets',
+  title: 'Order confirmed — LoveNRnB',
   robots: { index: false, follow: false },
 }
 
@@ -25,65 +25,106 @@ export default async function BuySuccessPage({
     if (!/^cs_[A-Za-z0-9_]+$/.test(sessionId)) {
       return <Waiting />
     }
+
     const order = await getPrisma().order.findUnique({
       where: { stripeCheckoutSessionId: sessionId },
       include: {
-        tickets: { orderBy: { id: 'asc' }, include: { ticketType: true } },
-        event: true,
+        tickets: {
+          orderBy: { id: 'asc' },
+          include: { ticketType: { select: { name: true } } },
+        },
+        event: { include: { venue: true } },
       },
     })
     if (!order) return <Waiting />
 
     const keys = order.tickets.length > 0 ? loadSigningKeys() : null
+
+    if (order.failureReason === 'sold_out_at_payment') {
+      return (
+        <>
+          <Navigation />
+          <main className="bg-black min-h-screen pt-20 text-white">
+            {order.event.isSample && <SampleBanner />}
+            <div className="container mx-auto px-6 py-16 max-w-xl">
+              <p className="font-body text-xs uppercase tracking-[0.25em] text-[#CC0000] mb-3">Order {order.publicNumber}</p>
+              <h1 className="font-display font-black uppercase text-5xl mb-6">Sold out</h1>
+              <p className="font-body text-white/80 mb-4">
+                The seats sold out while your payment was confirming.{' '}
+                {order.status === 'refunded'
+                  ? `${formatCents(order.totalCents)} has been refunded to the same card.`
+                  : 'A refund is being issued to the same card — this typically takes 3–5 business days.'}
+              </p>
+              <Link href={`/buy/${order.event.slug}`} className="font-body text-sm text-white/50 underline hover:text-white">
+                ← Back to event
+              </Link>
+            </div>
+          </main>
+          <Footer />
+        </>
+      )
+    }
+
+    const dateLabel = new Date(order.event.startsAt).toLocaleDateString('en-US', {
+      weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
+    })
+
     return (
       <>
         <Navigation />
         <main className="bg-black min-h-screen pt-20 text-white">
           {order.event.isSample && <SampleBanner />}
-          <div className="container mx-auto px-6 py-12 max-w-3xl">
-            {order.failureReason === 'sold_out_at_payment' ? (
-              <>
-                <h1 className="font-display uppercase text-5xl mb-4">Payment refunded</h1>
-                <p className="font-body mb-4">
-                  Order {order.publicNumber}. The seats sold out while the payment was confirming.
-                  {order.status === 'refunded'
-                    ? ` ${formatCents(order.totalCents)} is being refunded to the same card.`
-                    : ' The refund is still being sent to the card.'}
-                </p>
-              </>
-            ) : (
-              <>
-                <h1 className="font-display uppercase text-5xl mb-4">You&apos;re in</h1>
-                <p className="font-body text-lg mb-2">Order {order.publicNumber}</p>
-                <p className="font-body text-sm mb-6">
-                  {order.event.name}. Paid {formatCents(order.totalCents)} all-in. This page did not create the tickets. Stripe&apos;s webhook did.
-                </p>
-                <ul className="space-y-3">
-                  {order.tickets.map((ticket, index) => {
-                    const token = keys
-                      ? signTicketToken({
-                        tid: ticket.id,
-                        eid: ticket.eventId,
-                        v: ticket.tokenVersion,
-                        kid: keys.kid,
-                      }, keys)
-                      : null
-                    return (
-                      <li key={ticket.id} className="font-body text-sm">
-                        {index + 1}. {ticket.ticketType.name}
-                        {ticket.status !== 'issued' ? ` · ${ticket.status}` : ''}
-                        {token && ticket.status === 'issued' && (
-                          <>
-                            {' · '}
-                            <Link href={`/pass/${token}`} className="underline">View QR</Link>
-                          </>
-                        )}
-                      </li>
-                    )
-                  })}
-                </ul>
-              </>
-            )}
+          <div className="container mx-auto px-6 py-16 max-w-xl">
+            {/* Confirmation header */}
+            <div className="mb-8 pb-8 border-b border-white/10">
+              <div className="inline-flex items-center justify-center w-12 h-12 bg-[#CC0000] mb-4">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              </div>
+              <h1 className="font-display font-black uppercase text-5xl mb-2">You&apos;re in</h1>
+              <p className="font-body text-white/60 text-sm">Order {order.publicNumber} · Confirmation sent to {order.email}</p>
+            </div>
+
+            {/* Event summary */}
+            <div className="mb-8 space-y-1 font-body text-sm">
+              <p className="text-white font-medium text-lg">{order.event.name}</p>
+              <p className="text-white/60">{dateLabel}</p>
+              <p className="text-white/60">{order.event.venue.name} · {order.event.venue.city}, {order.event.venue.state}</p>
+            </div>
+
+            {/* Tickets */}
+            <div className="space-y-3 mb-8">
+              {order.tickets.map((ticket, i) => {
+                const token = keys
+                  ? signTicketToken({ tid: ticket.id, eid: ticket.eventId, v: ticket.tokenVersion, kid: keys.kid }, keys)
+                  : null
+                return (
+                  <div key={ticket.id} className="border border-white/15 p-4 flex items-center justify-between">
+                    <div>
+                      <p className="font-body text-white text-sm">{ticket.ticketType.name}</p>
+                      <p className="font-body text-xs text-white/50 mt-0.5">
+                        {ticket.status === 'issued' ? `Ticket ${i + 1} of ${order.tickets.length}` : ticket.status}
+                      </p>
+                    </div>
+                    {token && ticket.status === 'issued' && (
+                      <Link
+                        href={`/pass/${token}`}
+                        className="font-body text-xs text-white border border-white/30 px-3 py-2 hover:bg-white hover:text-black transition-colors"
+                      >
+                        View pass →
+                      </Link>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+
+            {/* Total */}
+            <div className="border-t border-white/10 pt-4 flex justify-between font-body text-sm">
+              <span className="text-white/60">Total charged</span>
+              <span className="text-white font-medium">{formatCents(order.totalCents)}</span>
+            </div>
           </div>
         </main>
         <Footer />
@@ -93,8 +134,8 @@ export default async function BuySuccessPage({
     if (error instanceof ConfigError) {
       return (
         <main className="bg-black min-h-screen text-white p-8">
-          <h1 className="font-display text-3xl mb-4">Ticket checkout is not configured</h1>
-          <p className="font-body">{error.message}</p>
+          <h1 className="font-display text-3xl mb-4">Checkout not configured</h1>
+          <p className="font-body text-white/60">{error.message}</p>
         </main>
       )
     }
@@ -107,10 +148,12 @@ function Waiting() {
     <>
       <Navigation />
       <main className="bg-black min-h-screen pt-20 text-white">
-        <div className="container mx-auto px-6 py-12 max-w-3xl">
-          <h1 className="font-display uppercase text-5xl mb-4">Confirming payment</h1>
-          <p className="font-body">
-            Tickets are issued when Stripe tells our server the payment succeeded. This page does not create them. Refresh in a moment, or check the email you used at checkout.
+        <div className="container mx-auto px-6 py-16 max-w-xl">
+          <div className="inline-block w-12 h-1 bg-[#CC0000] mb-6" />
+          <h1 className="font-display font-black uppercase text-5xl mb-4">Confirming</h1>
+          <p className="font-body text-white/70 leading-relaxed">
+            Tickets are issued once Stripe confirms the payment. This usually takes a few seconds.
+            Refresh this page in a moment, or check the email you used at checkout.
           </p>
         </div>
       </main>

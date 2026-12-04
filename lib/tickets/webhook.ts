@@ -3,7 +3,7 @@ import { WEBHOOK_FAILURE_COUNTER } from './config'
 import { bumpCounter, getPrisma } from './db'
 import { brevoSender, type EmailSender } from './email'
 import { applyDispute } from './disputes'
-import { expireCheckoutSession, fulfillPaidSession } from './fulfill'
+import { expireCheckoutSession, fulfillMultiTierSession, fulfillPaidSession } from './fulfill'
 import { stripePayments, type TicketPayments } from './payments'
 import { applyChargeRefunded } from './refunds'
 import type { TicketWebhookEvent } from './stripe-events'
@@ -48,7 +48,11 @@ export async function processTicketWebhook(
     switch (event.type) {
       case 'checkout.session.completed':
       case 'checkout.session.async_payment_succeeded':
-        await fulfillPaidSession(event.session, { payments, sender })
+        if (event.session.metadata.hold_ids) {
+          await fulfillMultiTierSession(event.session, { payments, sender })
+        } else {
+          await fulfillPaidSession(event.session, { payments, sender })
+        }
         break
       case 'checkout.session.async_payment_failed':
         break

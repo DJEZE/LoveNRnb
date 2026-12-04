@@ -1,15 +1,14 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { formatCents } from '@/lib/tickets/money'
 import type { PublicTier } from '@/lib/tickets/catalog'
 
+type Selection = Record<string, number>
+
 export function BuyForm({ tiers }: { tiers: PublicTier[] }) {
-  const onSale = tiers.filter((tier) => tier.onSale)
-  const [tierId, setTierId] = useState(onSale[0]?.id ?? tiers[0]?.id ?? '')
-  const tier = tiers.find((item) => item.id === tierId) ?? null
-  const [quantity, setQuantity] = useState(tier?.minPerOrder ?? 1)
+  const [quantities, setQuantities] = useState<Selection>({})
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
@@ -17,149 +16,169 @@ export function BuyForm({ tiers }: { tiers: PublicTier[] }) {
   const [pending, setPending] = useState(false)
   const idempotencyKey = useRef<string | null>(null)
 
-  const choices = useMemo(() => {
-    if (!tier || tier.selectable < 1) return []
-    return Array.from({ length: tier.selectable - tier.minPerOrder + 1 }, (_, index) => tier.minPerOrder + index)
-  }, [tier])
+  const onSaleTiers = tiers.filter((t) => t.onSale)
+  const totalCents = tiers.reduce((sum, tier) => {
+    const qty = quantities[tier.id] ?? 0
+    return sum + tier.priceCents * qty
+  }, 0)
+  const totalItems = Object.values(quantities).reduce((s, v) => s + v, 0)
 
-  const safeQuantity = choices.includes(quantity) ? quantity : choices[0] ?? 1
-  const total = tier ? tier.priceCents * safeQuantity : 0
-
-  function selectTier(nextId: string) {
-    const next = tiers.find((item) => item.id === nextId)
-    setTierId(nextId)
-    setQuantity(next?.minPerOrder ?? 1)
+  function setQty(tierId: string, qty: number) {
+    setQuantities((q) => ({ ...q, [tierId]: qty }))
     idempotencyKey.current = null
     setError(null)
   }
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!tier?.onSale) return
+  function selectedItems() {
+    return tiers
+      .filter((t) => (quantities[t.id] ?? 0) > 0)
+      .map((t) => ({ ticketTypeId: t.id, quantity: quantities[t.id] }))
+  }
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const items = selectedItems()
+    if (items.length === 0) return
     if (!idempotencyKey.current) idempotencyKey.current = crypto.randomUUID()
     setPending(true)
     setError(null)
     try {
-      const response = await fetch('/api/tickets/checkout', {
+      const isMulti = items.length > 1 || (items.length === 1 && items[0].quantity > 1 && onSaleTiers.length > 1)
+      const url = isMulti ? '/api/tickets/checkout-multi' : '/api/tickets/checkout'
+      const body = isMulti
+        ? JSON.stringify({ items, name, email, phone })
+        : JSON.stringify({ ticketTypeId: items[0].ticketTypeId, quantity: items[0].quantity, name, email, phone })
+
+      const response = await fetch(url, {
         method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'idempotency-key': idempotencyKey.current,
-        },
-        body: JSON.stringify({
-          ticketTypeId: tier.id,
-          quantity: safeQuantity,
-          name,
-          email,
-          phone,
-        }),
+        headers: { 'content-type': 'application/json', 'idempotency-key': idempotencyKey.current },
+        body,
       })
-      const body = await response.json().catch(() => ({})) as { error?: string; url?: string }
-      if (!response.ok || !body.url) {
+      const data = await response.json().catch(() => ({})) as { error?: string; url?: string }
+      if (!response.ok || !data.url) {
         if (response.status !== 429) idempotencyKey.current = null
-        setError(body.error ?? 'Checkout failed')
+        setError(data.error ?? 'Checkout failed')
         setPending(false)
         return
       }
-      window.location.assign(body.url)
+      window.location.assign(data.url)
     } catch {
-      setError('Could not reach checkout. You can try again.')
+      setError('Could not reach checkout. Try again.')
       setPending(false)
     }
   }
 
   if (tiers.length === 0) {
-    return <p className="font-body text-white">No tickets are on sale.</p>
+    return <p className="font-body text-white/70">No tickets available.</p>
   }
 
   return (
-    <form onSubmit={onSubmit} className="max-w-xl space-y-6">
-      <fieldset className="space-y-3">
-        <legend className="font-body text-sm text-white mb-3">Ticket</legend>
-        {tiers.map((item) => (
-          <label key={item.id} className="flex items-start gap-3 border border-white/20 p-4 cursor-pointer">
-            <input
-              type="radio"
-              name="ticket"
-              value={item.id}
-              checked={item.id === tierId}
-              disabled={!item.onSale}
-              onChange={() => selectTier(item.id)}
-              className="mt-1"
-            />
-            <span className="flex-1">
-              <span className="block font-body text-white">{item.name}</span>
-              <span className="block font-body text-sm text-white/80">
-                {formatCents(item.priceCents, item.currency)} all-in
-                {item.admits > 1 ? ` · admits ${item.admits}` : ''}
-                {item.onSale ? ` · ${item.remaining} left` : item.reason ? ` · ${item.reason}` : ''}
-              </span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
+    <form onSubmit={onSubmit} className="space-y-3">
+      {tiers.map((tier) => {
+        const qty = quantities[tier.id] ?? 0
+        const max = tier.onSale ? Math.min(tier.selectable, tier.maxPerOrder) : 0
+        return (
+          <div
+            key={tier.id}
+            className={`border p-4 transition-colors ${
+              qty > 0
+                ? 'border-[#CC0000] bg-[#CC0000]/5'
+                : tier.onSale
+                  ? 'border-white/20 hover:border-white/40'
+                  : 'border-white/10 opacity-60'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex-1 min-w-0">
+                <p className="font-body text-white font-medium">{tier.name}</p>
+                {tier.description && (
+                  <p className="font-body text-xs text-white/60 mt-0.5">{tier.description}</p>
+                )}
+                <p className="font-body text-sm text-white/70 mt-1">
+                  {formatCents(tier.priceCents, tier.currency)} all-in
+                  {tier.admits > 1 ? ` · admits ${tier.admits}` : ''}
+                </p>
+                {!tier.onSale && tier.reason && (
+                  <p className="font-body text-xs text-white/50 mt-1">{tier.reason}</p>
+                )}
+              </div>
+              {tier.onSale && max > 0 && (
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setQty(tier.id, Math.max(0, qty - 1))}
+                    disabled={qty === 0}
+                    className="w-8 h-8 border border-white/30 text-white flex items-center justify-center hover:border-white disabled:opacity-30 text-lg leading-none"
+                    aria-label={`Remove one ${tier.name}`}
+                  >
+                    −
+                  </button>
+                  <span className="w-6 text-center font-body text-white tabular-nums">{qty}</span>
+                  <button
+                    type="button"
+                    onClick={() => setQty(tier.id, Math.min(max, qty + 1))}
+                    disabled={qty >= max}
+                    className="w-8 h-8 border border-white/30 text-white flex items-center justify-center hover:border-white disabled:opacity-30 text-lg leading-none"
+                    aria-label={`Add one ${tier.name}`}
+                  >
+                    +
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )
+      })}
 
-      {tier?.onSale && (
-        <>
-          <label className="block">
-            <span className="block font-body text-sm text-white mb-2">Quantity</span>
-            <select
-              value={safeQuantity}
-              onChange={(event) => {
-                setQuantity(Number(event.target.value))
-                idempotencyKey.current = null
-              }}
-              className="w-full border border-white/30 bg-black text-white px-3 py-3"
-            >
-              {choices.map((count) => (
-                <option key={count} value={count}>{count}</option>
-              ))}
-            </select>
-          </label>
-          <label className="block">
-            <span className="block font-body text-sm text-white mb-2">Name</span>
-            <input
-              required
-              autoComplete="name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              className="w-full border border-white/30 bg-black text-white px-3 py-3"
-            />
-          </label>
-          <label className="block">
-            <span className="block font-body text-sm text-white mb-2">Email</span>
-            <input
-              required
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              className="w-full border border-white/30 bg-black text-white px-3 py-3"
-            />
-          </label>
-          <label className="block">
-            <span className="block font-body text-sm text-white mb-2">Phone (optional)</span>
+      {totalItems > 0 && (
+        <div className="pt-2 space-y-4">
+          <div className="border-t border-white/10 pt-4">
+            <p className="font-body text-sm text-white/70 mb-1">Order for</p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <input
+                required
+                autoComplete="name"
+                placeholder="Full name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full border border-white/30 bg-transparent text-white px-3 py-3 text-sm placeholder:text-white/40 focus:outline-none focus:border-white"
+              />
+              <input
+                required
+                type="email"
+                autoComplete="email"
+                placeholder="Email address"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full border border-white/30 bg-transparent text-white px-3 py-3 text-sm placeholder:text-white/40 focus:outline-none focus:border-white"
+              />
+            </div>
             <input
               type="tel"
               autoComplete="tel"
+              placeholder="Phone (optional)"
               value={phone}
-              onChange={(event) => setPhone(event.target.value)}
-              className="w-full border border-white/30 bg-black text-white px-3 py-3"
+              onChange={(e) => setPhone(e.target.value)}
+              className="w-full border border-white/30 bg-transparent text-white px-3 py-3 text-sm placeholder:text-white/40 focus:outline-none focus:border-white mt-3"
             />
-          </label>
-          <p id="all-in-price" className="font-body text-sm text-white">
-            All-in price. {formatCents(total, tier.currency)} is the amount charged to the card.
-          </p>
-          {error && <p role="alert" className="font-body text-sm text-white">{error}</p>}
-          <button
-            type="submit"
-            disabled={pending}
-            aria-describedby="all-in-price"
-            className="h-14 px-8 bg-[#CC0000] text-white font-body text-sm uppercase tracking-widest disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-          >
-            {pending ? 'Sending you to checkout…' : `Pay ${formatCents(total, tier.currency)}`}
-          </button>
-        </>
+          </div>
+
+          <div className="flex items-center justify-between pt-1">
+            <div>
+              <p className="font-body text-xs text-white/50 uppercase tracking-widest">Total (all-in)</p>
+              <p className="font-display font-black text-2xl text-white">{formatCents(totalCents)}</p>
+            </div>
+            <button
+              type="submit"
+              disabled={pending}
+              className="h-14 px-8 bg-[#CC0000] text-white font-body text-sm uppercase tracking-widest hover:bg-red-700 transition-colors disabled:opacity-40"
+            >
+              {pending ? 'Opening checkout…' : 'Get tickets'}
+            </button>
+          </div>
+
+          {error && <p role="alert" className="font-body text-sm text-red-400">{error}</p>}
+        </div>
       )}
     </form>
   )

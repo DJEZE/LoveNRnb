@@ -10,6 +10,7 @@ const publicEventWhere = {
 export type PublicTier = {
   id: string
   name: string
+  description: string | null
   priceCents: number
   currency: string
   admits: number
@@ -19,6 +20,8 @@ export type PublicTier = {
   onSale: boolean
   reason: string | null
   selectable: number
+  visibility: string
+  requiresAccessCode: boolean
 }
 
 export type PublicEvent = {
@@ -49,6 +52,7 @@ export type PublicEvent = {
 type TierRow = {
   id: string
   name: string
+  description: string | null
   priceCents: number
   currency: string
   admits: number
@@ -61,10 +65,13 @@ type TierRow = {
   presaleOnly: boolean
   isActive: boolean
   sortOrder: number
+  visibility: string
+  accessCode: string | null
 }
 
 function presentTier(tier: TierRow, held: number, timeZone: string, now: Date): PublicTier | null {
   if (!tier.isActive || tier.presaleOnly) return null
+  if (tier.visibility === 'hidden') return null
   const remaining = Math.max(0, tier.inventoryCap - tier.soldCount - held)
   if (tier.saleStartsAt && tier.saleStartsAt > now) {
     return {
@@ -91,12 +98,15 @@ function base(tier: TierRow, remaining: number) {
   return {
     id: tier.id,
     name: tier.name,
+    description: tier.description ?? null,
     priceCents: tier.priceCents,
     currency: tier.currency,
     admits: tier.admits,
     minPerOrder: tier.minPerOrder,
     maxPerOrder: tier.maxPerOrder,
     remaining,
+    visibility: tier.visibility,
+    requiresAccessCode: tier.visibility === 'access_code' && !!tier.accessCode,
   }
 }
 
