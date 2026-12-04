@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { allInBreakdown, lowestAllIn, orderAllIn } from '../../lib/tickets/money'
+import { buyerFeeQuote } from '../../lib/tickets/buyer-fee'
+import { lowestAllIn } from '../../lib/tickets/money'
 import { buyOffer } from '../../lib/tickets/offer'
 import { buildEventIcs } from '../../lib/tickets/ics'
 import { publicAddress } from '../../lib/tickets/event-display'
@@ -12,23 +13,16 @@ const sampleTiers = [
   { priceCents: 500, currency: 'usd', onSale: true, selectable: 2, visibility: 'access_code', reason: null, requiresAccessCode: true },
 ]
 
-test('all-in from price is the cheapest public ticket still on sale', () => {
+test('the from price is one ticket of the cheapest public tier, plus the service fee', () => {
   const from = lowestAllIn(sampleTiers)
   assert.equal(from?.allInCents, 2500)
-  assert.equal(from?.feeCents, 0)
   assert.equal(from?.currency, 'usd')
-  assert.equal(buyOffer({ salesMode: 'onsale', tiers: sampleTiers }).label, 'Buy tickets from $25.00')
+  const charged = buyerFeeQuote(from?.allInCents ?? 0, 1)
+  assert.equal(charged.totalCents, 2812)
+  assert.equal(charged.feeCents, 312)
+  assert.equal(buyOffer({ salesMode: 'onsale', tiers: sampleTiers, fromCents: charged.totalCents }).label, 'Buy tickets from $28.12')
   assert.equal(lowestAllIn([]), null)
-})
-
-test('order summary service fee comes from the all-in breakdown', () => {
-  const quote = allInBreakdown(2500)
-  assert.deepEqual(quote, { allInCents: 2500, feeCents: 0 })
-  const order = orderAllIn([
-    { priceCents: 2500, quantity: 2 },
-    { priceCents: 7500, quantity: 1 },
-  ])
-  assert.deepEqual(order, { faceCents: 12500, feeCents: 0, totalCents: 12500 })
+  assert.equal(buyOffer({ salesMode: 'onsale', tiers: [], fromCents: null }).label, 'Not on sale')
 })
 
 test('calendar file uses UTC stamps and escapes commas', () => {

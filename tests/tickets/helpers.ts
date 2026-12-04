@@ -1,6 +1,7 @@
 import './env'
 import crypto from 'node:crypto'
 import { after, test } from 'node:test'
+import { buyerFeeQuote } from '../../lib/tickets/buyer-fee'
 import { getPrisma } from '../../lib/tickets/db'
 import type { EmailSender, OutboundEmail } from '../../lib/tickets/email'
 import type { TicketPayments } from '../../lib/tickets/payments'
@@ -162,12 +163,12 @@ export function paidSession(hold: {
   quantity: number
   unitPriceCents: number
   stripeCheckoutSessionId: string | null
-}, amount = hold.quantity * hold.unitPriceCents): SessionSnapshot {
+}, amount?: number): SessionSnapshot {
   if (!hold.stripeCheckoutSessionId) throw new Error('Hold has no Checkout session')
   return {
     id: hold.stripeCheckoutSessionId,
     payment_status: 'paid',
-    amount_total: amount,
+    amount_total: amount ?? buyerFeeQuote(hold.quantity * hold.unitPriceCents, hold.quantity).totalCents,
     currency: 'usd',
     payment_intent: `pi_${hold.id}`,
     metadata: { hold_id: hold.id },

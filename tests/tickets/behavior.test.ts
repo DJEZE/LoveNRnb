@@ -12,6 +12,7 @@ import { consumeRateLimit } from '../../lib/tickets/rate-limit'
 import { loadSigningKeys, signTicketToken } from '../../lib/tickets/qr'
 import { deliverTicketEmail, resendTicketEmail, retryDueTicketEmails } from '../../lib/tickets/email'
 import { processTicketWebhook } from '../../lib/tickets/webhook'
+import { buyerFeeQuote } from '../../lib/tickets/buyer-fee'
 import { buyer, capturingSender, createTier, fakePayments, paidSession, resetDb, serial } from './helpers'
 
 serial('concurrent checkouts cannot take the last seats twice', async () => {
@@ -256,7 +257,7 @@ serial('full and partial refunds and disputes void tickets once', async () => {
     amount_refunded: order.totalCents,
     refunds: [
       { id: 're_partial', amount: 2500, status: 'succeeded' },
-      { id: 're_rest', amount: 2500, status: 'succeeded' },
+      { id: 're_rest', amount: order.totalCents - 2500, status: 'succeeded' },
     ],
   }
   await processTicketWebhook({ id: 'evt_full', type: 'charge.refunded', charge: full }, { payments: payments.payments, sender: mail.sender })
@@ -631,7 +632,7 @@ function completedEventPayload(hold: {
         id: hold.stripeCheckoutSessionId,
         object: 'checkout.session',
         payment_status: 'paid',
-        amount_total: hold.quantity * hold.unitPriceCents,
+        amount_total: buyerFeeQuote(hold.quantity * hold.unitPriceCents, hold.quantity).totalCents,
         currency: 'usd',
         payment_intent: `pi_${hold.id}`,
         metadata: { hold_id: hold.id },

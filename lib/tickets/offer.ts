@@ -1,19 +1,23 @@
-import { formatCents, lowestAllIn, type PricedTier } from './money'
+import { formatCents, type PricedTier } from './money'
 
 export type OfferTier = PricedTier & {
   reason: string | null
   requiresAccessCode: boolean
 }
 
-export function buyOffer(input: { salesMode: string; tiers: OfferTier[] }): { label: string; enabled: boolean } {
+export function buyOffer(input: {
+  salesMode: string
+  tiers: OfferTier[]
+  fromCents: number | null
+}): { label: string; enabled: boolean } {
   if (input.salesMode !== 'onsale') {
     const label = input.salesMode === 'registration_only' ? 'Registration only' : 'Not on sale'
     return { label, enabled: false }
   }
-  const from = lowestAllIn(input.tiers)
-  if (from) {
+  if (input.fromCents !== null) {
+    const currency = input.tiers.find((tier) => tier.visibility === 'public' && tier.onSale)?.currency ?? 'usd'
     return {
-      label: `Buy tickets from ${formatCents(from.allInCents, from.currency)}`,
+      label: `Buy tickets from ${formatCents(input.fromCents, currency)}`,
       enabled: true,
     }
   }

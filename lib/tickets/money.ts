@@ -26,8 +26,7 @@ export type AllInQuote = {
 }
 
 /**
- * Checkout charges the tier price as the unit amount and records buyerFeeCents as 0.
- * The included fee is therefore 0. Callers should display allInCents, not a second formula.
+ * The tier price is the face amount. The order service fee is buyerFeeQuote, not this helper.
  */
 export function allInBreakdown(priceCents: number): AllInQuote {
   if (!Number.isInteger(priceCents) || priceCents < 0) {
@@ -54,28 +53,6 @@ export function lowestAllIn(tiers: PricedTier[]): (AllInQuote & { currency: stri
     }
   }
   return best
-}
-
-export function orderAllIn(lines: { priceCents: number; quantity: number }[]): {
-  faceCents: number
-  feeCents: number
-  totalCents: number
-} {
-  let faceCents = 0
-  let feeCents = 0
-  let totalCents = 0
-  for (const line of lines) {
-    if (!Number.isInteger(line.quantity) || line.quantity < 0) {
-      throw new Error('quantity must be a non-negative integer')
-    }
-    const quote = allInBreakdown(line.priceCents)
-    const lineFee = quote.feeCents * line.quantity
-    const lineTotal = quote.allInCents * line.quantity
-    feeCents += lineFee
-    totalCents += lineTotal
-    faceCents += lineTotal - lineFee
-  }
-  return { faceCents, feeCents, totalCents }
 }
 
 export function escapeHtml(value: string): string {

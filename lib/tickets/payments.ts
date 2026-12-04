@@ -28,6 +28,7 @@ export type CheckoutSessionRequest = {
   unitAmountCents: number
   quantity: number
   currency: string
+  feeCents: number
   successUrl: string
   cancelUrl: string
   metadata: Record<string, string>
@@ -49,6 +50,7 @@ export type MultiCheckoutSessionRequest = {
   eventName: string
   currency: string
   lineItems: MultiCheckoutLineItem[]
+  feeCents: number
   successUrl: string
   cancelUrl: string
   metadata: Record<string, string>
@@ -59,6 +61,43 @@ export type TicketPayments = {
   createCheckoutSession(input: CheckoutSessionRequest): Promise<{ id: string; url: string }>
   createMultiCheckoutSession(input: MultiCheckoutSessionRequest): Promise<{ id: string; url: string }>
   createRefund(input: { paymentIntentId: string; idempotencyKey: string }): Promise<{ id: string }>
+}
+
+export function checkoutLineItems(input: {
+  eventName: string
+  currency: string
+  sample: boolean
+  lines: { name: string; unitAmountCents: number; quantity: number }[]
+  feeCents: number
+}): Stripe.Checkout.SessionCreateParams.LineItem[] {
+  const ticketDescription = input.sample
+    ? 'Sample event. Ticket price, before the service fee.'
+    : 'Ticket price, before the service fee.'
+  const items: Stripe.Checkout.SessionCreateParams.LineItem[] = input.lines.map((line) => ({
+    quantity: line.quantity,
+    price_data: {
+      currency: input.currency,
+      unit_amount: line.unitAmountCents,
+      product_data: {
+        name: `${input.eventName} — ${line.name}`.slice(0, 250),
+        description: ticketDescription,
+      },
+    },
+  }))
+  if (input.feeCents > 0) {
+    items.push({
+      quantity: 1,
+      price_data: {
+        currency: input.currency,
+        unit_amount: input.feeCents,
+        product_data: {
+          name: 'Service fee (incl. sales tax)',
+          description: 'Service fee (incl. sales tax)',
+        },
+      },
+    })
+  }
+  return items
 }
 
 export function stripePayments(): TicketPayments {
@@ -74,21 +113,13 @@ export function stripePayments(): TicketPayments {
         cancel_url: input.cancelUrl,
         metadata: input.metadata,
         integration_identifier: input.integrationIdentifier,
-        line_items: [
-          {
-            quantity: input.quantity,
-            price_data: {
-              currency: input.currency,
-              unit_amount: input.unitAmountCents,
-              product_data: {
-                name: `${input.eventName} — ${input.tierName}`.slice(0, 250),
-                description: input.sample
-                  ? 'Sample event. All-in price. This is the amount charged.'
-                  : 'All-in price. This is the amount charged.',
-              },
-            },
-          },
-        ],
+        line_items: checkoutLineItems({
+          eventName: input.eventName,
+          currency: input.currency,
+          sample: input.sample,
+          feeCents: input.feeCents,
+          lines: [{ name: input.tierName, unitAmountCents: input.unitAmountCents, quantity: input.quantity }],
+        }),
       }, {
         idempotencyKey: input.idempotencyKey,
       })
@@ -98,9 +129,6 @@ export function stripePayments(): TicketPayments {
       return { id: session.id, url: session.url }
     },
     async createMultiCheckoutSession(input) {
-      const desc = input.sample
-        ? 'Sample event. All-in price. This is the amount charged.'
-        : 'All-in price. This is the amount charged.'
       const session = await stripe.checkout.sessions.create({
         mode: 'payment',
         expires_at: Math.floor(input.expiresAt.getTime() / 1000),
@@ -109,17 +137,17 @@ export function stripePayments(): TicketPayments {
         cancel_url: input.cancelUrl,
         metadata: input.metadata,
         integration_identifier: input.integrationIdentifier,
-        line_items: input.lineItems.map((item) => ({
-          quantity: item.quantity,
-          price_data: {
-            currency: input.currency,
-            unit_amount: item.unitAmountCents,
-            product_data: {
-              name: `${input.eventName} — ${item.tierName}`.slice(0, 250),
-              description: desc,
-            },
-          },
-        })),
+        line_items: checkoutLineItems({
+          eventName: input.eventName,
+          currency: input.currency,
+          sample: input.sample,
+          feeCents: input.feeCents,
+          lines: input.lineItems.map((item) => ({
+            name: item.tierName,
+            unitAmountCents: item.unitAmountCents,
+            quantity: item.quantity,
+          })),
+        }),
       }, {
         idempotencyKey: input.idempotencyKey,
       })

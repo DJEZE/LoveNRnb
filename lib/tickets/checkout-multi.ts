@@ -1,3 +1,4 @@
+import { buyerFeeQuote } from './buyer-fee'
 import { assertTestStripeKey, holdWindow, randomSuffix, requireEnv, siteOrigin } from './config'
 import { getPrisma, isUniqueConflict } from './db'
 import { heldAdmissions, lockTicketType, releaseSignaledHolds } from './inventory'
@@ -238,6 +239,10 @@ async function openMultiStripeSession(holds: HoldRecord[], payments: TicketPayme
       customerEmail: holds[0].buyerEmail,
       eventName: event.name,
       currency: tierMap.get(holds[0].ticketTypeId)?.currency ?? 'usd',
+      feeCents: buyerFeeQuote(
+        holds.reduce((sum, hold) => sum + hold.quantity * hold.unitPriceCents, 0),
+        holds.reduce((sum, hold) => sum + hold.quantity, 0),
+      ).feeCents,
       lineItems: holds.map((hold) => {
         const tier = tierMap.get(hold.ticketTypeId)
         return {

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
 import type { PublicTier } from '@/lib/tickets/catalog'
 import { groupTicketTiers } from '@/lib/tickets/groups'
-import { allInBreakdown, formatCents, orderAllIn } from '@/lib/tickets/money'
+import { formatCents } from '@/lib/tickets/money'
 import { tierSaleLabel, tierSaleState } from '@/lib/tickets/offer'
 
 const PAY_METHODS = [
@@ -15,6 +15,14 @@ const PAY_METHODS = [
 
 type PayMethod = (typeof PAY_METHODS)[number]['id']
 
+type FeeQuote = {
+  subtotalCents: number
+  feeCents: number
+  totalCents: number
+  ticketCount: number
+  currency: string
+}
+
 function TierRow({
   tier,
   qty,
@@ -24,7 +32,6 @@ function TierRow({
   qty: number
   onChange: (qty: number) => void
 }) {
-  const quote = allInBreakdown(tier.priceCents)
   const state = tierSaleState(tier)
   const label = tierSaleLabel(state)
   const max = tier.onSale ? Math.min(tier.selectable, tier.maxPerOrder) : 0
@@ -51,11 +58,10 @@ function TierRow({
           ) : null}
         </div>
         {tier.description ? <p className="mt-0.5 font-body text-xs text-white/45">{tier.description}</p> : null}
-        <p className="mt-1 font-body text-sm text-white">{formatCents(quote.allInCents, tier.currency)}</p>
-        <p className="font-body text-xs text-white/45">
-          includes {formatCents(quote.feeCents, tier.currency)} fees
-          {tier.admits > 1 ? ` · admits ${tier.admits}` : ''}
-        </p>
+        <p className="mt-1 font-body text-sm text-white">{formatCents(tier.priceCents, tier.currency)}</p>
+        {tier.admits > 1 ? (
+          <p className="font-body text-xs text-white/45">Admits {tier.admits}</p>
+        ) : null}
         {!tier.onSale && tier.reason ? <p className="mt-1 font-body text-xs text-white/40">{tier.reason}</p> : null}
       </div>
       {canAdd && max > 0 ? (
@@ -167,6 +173,8 @@ export function TicketSheet({
   const [unlocking, setUnlocking] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  const [quote, setQuote] = useState<FeeQuote | null>(null)
+  const [quoting, setQuoting] = useState(false)
   const idempotencyKey = useRef<string | null>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
 
@@ -176,12 +184,47 @@ export function TicketSheet({
   }, [publicTiers, extra])
 
   const selected = tiers.filter((tier) => (quantities[tier.id] ?? 0) > 0)
-  const summary = orderAllIn(selected.map((tier) => ({
-    priceCents: tier.priceCents,
+  const totalItems = selected.reduce((sum, tier) => sum + (quantities[tier.id] ?? 0), 0)
+  const faceCents = selected.reduce((sum, tier) => sum + tier.priceCents * (quantities[tier.id] ?? 0), 0)
+  const selectionKey = JSON.stringify(selected.map((tier) => ({
+    ticketTypeId: tier.id,
     quantity: quantities[tier.id] ?? 0,
   })))
-  const currency = selected[0]?.currency ?? tiers[0]?.currency ?? 'usd'
-  const totalItems = selected.reduce((sum, tier) => sum + (quantities[tier.id] ?? 0), 0)
+  const quoteReady = Boolean(
+    quote && quote.subtotalCents === faceCents && quote.ticketCount === totalItems && !quoting,
+  )
+
+  useEffect(() => {
+    if (totalItems === 0) {
+      setQuote(null)
+      setQuoting(false)
+      return
+    }
+    const items = JSON.parse(selectionKey) as { ticketTypeId: string; quantity: number }[]
+    const controller = new AbortController()
+    setQuoting(true)
+    fetch('/api/tickets/quote', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ items }),
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({})) as FeeQuote & { error?: string }
+        if (!res.ok) throw new Error(data.error ?? 'Could not price that order.')
+        setQuote(data)
+        setError(null)
+      })
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === 'AbortError') return
+        setQuote(null)
+        setError(err instanceof Error ? err.message : 'Could not price that order.')
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setQuoting(false)
+      })
+    return () => controller.abort()
+  }, [selectionKey, totalItems])
 
   useEffect(() => {
     if (!open) return
@@ -406,22 +449,21 @@ export function TicketSheet({
                   <ul className="mt-2 space-y-1">
                     {selected.map((tier) => {
                       const qty = quantities[tier.id] ?? 0
-                      const line = orderAllIn([{ priceCents: tier.priceCents, quantity: qty }])
                       return (
                         <li key={tier.id} className="flex justify-between gap-3 font-body text-sm text-white/80">
                           <span>{tier.name} × {qty}</span>
-                          <span className="tabular-nums">{formatCents(line.faceCents, tier.currency)}</span>
+                          <span className="tabular-nums">{formatCents(tier.priceCents * qty, tier.currency)}</span>
                         </li>
                       )
                     })}
                   </ul>
                   <div className="mt-2 flex justify-between gap-3 font-body text-sm text-white/60">
                     <span>Service fee (incl. sales tax)</span>
-                    <span className="tabular-nums">{formatCents(summary.feeCents, currency)}</span>
+                    <span className="tabular-nums">{quoteReady && quote ? formatCents(quote.feeCents, quote.currency) : '—'}</span>
                   </div>
                   <div className="mt-2 flex justify-between gap-3 border-t border-white/10 pt-2 font-body text-base text-white">
                     <span>Total</span>
-                    <span className="font-semibold tabular-nums">{formatCents(summary.totalCents, currency)}</span>
+                    <span className="font-semibold tabular-nums">{quoteReady && quote ? formatCents(quote.totalCents, quote.currency) : '—'}</span>
                   </div>
                 </div>
 
@@ -469,10 +511,10 @@ export function TicketSheet({
                 {error ? <p className="mt-3 font-body text-sm text-gold">{error}</p> : null}
                 <button
                   type="submit"
-                  disabled={pending || !agreed}
+                  disabled={pending || !agreed || !quoteReady}
                   className="mt-4 h-12 w-full bg-gold font-body text-sm font-semibold uppercase tracking-[0.16em] text-white disabled:opacity-40"
                 >
-                  {pending ? 'Opening checkout…' : 'Checkout'}
+                  {pending ? 'Opening checkout…' : quoting ? 'Pricing…' : 'Checkout'}
                 </button>
               </form>
             ) : null}

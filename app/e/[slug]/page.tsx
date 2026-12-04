@@ -13,6 +13,8 @@ import { ConfigError } from '@/lib/tickets/config'
 import { getPublicEventBySlug } from '@/lib/tickets/catalog'
 import { eventHidesAddress, eventTagline, formatEventSchedule, publicAddress } from '@/lib/tickets/event-display'
 import { buildEventIcs } from '@/lib/tickets/ics'
+import { buyerFeeQuote } from '@/lib/tickets/buyer-fee'
+import { lowestAllIn } from '@/lib/tickets/money'
 import { buyOffer } from '@/lib/tickets/offer'
 
 export const dynamic = 'force-dynamic'
@@ -60,7 +62,9 @@ export default async function EventPage({
   const schedule = formatEventSchedule(event.startsAt, event.endsAt, event.venue.timezone)
   const address = publicAddress(event.venue, { hideAddress: eventHidesAddress(event) })
   const images = [event.heroImageUrl, ...event.extraImages].filter((url): url is string => Boolean(url))
-  const offer = buyOffer({ salesMode: event.salesMode, tiers: event.tiers })
+  const face = lowestAllIn(event.tiers)
+  const fromCents = face ? buyerFeeQuote(face.allInCents, 1).totalCents : null
+  const offer = buyOffer({ salesMode: event.salesMode, tiers: event.tiers, fromCents })
   const publicTiers = event.tiers.filter((tier) => tier.visibility === 'public')
   const locationLine = address ?? event.venue.name
   const mapsQuery = address ?? `${event.venue.name}, ${event.venue.city}, ${event.venue.state}`
