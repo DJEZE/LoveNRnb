@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState, type FormEvent } from 'react'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { formatCents } from '@/lib/tickets/money'
 import { MultiImageUpload } from '@/components/admin/MultiImageUpload'
@@ -63,6 +63,7 @@ type Tab = 'details' | 'tickets' | 'orders' | 'analytics' | 'checkin'
 
 export default function AdminEventPage() {
   const { id } = useParams() as { id: string }
+  const router = useRouter()
   const [tab, setTab] = useState<Tab>('details')
   const [event, setEvent] = useState<Event | null>(null)
   const [orders, setOrders] = useState<Order[]>([])
@@ -115,6 +116,7 @@ export default function AdminEventPage() {
           </span>
         )}
         <PublishButton event={event} onPublished={(updated) => setEvent(updated)} />
+        <DeleteEventButton eventId={id} eventName={event.name} onDeleted={() => router.push('/admin/events')} />
       </div>
 
       <div className="flex gap-0 border-b border-zinc-800 mb-6 overflow-x-auto">
@@ -181,6 +183,47 @@ function PublishButton({ event, onPublished }: { event: Event; onPublished: (e: 
     >
       {pending ? '…' : isPublished ? 'Unpublish' : 'Publish'}
     </button>
+  )
+}
+
+function DeleteEventButton({ eventId, eventName, onDeleted }: { eventId: string; eventName: string; onDeleted: () => void }) {
+  const [confirming, setConfirming] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+
+  async function doDelete() {
+    setPending(true)
+    const res = await fetch(`/api/admin/events/${eventId}`, { method: 'DELETE' })
+    if (res.ok) {
+      onDeleted()
+    } else {
+      const body = await res.json().catch(() => ({})) as { error?: string }
+      setErr(body.error ?? 'Could not delete event')
+      setPending(false)
+      setConfirming(false)
+    }
+  }
+
+  if (!confirming) {
+    return (
+      <button
+        onClick={() => setConfirming(true)}
+        className="border border-zinc-700 text-zinc-500 hover:text-red-400 hover:border-red-800 text-xs px-3 py-2 rounded transition-colors"
+      >
+        Delete
+      </button>
+    )
+  }
+
+  return (
+    <div className="flex items-center gap-2 bg-zinc-900 border border-red-900 rounded px-3 py-1.5">
+      <span className="text-red-400 text-xs">Delete &ldquo;{eventName}&rdquo;?</span>
+      <button onClick={doDelete} disabled={pending} className="text-red-400 hover:text-red-300 text-xs font-semibold disabled:opacity-40">
+        {pending ? '…' : 'Yes, delete'}
+      </button>
+      <button onClick={() => setConfirming(false)} className="text-zinc-500 hover:text-white text-xs">Cancel</button>
+      {err && <span className="text-red-400 text-xs">{err}</span>}
+    </div>
   )
 }
 
@@ -253,6 +296,7 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
         <input
           id="founder-confirmed"
           type="checkbox"
+          autoComplete="off"
           checked={form.founderConfirmed}
           onChange={(e) => setForm({ ...form, founderConfirmed: e.target.checked })}
           className="mt-1"

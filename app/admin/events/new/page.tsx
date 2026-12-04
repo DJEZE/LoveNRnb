@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { MultiImageUpload } from '@/components/admin/MultiImageUpload'
 import { DEFAULT_TICKET_KIND, TICKET_KIND_LABELS, TICKET_KINDS, type TicketKindName } from '@/lib/admin/tickets'
 
-type Tier = { id: string; name: string; price: string; kind: TicketKindName }
+type Tier = { id: string; name: string; price: string; cap: string; kind: TicketKindName }
 
 export default function NewEventPage() {
   const router = useRouter()
@@ -28,21 +28,20 @@ export default function NewEventPage() {
   const [venueState, setVenueState] = useState('')
   const [venuePostalCode, setVenuePostalCode] = useState('')
   const [venueTimezone, setVenueTimezone] = useState('America/Chicago')
-  const [tiers, setTiers] = useState<Tier[]>([{ id: '1', name: 'General Admission', price: '', kind: DEFAULT_TICKET_KIND }])
+  const [tiers, setTiers] = useState<Tier[]>([{ id: '1', name: 'General Admission', price: '', cap: '', kind: DEFAULT_TICKET_KIND }])
 
   function addTier() {
-    setTiers((t) => [...t, { id: String(Date.now()), name: '', price: '', kind: DEFAULT_TICKET_KIND }])
+    setTiers((t) => [...t, { id: String(Date.now()), name: '', price: '', cap: '', kind: DEFAULT_TICKET_KIND }])
   }
 
-  function updateTier(id: string, field: 'name' | 'price' | 'kind', value: string) {
+  function updateTier(id: string, field: 'name' | 'price' | 'cap' | 'kind', value: string) {
     setTiers((ts) => ts.map((tier) => {
       if (tier.id !== id) return tier
       if (field === 'kind') {
         const kind = (TICKET_KINDS as readonly string[]).includes(value) ? value as TicketKindName : tier.kind
         return { ...tier, kind }
       }
-      if (field === 'price') return { ...tier, price: value }
-      return { ...tier, name: value }
+      return { ...tier, [field]: value }
     }))
   }
 
@@ -117,7 +116,7 @@ export default function NewEventPage() {
             name: tier.name.trim(),
             kind: tier.kind,
             priceCents: Math.round(Number(tier.price) * 100),
-            inventoryCap: 500,
+            inventoryCap: tier.cap ? Math.max(1, Math.round(Number(tier.cap))) : 500,
             admits: 1,
             minPerOrder: 1,
             maxPerOrder: 8,
@@ -315,29 +314,19 @@ export default function NewEventPage() {
                 className="flex-1 bg-transparent text-white text-sm focus:outline-none placeholder-zinc-500"
               />
             </div>
-            <div className="flex items-center gap-3 px-4 py-3.5">
-              <svg className="w-4 h-4 text-zinc-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-              </svg>
-              <div className="flex gap-2 flex-1">
-                <input type="text" value={venueCity} onChange={(e) => setVenueCity(e.target.value)} placeholder="City" className="flex-1 bg-transparent text-white text-sm focus:outline-none placeholder-zinc-500 min-w-0" />
-                <input type="text" value={venueState} onChange={(e) => setVenueState(e.target.value)} placeholder="State" className="w-16 bg-transparent text-white text-sm focus:outline-none placeholder-zinc-500 text-center" />
-                <input type="text" value={venuePostalCode} onChange={(e) => setVenuePostalCode(e.target.value)} placeholder="ZIP" className="w-16 bg-transparent text-white text-sm focus:outline-none placeholder-zinc-500 text-center" />
-              </div>
+            <div className="grid grid-cols-2 gap-3 px-4 py-3">
+              <label className="block min-w-0" htmlFor="venue-city">
+                <span className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 mb-1">City *</span>
+                <input id="venue-city" type="text" required value={venueCity} onChange={(e) => setVenueCity(e.target.value)} placeholder="Houston" autoComplete="address-level2" className="w-full bg-transparent text-white text-sm focus:outline-none placeholder-zinc-600" />
+              </label>
+              <label className="block min-w-0" htmlFor="venue-state">
+                <span className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 mb-1">State *</span>
+                <input id="venue-state" type="text" required value={venueState} onChange={(e) => setVenueState(e.target.value)} placeholder="TX" autoComplete="address-level1" className="w-full bg-transparent text-white text-sm focus:outline-none placeholder-zinc-600" />
+              </label>
             </div>
             <label className="block px-4 py-3" htmlFor="venue-zip">
               <span className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 mb-1">ZIP code *</span>
-              <input
-                id="venue-zip"
-                type="text"
-                required
-                inputMode="numeric"
-                autoComplete="postal-code"
-                value={venuePostalCode}
-                onChange={(e) => setVenuePostalCode(e.target.value)}
-                placeholder="77002"
-                className="w-full bg-transparent text-white text-sm focus:outline-none placeholder-zinc-600"
-              />
+              <input id="venue-zip" type="text" required inputMode="numeric" autoComplete="postal-code" value={venuePostalCode} onChange={(e) => setVenuePostalCode(e.target.value)} placeholder="77002" className="w-full bg-transparent text-white text-sm focus:outline-none placeholder-zinc-600" />
             </label>
             <div className="flex items-center gap-3 px-4 py-3.5">
               <svg className="w-4 h-4 text-zinc-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -400,6 +389,19 @@ export default function NewEventPage() {
                       className="bg-transparent text-white text-sm font-medium focus:outline-none w-20 text-right placeholder-zinc-500"
                     />
                   </div>
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={tier.cap}
+                      onChange={(e) => updateTier(tier.id, 'cap', e.target.value)}
+                      placeholder="Cap"
+                      aria-label={`Tier ${idx + 1} capacity`}
+                      className="bg-transparent text-zinc-400 text-sm focus:outline-none w-16 text-right placeholder-zinc-600"
+                    />
+                    <span className="text-zinc-600 text-xs">cap</span>
+                  </div>
                   {tiers.length > 1 && (
                     <button type="button" onClick={() => removeTier(tier.id)} aria-label={`Remove tier ${idx + 1}`} className="text-zinc-600 hover:text-zinc-400 transition-colors ml-1">
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -441,6 +443,7 @@ export default function NewEventPage() {
           <input
             id="founder-confirmed"
             type="checkbox"
+            autoComplete="off"
             checked={founderConfirmed}
             onChange={(e) => setFounderConfirmed(e.target.checked)}
             className="mt-0.5"

@@ -8,7 +8,7 @@ export default async function AdminEventsPage() {
   const events = await getPrisma().event.findMany({
     orderBy: { startsAt: 'desc' },
     include: {
-      venue: { select: { name: true, city: true, state: true } },
+      venue: { select: { name: true, city: true, state: true, timezone: true } },
       ticketTypes: { select: { soldCount: true } },
       orders: {
         where: { status: { in: ['paid', 'partially_refunded'] } },
@@ -58,6 +58,7 @@ export default async function AdminEventsPage() {
                     <td className="py-3 pr-6 text-zinc-400">
                       {new Date(event.startsAt).toLocaleDateString('en-US', {
                         month: 'short', day: 'numeric', year: 'numeric',
+                        timeZone: event.venue?.timezone ?? 'America/Chicago',
                       })}
                     </td>
                     <td className="py-3 pr-6 text-zinc-400">
