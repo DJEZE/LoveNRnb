@@ -50,7 +50,6 @@ type Event = {
   startsAt: string
   doorsAt: string
   agePolicy: string
-  dresscode: string | null
   heroImageUrl: string | null
   flyerUrl: string | null
   admissionCap: number | null
@@ -195,7 +194,6 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
     name: event.name,
     description: event.description,
     agePolicy: event.agePolicy,
-    dresscode: event.dresscode ?? '',
     admissionCap: event.admissionCap?.toString() ?? '',
   })
   const [images, setImages] = useState<string[]>(() => parseImages(event))
@@ -214,7 +212,6 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
         name: form.name,
         description: form.description,
         agePolicy: form.agePolicy,
-        dresscode: form.dresscode || null,
         heroImageUrl: cover ?? null,
         flyerUrl: extras.length > 0 ? JSON.stringify(extras) : null,
         admissionCap: form.admissionCap ? Number(form.admissionCap) : null,
@@ -241,7 +238,6 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
       </div>
       <div className="grid grid-cols-2 gap-4">
         <Field label="Age policy" value={form.agePolicy} onChange={(v) => setForm({ ...form, agePolicy: v })} required />
-        <Field label="Dress code" value={form.dresscode} onChange={(v) => setForm({ ...form, dresscode: v })} />
       </div>
       <Field label="Admission cap" value={form.admissionCap} onChange={(v) => setForm({ ...form, admissionCap: v })} type="number" />
       <MultiImageUpload images={images} onChange={setImages} />
