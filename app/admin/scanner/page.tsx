@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 
 type TokenRow = { id: string; label: string; isActive: boolean; createdAt: string }
 type NewToken = { id: string; token: string; label: string } | null
@@ -61,6 +62,9 @@ export default function ScannerPage() {
 
   return (
     <div className="p-6 max-w-2xl">
+      <Link href="/admin/scan" className="mb-6 flex h-14 items-center justify-center bg-[#CC0000] text-base font-semibold text-white">
+        Open scanner
+      </Link>
       <h1 className="text-xl font-bold text-white mb-1">Scanner Tokens</h1>
       <p className="text-zinc-400 text-sm mb-6">
         Create a token for each person scanning at the door. They open <span className="text-white font-mono">/scan</span> and paste the token — no admin access required.
