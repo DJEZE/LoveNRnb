@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import { formatCents } from '@/lib/tickets/money'
+import { MultiImageUpload } from '@/components/admin/MultiImageUpload'
 
 type Tier = {
   id: string
@@ -51,6 +52,7 @@ type Event = {
   agePolicy: string
   dresscode: string | null
   heroImageUrl: string | null
+  flyerUrl: string | null
   admissionCap: number | null
   venue: { name: string; city: string; state: string } | null
   ticketTypes: Tier[]
@@ -176,66 +178,16 @@ function PublishButton({ event, onPublished }: { event: Event; onPublished: (e: 
   )
 }
 
-function ImageUpload({ value, onChange }: { value: string; onChange: (url: string) => void }) {
-  const [uploading, setUploading] = useState(false)
-  const [uploadError, setUploadError] = useState<string | null>(null)
-
-  async function handleFile(file: File) {
-    setUploading(true)
-    setUploadError(null)
-    const fd = new FormData()
-    fd.append('file', file)
+function parseImages(event: Event): string[] {
+  const urls: string[] = []
+  if (event.heroImageUrl) urls.push(event.heroImageUrl)
+  if (event.flyerUrl) {
     try {
-      const res = await fetch('/api/admin/upload', { method: 'POST', body: fd })
-      const body = await res.json().catch(() => ({})) as { url?: string; error?: string }
-      if (res.ok && body.url) { onChange(body.url) }
-      else { setUploadError(body.error ?? 'Upload failed') }
-    } catch {
-      setUploadError('Upload failed')
-    }
-    setUploading(false)
+      const extra = JSON.parse(event.flyerUrl) as unknown
+      if (Array.isArray(extra)) urls.push(...(extra as string[]))
+    } catch { /* stored as single URL — ignore */ }
   }
-
-  return (
-    <div>
-      <span className="block text-xs text-zinc-400 mb-1 uppercase tracking-wider">Hero / Flyer Image</span>
-      <label className={`block border-2 border-dashed transition-colors cursor-pointer ${uploading ? 'border-zinc-600 opacity-60' : 'border-zinc-700 hover:border-[#CC0000]'}`}>
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif"
-          className="sr-only"
-          disabled={uploading}
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f) }}
-        />
-        {value ? (
-          <div className="relative">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={value} alt="" className="w-full h-40 object-cover object-center" />
-            <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity">
-              <span className="text-white text-xs uppercase tracking-wider">Replace image</span>
-            </div>
-          </div>
-        ) : (
-          <div className="h-32 flex flex-col items-center justify-center gap-2 text-zinc-500">
-            <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            </svg>
-            <span className="text-xs">{uploading ? 'Uploading…' : 'Click to upload flyer'}</span>
-          </div>
-        )}
-      </label>
-      {uploadError && <p className="text-red-400 text-xs mt-1">{uploadError}</p>}
-      {value && (
-        <button
-          type="button"
-          onClick={() => onChange('')}
-          className="mt-1 text-xs text-zinc-500 hover:text-red-400 transition-colors"
-        >
-          Remove image
-        </button>
-      )}
-    </div>
-  )
+  return urls
 }
 
 function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => void }) {
@@ -244,9 +196,9 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
     description: event.description,
     agePolicy: event.agePolicy,
     dresscode: event.dresscode ?? '',
-    heroImageUrl: event.heroImageUrl ?? '',
     admissionCap: event.admissionCap?.toString() ?? '',
   })
+  const [images, setImages] = useState<string[]>(() => parseImages(event))
   const [pending, setPending] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
 
@@ -254,6 +206,7 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
     e.preventDefault()
     setPending(true)
     setMsg(null)
+    const [cover, ...extras] = images
     const res = await fetch(`/api/admin/events/${event.id}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
@@ -262,7 +215,8 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
         description: form.description,
         agePolicy: form.agePolicy,
         dresscode: form.dresscode || null,
-        heroImageUrl: form.heroImageUrl || null,
+        heroImageUrl: cover ?? null,
+        flyerUrl: extras.length > 0 ? JSON.stringify(extras) : null,
         admissionCap: form.admissionCap ? Number(form.admissionCap) : null,
       }),
     })
@@ -290,7 +244,7 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
         <Field label="Dress code" value={form.dresscode} onChange={(v) => setForm({ ...form, dresscode: v })} />
       </div>
       <Field label="Admission cap" value={form.admissionCap} onChange={(v) => setForm({ ...form, admissionCap: v })} type="number" />
-      <ImageUpload value={form.heroImageUrl} onChange={(url) => setForm({ ...form, heroImageUrl: url })} />
+      <MultiImageUpload images={images} onChange={setImages} />
       {event.venue && (
         <p className="text-xs text-zinc-500">{event.venue.name} · {event.venue.city}, {event.venue.state}</p>
       )}

@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
+import { MultiImageUpload } from '@/components/admin/MultiImageUpload'
 
 type Tier = { id: string; name: string; price: string }
 
@@ -9,8 +10,7 @@ export default function NewEventPage() {
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [heroUrl, setHeroUrl] = useState('')
-  const [uploading, setUploading] = useState(false)
+  const [images, setImages] = useState<string[]>([])
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [showDesc, setShowDesc] = useState(false)
@@ -27,21 +27,6 @@ export default function NewEventPage() {
   const [venuePostalCode, setVenuePostalCode] = useState('')
   const [venueTimezone, setVenueTimezone] = useState('America/Chicago')
   const [tiers, setTiers] = useState<Tier[]>([{ id: '1', name: 'General Admission', price: '' }])
-
-  async function uploadImage(file: File) {
-    setUploading(true)
-    const fd = new FormData()
-    fd.append('file', file)
-    try {
-      const res = await fetch('/api/admin/upload', { method: 'POST', body: fd })
-      const body = await res.json().catch(() => ({})) as { url?: string; error?: string }
-      if (res.ok && body.url) setHeroUrl(body.url)
-      else setError(body.error ?? 'Upload failed')
-    } catch {
-      setError('Upload failed')
-    }
-    setUploading(false)
-  }
 
   function addTier() {
     setTiers((t) => [...t, { id: String(Date.now()), name: '', price: '' }])
@@ -93,7 +78,8 @@ export default function NewEventPage() {
           startsAt: startsAt.toISOString(),
           doorsAt: startsAt.toISOString(),
           endsAt: endsAt?.toISOString() ?? null,
-          heroImageUrl: heroUrl || null,
+          heroImageUrl: images[0] ?? null,
+          flyerUrl: images.length > 1 ? JSON.stringify(images.slice(1)) : null,
           status: 'draft',
           salesMode: 'onsale',
           confirmation: 'founder_confirmed',
@@ -135,58 +121,37 @@ export default function NewEventPage() {
   return (
     <form onSubmit={onSubmit} className="bg-black min-h-screen pb-28">
 
-      {/* Full-bleed hero upload */}
-      <label className="block relative cursor-pointer group">
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif"
-          className="sr-only"
-          disabled={uploading}
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadImage(f) }}
-        />
-        <div className="relative h-72 overflow-hidden bg-black">
-          {heroUrl ? (
-            <>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={heroUrl} alt="" className="w-full h-full object-cover object-center" />
-              <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                <span className="bg-white/90 text-black text-sm font-medium px-5 py-2.5 rounded-full">Replace image</span>
-              </div>
-            </>
-          ) : (
-            <>
-              {/* Grid placeholder matching POSH */}
-              <svg className="w-full h-full" viewBox="0 0 400 288" preserveAspectRatio="xMidYMid slice">
-                <defs>
-                  <radialGradient id="glow" cx="50%" cy="50%" r="60%">
-                    <stop offset="0%" stopColor="#444" stopOpacity="0.3" />
-                    <stop offset="100%" stopColor="#000" stopOpacity="1" />
-                  </radialGradient>
-                </defs>
-                {/* Perspective grid lines - horizontal */}
-                {Array.from({ length: 12 }, (_, i) => {
-                  const y = (i / 11) * 288
-                  const vanishX = 200
-                  const vanishY = 144
-                  const spread = 1 + Math.abs(y - vanishY) / 60
-                  return <line key={`h${i}`} x1={vanishX - 400 * spread} y1={y} x2={vanishX + 400 * spread} y2={y} stroke="#334" strokeWidth="0.6" />
-                })}
-                {/* Vertical lines converging to center */}
-                {Array.from({ length: 16 }, (_, i) => {
-                  const x = (i / 15) * 400
-                  return <line key={`v${i}`} x1={200} y1={144} x2={x} y2={i < 8 ? 0 : 288} stroke="#334" strokeWidth="0.6" />
-                })}
-                <rect width="400" height="288" fill="url(#glow)" />
-              </svg>
-              <div className="absolute inset-0 flex items-center justify-center">
-                <span className="bg-zinc-800/90 text-white text-sm font-medium px-5 py-2.5 rounded-full border border-zinc-700">
-                  {uploading ? 'Uploading…' : 'Upload event image'}
-                </span>
-              </div>
-            </>
-          )}
-        </div>
-      </label>
+      {/* Full-bleed hero — first uploaded image */}
+      <div className="relative h-64 bg-zinc-950 overflow-hidden">
+        {images[0] ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={images[0]} alt="" className="w-full h-full object-cover object-top" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
+          </>
+        ) : (
+          <>
+            <svg className="w-full h-full" viewBox="0 0 400 256" preserveAspectRatio="xMidYMid slice">
+              <defs>
+                <radialGradient id="glow" cx="50%" cy="50%" r="60%">
+                  <stop offset="0%" stopColor="#444" stopOpacity="0.3" />
+                  <stop offset="100%" stopColor="#000" stopOpacity="1" />
+                </radialGradient>
+              </defs>
+              {Array.from({ length: 12 }, (_, i) => {
+                const y = (i / 11) * 256
+                const spread = 1 + Math.abs(y - 128) / 60
+                return <line key={`h${i}`} x1={200 - 400 * spread} y1={y} x2={200 + 400 * spread} y2={y} stroke="#334" strokeWidth="0.6" />
+              })}
+              {Array.from({ length: 16 }, (_, i) => {
+                const x = (i / 15) * 400
+                return <line key={`v${i}`} x1={200} y1={128} x2={x} y2={i < 8 ? 0 : 256} stroke="#334" strokeWidth="0.6" />
+              })}
+              <rect width="400" height="256" fill="url(#glow)" />
+            </svg>
+          </>
+        )}
+      </div>
 
       <div className="px-5 py-6 space-y-0">
 
@@ -355,6 +320,13 @@ export default function NewEventPage() {
               </select>
             </div>
           </div>
+        </div>
+
+        <div className="border-t border-zinc-900 mb-6" />
+
+        {/* Images */}
+        <div className="mb-6">
+          <MultiImageUpload images={images} onChange={setImages} />
         </div>
 
         <div className="border-t border-zinc-900 mb-6" />

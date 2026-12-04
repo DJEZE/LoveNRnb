@@ -31,6 +31,7 @@ export type PublicEvent = {
   description: string
   agePolicy: string
   heroImageUrl: string | null
+  extraImages: string[]   // parsed from flyerUrl JSON array
   isSample: boolean
   salesMode: string
   startsAt: string
@@ -132,6 +133,7 @@ function toPublicEvent(
     description: string
     agePolicy: string
     heroImageUrl: string | null
+    flyerUrl: string | null
     isSample: boolean
     salesMode: string
     startsAt: Date
@@ -149,6 +151,14 @@ function toPublicEvent(
     .map((tier) => presentTier(tier, heldByTier.get(tier.id) ?? 0, event.venue.timezone, now))
     .filter((tier): tier is PublicTier => tier !== null)
 
+  let extraImages: string[] = []
+  if (event.flyerUrl) {
+    try {
+      const parsed = JSON.parse(event.flyerUrl) as unknown
+      if (Array.isArray(parsed)) extraImages = parsed as string[]
+    } catch { /* stored as plain string — ignore */ }
+  }
+
   return {
     id: event.id,
     slug: event.slug,
@@ -156,6 +166,7 @@ function toPublicEvent(
     description: event.description,
     agePolicy: event.agePolicy,
     heroImageUrl: event.heroImageUrl,
+    extraImages,
     isSample: event.isSample,
     salesMode: event.salesMode,
     startsAt: event.startsAt.toISOString(),

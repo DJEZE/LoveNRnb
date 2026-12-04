@@ -22,6 +22,13 @@ export async function POST(req: NextRequest) {
   const ext = file.name.split('.').pop()?.toLowerCase() ?? 'jpg'
   const filename = `events/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
 
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    return NextResponse.json(
+      { error: 'Image storage not configured. Add a Vercel Blob store to this project in Vercel → Storage → Create Database → Blob.' },
+      { status: 503 },
+    )
+  }
+
   const blob = await put(filename, file, {
     access: 'public',
     contentType: file.type,

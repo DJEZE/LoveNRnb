@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { TicketDrawer } from '@/components/tickets/TicketDrawer'
 import { SampleBanner } from '@/components/tickets/SampleBanner'
+import { ImageCarousel } from '@/components/tickets/ImageCarousel'
 import { ConfigError } from '@/lib/tickets/config'
 import { getPublicEventBySlug } from '@/lib/tickets/catalog'
 
@@ -58,26 +59,17 @@ export default async function BuyEventPage({
       ? Math.min(...availableTiers.map((t) => t.priceCents))
       : event.tiers[0]?.priceCents ?? 0
 
+    const allImages: string[] = []
+    if (event.heroImageUrl) allImages.push(event.heroImageUrl)
+    allImages.push(...event.extraImages)
+
     return (
       <main className="bg-black min-h-screen text-white">
         {event.isSample && <SampleBanner />}
 
-        {/* Full-bleed hero */}
+        {/* Full-bleed hero carousel */}
         <div className="relative">
-          {event.heroImageUrl ? (
-            <div className="relative" style={{ height: '62vmax', maxHeight: '72vh', minHeight: '300px' }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={event.heroImageUrl}
-                alt={event.name}
-                className="w-full h-full object-cover object-top"
-              />
-              {/* Subtle bottom fade */}
-              <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black to-transparent" />
-            </div>
-          ) : (
-            <div className="h-56 bg-zinc-900" />
-          )}
+          <ImageCarousel images={allImages} />
 
           {/* Floating back button */}
           <div className="absolute top-0 inset-x-0 pt-14 px-4 flex items-center justify-between pointer-events-none">

@@ -16,9 +16,28 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   if (isLogin) return <>{children}</>
 
+  const NAV_ICONS: Record<string, React.ReactNode> = {
+    '/admin': (
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+      </svg>
+    ),
+    '/admin/events': (
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+      </svg>
+    ),
+    '/admin/analytics': (
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+      </svg>
+    ),
+  }
+
   return (
     <div className="min-h-screen bg-zinc-950 text-white flex">
-      <aside className="w-56 bg-zinc-900 border-r border-zinc-800 flex flex-col shrink-0">
+      {/* Sidebar — desktop only */}
+      <aside className="hidden md:flex w-56 bg-zinc-900 border-r border-zinc-800 flex-col shrink-0">
         <div className="px-5 py-5 border-b border-zinc-800">
           <span className="font-display font-black text-[#CC0000] uppercase text-sm tracking-widest">LoveNRnB</span>
           <p className="text-zinc-400 text-xs mt-0.5">Admin</p>
@@ -47,7 +66,37 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           </form>
         </div>
       </aside>
-      <main className="flex-1 overflow-auto">{children}</main>
+
+      {/* Main content */}
+      <main className="flex-1 overflow-auto pb-20 md:pb-0">{children}</main>
+
+      {/* Bottom tab bar — mobile only */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-zinc-900 border-t border-zinc-800 flex safe-area-pb">
+        {NAV.map((item) => {
+          const active = item.exact ? pathname === item.href : pathname.startsWith(item.href)
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`flex-1 flex flex-col items-center justify-center gap-1 py-3 transition-colors ${
+                active ? 'text-white' : 'text-zinc-500'
+              }`}
+            >
+              {NAV_ICONS[item.href]}
+              <span className="text-[10px] font-medium">{item.label}</span>
+            </Link>
+          )
+        })}
+        <form action="/api/admin/auth" method="POST" className="flex-1 flex flex-col items-center justify-center gap-1 py-3">
+          <input type="hidden" name="action" value="logout" />
+          <button type="submit" className="flex flex-col items-center gap-1 text-zinc-500">
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+            </svg>
+            <span className="text-[10px] font-medium">Sign out</span>
+          </button>
+        </form>
+      </nav>
     </div>
   )
 }
