@@ -1,17 +1,16 @@
-import QRCode from 'qrcode'
 import {
   ConfigError,
   EMAIL_BACKOFF_MS,
   EMAIL_FAILURE_COUNTER,
   EMAIL_MAX_ATTEMPTS,
-  SAMPLE_BANNER,
-  SUPPORT_EMAIL,
   requireEnv,
   siteOrigin,
 } from './config'
 import { bumpCounter, getPrisma } from './db'
-import { escapeHtml, formatCents, formatWhen } from './money'
+import { buildApologyEmail, buildTicketEmail, orderReceiptLines } from './email-template'
+import { eventHidesAddress } from './event-display'
 import { loadSigningKeys, signTicketToken } from './qr'
+import { ticketQrPng, ticketQrUrl } from './qr-image'
 import { googleWalletSaveUrl, type WalletOrder } from './wallet'
 
 export type OutboundEmail = {
@@ -24,11 +23,20 @@ export type OutboundEmail = {
 
 export type EmailSender = (message: OutboundEmail) => Promise<{ providerMessageId?: string }>
 
-type LoadedOrder = Omit<WalletOrder, 'tickets'> & {
+type LoadedOrder = Omit<WalletOrder, 'tickets' | 'event'> & {
   id: string
   name: string
   totalCents: number
+  faceCents: number
+  buyerFeeCents: number
+  discountCents: number
   failureReason: string | null
+  event: WalletOrder['event'] & { endsAt: Date | null }
+  items: {
+    quantity: number
+    lineTotalCents: number
+    ticketType: { name: string; currency: string }
+  }[]
   tickets: {
     id: string
     eventId: string
@@ -44,6 +52,7 @@ async function loadOrder(orderId: string): Promise<LoadedOrder> {
     where: { id: orderId },
     include: {
       event: { include: { venue: true } },
+      items: { include: { ticketType: true }, orderBy: { id: 'asc' } },
       tickets: { include: { ticketType: true }, orderBy: { id: 'asc' } },
     },
   })
@@ -84,11 +93,9 @@ export async function brevoSender(message: OutboundEmail): Promise<{ providerMes
 async function renderTickets(order: LoadedOrder): Promise<OutboundEmail> {
   const keys = loadSigningKeys()
   const origin = siteOrigin()
-  const when = formatWhen(order.event.doorsAt, order.event.venue.timezone)
-  const lines: string[] = []
-  const htmlTickets: string[] = []
   const attachments: OutboundEmail['attachments'] = []
   const issued = order.tickets.filter((ticket) => ticket.status === 'issued')
+  const cards = []
 
   for (let index = 0; index < issued.length; index += 1) {
     const ticket = issued[index]
@@ -98,108 +105,68 @@ async function renderTickets(order: LoadedOrder): Promise<OutboundEmail> {
       v: ticket.tokenVersion,
       kid: keys.kid,
     }, keys)
-    const passUrl = `${origin}/pass/${token}`
     const filename = `ticket-${index + 1}.png`
-    const png = await QRCode.toBuffer(token, { type: 'png', width: 320, margin: 1, errorCorrectionLevel: 'M' })
-    attachments.push({ name: filename, content: png })
-    lines.push(`${index + 1}. ${ticket.ticketType.name} — open the QR at ${passUrl}`)
-    htmlTickets.push(
-      `<p style="margin:0 0 8px;color:#fff">${index + 1}. ${escapeHtml(ticket.ticketType.name)}</p>`
-      + `<p style="margin:0 0 16px"><a href="${escapeHtml(passUrl)}" style="color:#fff">View ticket ${index + 1}</a> (QR attached as ${filename})</p>`,
-    )
+    attachments.push({ name: filename, content: await ticketQrPng(token) })
+    cards.push({
+      ticketTypeName: ticket.ticketType.name,
+      holderName: ticket.ownerName,
+      passUrl: `${origin}/pass/${encodeURIComponent(token)}`,
+      qrSrc: ticketQrUrl(origin, token),
+      attachmentName: filename,
+    })
   }
 
   const walletUrl = await googleWalletSaveUrl(order, issued)
-  const walletText = walletUrl
-    ? `Google Wallet (demo pass): ${walletUrl}`
-    : 'Google Wallet pass coming soon.'
-  const walletHtml = walletUrl
-    ? `<p style="margin:0 0 12px"><a href="${escapeHtml(walletUrl)}" style="color:#fff">Add to Google Wallet</a> (demo pass)</p>`
-    : '<p style="margin:0 0 12px;color:#fff">Google Wallet pass coming soon.</p>'
-  const sample = order.event.isSample
-    ? `${SAMPLE_BANNER}\n\n`
-    : ''
-  const sampleHtml = order.event.isSample
-    ? `<p style="margin:0 0 16px;padding:12px;background:#fff;color:#000;font-weight:700">${escapeHtml(SAMPLE_BANNER)}</p>`
-    : ''
-  const place = `${order.event.venue.name}, ${order.event.venue.address}, ${order.event.venue.city}, ${order.event.venue.state}`
-
-  const text = [
-    sample.trimEnd(),
-    `Order ${order.publicNumber}`,
-    order.event.name,
-    place,
-    `Doors ${when}`,
-    `Age: ${order.event.agePolicy}`,
-    `Paid ${formatCents(order.totalCents)} all-in.`,
-    '',
-    'Tickets:',
-    ...lines,
-    '',
-    walletText,
-    'Apple Wallet is not available in this preview.',
-    '',
-    `Transfers are not open yet. Email ${SUPPORT_EMAIL} if you need help.`,
-    '',
-    'LoveNRnB, Houston, TX',
-    'This message is your ticket receipt. It is not a newsletter.',
-  ].filter((line) => line !== undefined).join('\n')
-
-  const html = `
-    <div style="background:#000;color:#fff;padding:32px;font-family:sans-serif">
-      ${sampleHtml}
-      <p style="margin:0 0 8px;letter-spacing:0.12em;text-transform:uppercase;font-size:12px">LoveNRnB Tickets</p>
-      <h1 style="margin:0 0 8px;font-size:28px">Order ${escapeHtml(order.publicNumber)}</h1>
-      <p style="margin:0 0 4px">${escapeHtml(order.event.name)}</p>
-      <p style="margin:0 0 4px">${escapeHtml(place)}</p>
-      <p style="margin:0 0 4px">Doors ${escapeHtml(when)}</p>
-      <p style="margin:0 0 16px">Age: ${escapeHtml(order.event.agePolicy)}</p>
-      <p style="margin:0 0 16px">Paid ${escapeHtml(formatCents(order.totalCents))} all-in.</p>
-      ${htmlTickets.join('')}
-      ${walletHtml}
-      <p style="margin:0 0 12px;color:#fff">Apple Wallet is not available in this preview.</p>
-      <p style="margin:0 0 12px;color:#fff">Transfers are not open yet. Email ${escapeHtml(SUPPORT_EMAIL)} if you need help.</p>
-      <p style="margin:24px 0 0;color:#bbb;font-size:12px">LoveNRnB, Houston, TX<br>This message is your ticket receipt. It is not a newsletter.</p>
-    </div>`
+  const currency = order.items.find((item) => item.ticketType.currency)?.ticketType.currency ?? 'usd'
+  const message = buildTicketEmail({
+    origin,
+    publicNumber: order.publicNumber,
+    eventName: order.event.name,
+    eventSlug: order.event.slug,
+    isSample: order.event.isSample,
+    agePolicy: order.event.agePolicy,
+    startsAt: order.event.startsAt,
+    doorsAt: order.event.doorsAt,
+    endsAt: order.event.endsAt,
+    venue: order.event.venue,
+    hideAddress: eventHidesAddress(order.event),
+    heroImageUrl: order.event.heroImageUrl,
+    currency,
+    lines: orderReceiptLines(order),
+    totalCents: order.totalCents,
+    tickets: cards,
+    walletUrl,
+  })
+  attachments.push({ name: message.icsFilename, content: Buffer.from(message.ics, 'utf8') })
 
   return {
     to: order.email,
-    subject: `Your tickets for ${order.event.name} (${order.publicNumber})`,
-    html,
-    text,
+    subject: message.subject,
+    html: message.html,
+    text: message.text,
     attachments,
   }
 }
 
 async function renderApology(order: LoadedOrder): Promise<OutboundEmail> {
-  const when = formatWhen(order.event.doorsAt, order.event.venue.timezone)
-  const text = [
-    `Order ${order.publicNumber}`,
-    '',
-    `We could not issue tickets for ${order.event.name}.`,
-    'The seats sold out while the payment was confirming. The charge is being refunded to the same card.',
-    '',
-    `${order.event.venue.name}`,
-    `Doors ${when}`,
-    `Amount ${formatCents(order.totalCents)}`,
-    '',
-    `Email ${SUPPORT_EMAIL} if the refund does not appear.`,
-    '',
-    'LoveNRnB, Houston, TX',
-  ].join('\n')
-  const html = `
-    <div style="background:#000;color:#fff;padding:32px;font-family:sans-serif">
-      <h1 style="margin:0 0 12px;font-size:28px">Your payment is being refunded</h1>
-      <p style="margin:0 0 12px">Order ${escapeHtml(order.publicNumber)}. We could not issue tickets for ${escapeHtml(order.event.name)}. The seats sold out while the payment was confirming. The charge is being refunded to the same card.</p>
-      <p style="margin:0 0 12px">${escapeHtml(formatCents(order.totalCents))} · Doors ${escapeHtml(when)}</p>
-      <p style="margin:0">Email ${escapeHtml(SUPPORT_EMAIL)} if the refund does not appear.</p>
-      <p style="margin:24px 0 0;color:#bbb;font-size:12px">LoveNRnB, Houston, TX</p>
-    </div>`
+  const currency = order.items.find((item) => item.ticketType.currency)?.ticketType.currency ?? 'usd'
+  const message = buildApologyEmail({
+    origin: siteOrigin(),
+    publicNumber: order.publicNumber,
+    eventName: order.event.name,
+    isSample: order.event.isSample,
+    doorsAt: order.event.doorsAt,
+    venue: order.event.venue,
+    hideAddress: eventHidesAddress(order.event),
+    heroImageUrl: order.event.heroImageUrl,
+    totalCents: order.totalCents,
+    currency,
+  })
   return {
     to: order.email,
-    subject: `Refund for ${order.event.name} (${order.publicNumber})`,
-    html,
-    text,
+    subject: message.subject,
+    html: message.html,
+    text: message.text,
     attachments: [],
   }
 }

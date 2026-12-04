@@ -46,8 +46,25 @@ function foldLine(line: string): string {
   return parts.map((part, index) => (index === 0 ? part : ` ${part}`)).join('\r\n')
 }
 
+export function calendarEnd(startsAt: Date, endsAt: Date | null): Date {
+  if (endsAt && endsAt.getTime() > startsAt.getTime()) return endsAt
+  return new Date(startsAt.getTime() + 3 * 60 * 60 * 1000)
+}
+
+/** Google Calendar template link. Times are UTC, matching the .ics file. */
+export function googleCalendarUrl(input: CalendarEvent): string {
+  const end = calendarEnd(input.startsAt, input.endsAt)
+  const url = new URL('https://calendar.google.com/calendar/render')
+  url.searchParams.set('action', 'TEMPLATE')
+  url.searchParams.set('text', input.title)
+  url.searchParams.set('dates', `${formatIcsUtc(input.startsAt)}/${formatIcsUtc(end)}`)
+  url.searchParams.set('details', input.description)
+  url.searchParams.set('location', input.location)
+  return url.href
+}
+
 export function buildEventIcs(input: CalendarEvent): string {
-  const end = input.endsAt ?? new Date(input.startsAt.getTime() + 3 * 60 * 60 * 1000)
+  const end = calendarEnd(input.startsAt, input.endsAt)
   const stamp = input.stampedAt ?? new Date()
   const lines = [
     'BEGIN:VCALENDAR',
