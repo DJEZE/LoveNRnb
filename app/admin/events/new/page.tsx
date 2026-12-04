@@ -393,7 +393,7 @@ export default function NewEventPage() {
       <div className="fixed bottom-0 inset-x-0 bg-gradient-to-t from-black via-black/90 to-transparent pt-6 pb-6 px-5">
         <button
           type="submit"
-          disabled={pending || uploading}
+          disabled={pending}
           className="w-full bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-white font-semibold py-4 rounded-2xl text-sm uppercase tracking-wider transition-colors"
         >
           {pending ? 'Creating…' : 'Create event'}
