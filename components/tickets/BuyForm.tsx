@@ -9,9 +9,11 @@ type Selection = Record<string, number>
 
 export function BuyForm({ tiers }: { tiers: PublicTier[] }) {
   const [quantities, setQuantities] = useState<Selection>({})
-  const [name, setName] = useState('')
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
+  const [gender, setGender] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const idempotencyKey = useRef<string | null>(null)
@@ -45,9 +47,10 @@ export function BuyForm({ tiers }: { tiers: PublicTier[] }) {
     try {
       const isMulti = items.length > 1 || (items.length === 1 && items[0].quantity > 1 && onSaleTiers.length > 1)
       const url = isMulti ? '/api/tickets/checkout-multi' : '/api/tickets/checkout'
+      const contact = { firstName, lastName, email, phone, gender: gender || null }
       const body = isMulti
-        ? JSON.stringify({ items, name, email, phone })
-        : JSON.stringify({ ticketTypeId: items[0].ticketTypeId, quantity: items[0].quantity, name, email, phone })
+        ? JSON.stringify({ items, ...contact })
+        : JSON.stringify({ ticketTypeId: items[0].ticketTypeId, quantity: items[0].quantity, ...contact })
 
       const response = await fetch(url, {
         method: 'POST',
@@ -96,7 +99,7 @@ export function BuyForm({ tiers }: { tiers: PublicTier[] }) {
                 )}
                 <p className="font-body text-sm text-white/70 mt-1">
                   {formatCents(tier.priceCents, tier.currency)} all-in
-                  {tier.admits > 1 ? ` · admits ${tier.admits}` : ''}
+                  {tier.admits > 1 ? ` · ${tier.admits} tickets` : ''}
                 </p>
                 {!tier.onSale && tier.reason && (
                   <p className="font-body text-xs text-white/50 mt-1">{tier.reason}</p>
@@ -137,10 +140,20 @@ export function BuyForm({ tiers }: { tiers: PublicTier[] }) {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <input
                 required
-                autoComplete="name"
-                placeholder="Full name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
+                autoComplete="given-name"
+                placeholder="First name"
+                aria-label="First name"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                className="w-full border border-white/30 bg-transparent text-white px-3 py-3 text-sm placeholder:text-white/40 focus:outline-none focus:border-white"
+              />
+              <input
+                required
+                autoComplete="family-name"
+                placeholder="Last name"
+                aria-label="Last name"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
                 className="w-full border border-white/30 bg-transparent text-white px-3 py-3 text-sm placeholder:text-white/40 focus:outline-none focus:border-white"
               />
               <input
@@ -148,19 +161,34 @@ export function BuyForm({ tiers }: { tiers: PublicTier[] }) {
                 type="email"
                 autoComplete="email"
                 placeholder="Email address"
+                aria-label="Email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full border border-white/30 bg-transparent text-white px-3 py-3 text-sm placeholder:text-white/40 focus:outline-none focus:border-white"
+                className="w-full border border-white/30 bg-transparent text-white px-3 py-3 text-sm placeholder:text-white/40 focus:outline-none focus:border-white sm:col-span-2"
               />
             </div>
             <input
+              required
               type="tel"
               autoComplete="tel"
-              placeholder="Phone (optional)"
+              placeholder="Phone"
+              aria-label="Phone"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               className="w-full border border-white/30 bg-transparent text-white px-3 py-3 text-sm placeholder:text-white/40 focus:outline-none focus:border-white mt-3"
             />
+            <select
+              value={gender}
+              onChange={(e) => setGender(e.target.value)}
+              aria-label="Gender"
+              className="w-full border border-white/30 bg-black text-white px-3 py-3 text-sm focus:outline-none focus:border-white mt-3"
+            >
+              <option value="">Gender (optional)</option>
+              <option value="FEMALE">Female</option>
+              <option value="MALE">Male</option>
+              <option value="NON_BINARY">Non-binary</option>
+              <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
+            </select>
           </div>
 
           <div className="flex items-center justify-between pt-1">

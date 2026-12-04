@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
 import { getPrisma } from '@/lib/tickets/db'
+import { ageMinimumFromStored, formatAgePolicy, parseAgeMinimum } from '@/lib/tickets/age'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -11,7 +12,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
   const source = await getPrisma().event.findUnique({
     where: { id: params.id },
-    include: { ticketTypes: true },
+    include: { ticketTypes: true, performers: { orderBy: { sortOrder: 'asc' } } },
   })
   if (!source) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
@@ -31,7 +32,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       startsAt: source.startsAt,
       endsAt: source.endsAt,
       doorsAt: source.doorsAt,
-      agePolicy: source.agePolicy,
+      agePolicy: formatAgePolicy(parseAgeMinimum(source.ageMinimum) ?? ageMinimumFromStored(source.agePolicy)),
+      ageMinimum: parseAgeMinimum(source.ageMinimum) ?? ageMinimumFromStored(source.agePolicy),
       description: source.description,
       dresscode: source.dresscode,
       termsAndConditions: source.termsAndConditions,
@@ -57,7 +59,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         priceCents: tt.priceCents,
         currency: tt.currency,
         inventoryCap: tt.inventoryCap,
-        admits: tt.admits,
+        admits: tt.bundleSize > 1 ? tt.bundleSize : tt.admits,
+        bundleSize: tt.bundleSize > 1 ? tt.bundleSize : Math.min(Math.max(tt.admits, 1), 20),
         saleStartsAt: tt.saleStartsAt,
         saleEndsAt: tt.saleEndsAt,
         minPerOrder: tt.minPerOrder,
@@ -71,6 +74,19 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         releasesAfterTypeId: null,
         promoCodeEligible: tt.promoCodeEligible,
       },
+    })
+  }
+
+  if (source.performers.length > 0) {
+    await getPrisma().eventPerformer.createMany({
+      data: source.performers.map((performer) => ({
+        eventId: newEvent.id,
+        name: performer.name,
+        role: performer.role,
+        photoUrl: performer.photoUrl,
+        linkUrl: performer.linkUrl,
+        sortOrder: performer.sortOrder,
+      })),
     })
   }
 

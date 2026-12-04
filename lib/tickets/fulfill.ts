@@ -5,9 +5,54 @@ import { getPrisma, isCapViolation, isUniqueConflict, type Tx } from './db'
 import { heldAdmissions, lockTicketType, releaseSignaledHolds } from './inventory'
 import type { TicketPayments } from './payments'
 import { completeOversellRefund } from './refunds'
+import { buyerFeeQuote } from './buyer-fee'
+import { feeTicketCount } from './bundle'
+import { buyerForOrder, type StoredBuyer } from './buyer'
 import { syncBuyerToLaylo } from './laylo'
+import type { PrismaClient } from '@prisma/client'
 
 type FulfillKind = 'unpaid' | 'ignored' | 'issued' | 'oversell'
+
+function storedBuyer(session: SessionSnapshot, hold: { buyerEmail: string; buyerName: string; buyerPhone: string | null }): StoredBuyer {
+  return buyerForOrder({
+    email: hold.buyerEmail,
+    holdName: hold.buyerName,
+    holdPhone: hold.buyerPhone,
+    metadata: session.metadata,
+    stripeName: session.customerName,
+  })
+}
+
+function buyerColumns(buyer: StoredBuyer, fallbackName: string) {
+  return {
+    email: buyer.email,
+    name: buyer.name || fallbackName,
+    phone: buyer.phone,
+    buyerFirstName: buyer.buyerFirstName,
+    buyerLastName: buyer.buyerLastName,
+    buyerPhone: buyer.buyerPhone,
+    buyerGender: buyer.buyerGender,
+  }
+}
+
+async function ensureBuyer(db: Pick<PrismaClient, 'order'> | Tx, orderId: string, buyer: StoredBuyer) {
+  const order = await db.order.findUnique({ where: { id: orderId } })
+  if (!order) return
+  const data: {
+    buyerFirstName?: string
+    buyerLastName?: string
+    buyerPhone?: string
+    buyerGender?: StoredBuyer['buyerGender']
+    phone?: string
+  } = {}
+  if (!order.buyerFirstName && buyer.buyerFirstName) data.buyerFirstName = buyer.buyerFirstName
+  if (!order.buyerLastName && buyer.buyerLastName) data.buyerLastName = buyer.buyerLastName
+  if (!order.buyerPhone && buyer.buyerPhone) data.buyerPhone = buyer.buyerPhone
+  if (!order.buyerGender && buyer.buyerGender) data.buyerGender = buyer.buyerGender
+  if (!order.phone && buyer.phone) data.phone = buyer.phone
+  if (Object.keys(data).length === 0) return
+  await db.order.update({ where: { id: orderId }, data })
+}
 
 async function nextPublicNumber(tx: Tx, sample: boolean): Promise<string> {
   const rows = await tx.$queryRaw<{ n: string }[]>`
@@ -70,10 +115,12 @@ export async function fulfillPaidSession(
   if (!session.payment_intent) {
     throw new Error(`Paid checkout ${session.id} has no payment intent`)
   }
-  const expected = hold.quantity * hold.unitPriceCents
-  if (session.amount_total !== expected || (session.currency ?? '').toLowerCase() !== 'usd') {
+  const face = hold.quantity * hold.unitPriceCents
+  const quote = buyerFeeQuote(face, feeTicketCount(hold.quantity, hold.admits))
+  const buyer = storedBuyer(session, hold)
+  if (session.amount_total !== quote.totalCents || (session.currency ?? '').toLowerCase() !== 'usd') {
     throw new Error(
-      `Checkout ${session.id} amount ${session.amount_total} ${session.currency} does not match the held price ${expected} usd`,
+      `Checkout ${session.id} amount ${session.amount_total} ${session.currency} does not match the held price ${quote.totalCents} usd`,
     )
   }
 
@@ -83,6 +130,7 @@ export async function fulfillPaidSession(
     result = await prisma.$transaction(async (tx) => {
       const existing = await tx.order.findUnique({ where: { stripeCheckoutSessionId: session.id } })
       if (existing) {
+        await ensureBuyer(tx, existing.id, buyer)
         return {
           kind: existing.failureReason === 'sold_out_at_payment' ? 'oversell' as const : 'issued' as const,
           orderId: existing.id,
@@ -98,22 +146,25 @@ export async function fulfillPaidSession(
       const freshHold = await tx.inventoryHold.findUniqueOrThrow({ where: { id: hold.id } })
       // `others` excludes this hold, so an active hold still has its seats available.
       const remaining = tier.inventoryCap - tier.soldCount - others
-      const face = hold.quantity * hold.unitPriceCents
       if (remaining < hold.admissions) {
         const order = await tx.order.create({
           data: {
             publicNumber: await nextPublicNumber(tx, tier.event.isSample),
             eventId: tier.eventId,
-            email: hold.buyerEmail,
-            name: hold.buyerName,
-            phone: hold.buyerPhone,
+            email: buyer.email,
+            name: buyer.name || hold.buyerName,
+            phone: buyer.phone,
+            buyerFirstName: buyer.buyerFirstName,
+            buyerLastName: buyer.buyerLastName,
+            buyerPhone: buyer.buyerPhone,
+            buyerGender: buyer.buyerGender,
             status: 'cancelled',
             failureReason: 'sold_out_at_payment',
             faceCents: face,
-            buyerFeeCents: 0,
+            buyerFeeCents: quote.feeCents,
             discountCents: 0,
             taxCents: 0,
-            totalCents: face,
+            totalCents: quote.totalCents,
             stripeCheckoutSessionId: session.id,
             stripePaymentIntentId: session.payment_intent,
             holdId: hold.id,
@@ -135,15 +186,19 @@ export async function fulfillPaidSession(
         data: {
           publicNumber: await nextPublicNumber(tx, tier.event.isSample),
           eventId: tier.eventId,
-          email: hold.buyerEmail,
-          name: hold.buyerName,
-          phone: hold.buyerPhone,
+          email: buyer.email,
+          name: buyer.name || hold.buyerName,
+          phone: buyer.phone,
+          buyerFirstName: buyer.buyerFirstName,
+          buyerLastName: buyer.buyerLastName,
+          buyerPhone: buyer.buyerPhone,
+          buyerGender: buyer.buyerGender,
           status: 'paid',
           faceCents: face,
-          buyerFeeCents: 0,
+          buyerFeeCents: quote.feeCents,
           discountCents: 0,
           taxCents: 0,
-          totalCents: face,
+          totalCents: quote.totalCents,
           stripeCheckoutSessionId: session.id,
           stripePaymentIntentId: session.payment_intent,
           holdId: hold.id,
@@ -196,6 +251,7 @@ export async function fulfillPaidSession(
     if (isUniqueConflict(error)) {
       const existing = await prisma.order.findUnique({ where: { stripeCheckoutSessionId: session.id } })
       if (!existing) throw error
+      await ensureBuyer(prisma, existing.id, buyer)
       result = {
         kind: existing.failureReason === 'sold_out_at_payment' ? 'oversell' : 'issued',
         orderId: existing.id,
@@ -236,10 +292,13 @@ export async function fulfillMultiTierSession(
     throw new Error(`Paid multi-tier checkout ${session.id} names holds ${holdIds.join(',')} which do not exist`)
   }
 
-  const expectedTotal = holds.reduce((sum, h) => sum + h.quantity * h.unitPriceCents, 0)
-  if (session.amount_total !== expectedTotal || (session.currency ?? '').toLowerCase() !== 'usd') {
+  const faceTotal = holds.reduce((sum, hold) => sum + hold.quantity * hold.unitPriceCents, 0)
+  const ticketCount = holds.reduce((sum, hold) => sum + feeTicketCount(hold.quantity, hold.admits), 0)
+  const quote = buyerFeeQuote(faceTotal, ticketCount)
+  const buyer = storedBuyer(session, holds[0])
+  if (session.amount_total !== quote.totalCents || (session.currency ?? '').toLowerCase() !== 'usd') {
     throw new Error(
-      `Checkout ${session.id} amount ${session.amount_total} ${session.currency} does not match expected ${expectedTotal} usd`,
+      `Checkout ${session.id} amount ${session.amount_total} ${session.currency} does not match expected ${quote.totalCents} usd`,
     )
   }
 
@@ -250,6 +309,7 @@ export async function fulfillMultiTierSession(
     result = await prisma.$transaction(async (tx) => {
       const existing = await tx.order.findUnique({ where: { stripeCheckoutSessionId: session.id } })
       if (existing) {
+        await ensureBuyer(tx, existing.id, buyer)
         return {
           kind: existing.failureReason === 'sold_out_at_payment' ? 'oversell' as const : 'issued' as const,
           orderId: existing.id,
@@ -273,16 +333,14 @@ export async function fulfillMultiTierSession(
             data: {
               publicNumber: await nextPublicNumber(tx, event.isSample),
               eventId: event.id,
-              email: holds[0].buyerEmail,
-              name: holds[0].buyerName,
-              phone: holds[0].buyerPhone,
+              ...buyerColumns(buyer, holds[0].buyerName),
               status: 'cancelled',
               failureReason: 'sold_out_at_payment',
-              faceCents: expectedTotal,
-              buyerFeeCents: 0,
+              faceCents: faceTotal,
+              buyerFeeCents: quote.feeCents,
               discountCents: 0,
               taxCents: 0,
-              totalCents: expectedTotal,
+              totalCents: quote.totalCents,
               stripeCheckoutSessionId: session.id,
               stripePaymentIntentId: session.payment_intent,
               holdId: null,
@@ -309,15 +367,13 @@ export async function fulfillMultiTierSession(
         data: {
           publicNumber: await nextPublicNumber(tx, event.isSample),
           eventId: event.id,
-          email: holds[0].buyerEmail,
-          name: holds[0].buyerName,
-          phone: holds[0].buyerPhone,
+          ...buyerColumns(buyer, holds[0].buyerName),
           status: 'paid',
-          faceCents: expectedTotal,
-          buyerFeeCents: 0,
+          faceCents: faceTotal,
+          buyerFeeCents: quote.feeCents,
           discountCents: 0,
           taxCents: 0,
-          totalCents: expectedTotal,
+          totalCents: quote.totalCents,
           stripeCheckoutSessionId: session.id,
           stripePaymentIntentId: session.payment_intent,
           holdId: null,
@@ -367,6 +423,7 @@ export async function fulfillMultiTierSession(
     if (isUniqueConflict(error)) {
       const existing = await prisma.order.findUnique({ where: { stripeCheckoutSessionId: session.id } })
       if (!existing) throw error
+      await ensureBuyer(prisma, existing.id, buyer)
       result = {
         kind: existing.failureReason === 'sold_out_at_payment' ? 'oversell' : 'issued',
         orderId: existing.id,
@@ -387,29 +444,30 @@ export async function fulfillMultiTierSession(
 
 async function recordOversellAfterCap(session: SessionSnapshot, holdId: string) {
   const prisma = getPrisma()
+  const hold = await prisma.inventoryHold.findUniqueOrThrow({ where: { id: holdId }, include: { ticketType: { include: { event: true } } } })
+  const buyer = storedBuyer(session, hold)
   const existing = await prisma.order.findUnique({ where: { stripeCheckoutSessionId: session.id } })
   if (existing) {
+    await ensureBuyer(prisma, existing.id, buyer)
     return {
       kind: existing.failureReason === 'sold_out_at_payment' ? 'oversell' as const : 'issued' as const,
       orderId: existing.id,
     }
   }
-  const hold = await prisma.inventoryHold.findUniqueOrThrow({ where: { id: holdId }, include: { ticketType: { include: { event: true } } } })
   const face = hold.quantity * hold.unitPriceCents
+  const quote = buyerFeeQuote(face, feeTicketCount(hold.quantity, hold.admits))
   const order = await prisma.order.create({
     data: {
       publicNumber: await prisma.$transaction((tx) => nextPublicNumber(tx, hold.ticketType.event.isSample)),
       eventId: hold.ticketType.eventId,
-      email: hold.buyerEmail,
-      name: hold.buyerName,
-      phone: hold.buyerPhone,
+      ...buyerColumns(buyer, hold.buyerName),
       status: 'cancelled',
       failureReason: 'sold_out_at_payment',
       faceCents: face,
-      buyerFeeCents: 0,
+      buyerFeeCents: quote.feeCents,
       discountCents: 0,
       taxCents: 0,
-      totalCents: face,
+      totalCents: quote.totalCents,
       stripeCheckoutSessionId: session.id,
       stripePaymentIntentId: session.payment_intent,
       holdId: hold.id,

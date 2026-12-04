@@ -1,8 +1,12 @@
+import { buyerFeeQuote } from './buyer-fee'
+import { feeTicketCount, ticketsInBundle } from './bundle'
+import { publicVisible } from './visibility'
 import { assertTestStripeKey, holdWindow, randomSuffix, requireEnv, siteOrigin } from './config'
 import { getPrisma, isUniqueConflict } from './db'
 import { heldAdmissions, lockTicketType, releaseSignaledHolds } from './inventory'
 import { consumeRateLimit } from './rate-limit'
 import { stripePayments, type TicketPayments } from './payments'
+import { checkoutBuyerMetadata } from './buyer'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const IDEMPOTENCY = /^[A-Za-z0-9_-]{8,200}$/
@@ -17,6 +21,9 @@ export type MultiCheckoutInput = {
   name: string
   email: string
   phone?: string | null
+  firstName?: string | null
+  lastName?: string | null
+  gender?: string | null
   idempotencyKey: string
   rateSubject: string
 }
@@ -122,7 +129,13 @@ export async function createMultiTicketCheckout(
     if (url) return { ok: true, url }
   }
 
-  return openMultiStripeSession(holds, deps?.payments ?? stripePayments())
+  return openMultiStripeSession(holds, deps?.payments ?? stripePayments(), checkoutBuyerMetadata({
+    name,
+    firstName: input.firstName,
+    lastName: input.lastName,
+    phone,
+    gender: input.gender,
+  }))
 }
 
 async function reserveSingleHold(input: {
@@ -147,7 +160,7 @@ async function reserveSingleHold(input: {
       await releaseSignaledHolds(tx, input.ticketTypeId, input.now)
 
       const tier = await tx.ticketType.findUnique({ where: { id: input.ticketTypeId }, include: { event: true } })
-      if (!tier || !tier.isActive || tier.presaleOnly) {
+      if (!tier || !tier.isActive || tier.presaleOnly || !publicVisible(tier.kind)) {
         return { ok: false, status: 404, error: 'Ticket not found' } as MultiCheckoutResult
       }
       const event = tier.event
@@ -166,14 +179,15 @@ async function reserveSingleHold(input: {
       if (tier.saleEndsAt && tier.saleEndsAt <= input.now) {
         return { ok: false, status: 409, error: 'Sale has ended for one of the selected tiers.' } as MultiCheckoutResult
       }
-      if (tier.admits < 1) {
+      const perPurchase = ticketsInBundle(tier)
+      if (perPurchase < 1) {
         return { ok: false, status: 409, error: 'That tier does not admit anyone.' } as MultiCheckoutResult
       }
       if (input.quantity < tier.minPerOrder || input.quantity > tier.maxPerOrder) {
         return { ok: false, status: 400, error: `Choose between ${tier.minPerOrder} and ${tier.maxPerOrder} for ${tier.name}.` } as MultiCheckoutResult
       }
 
-      const admissions = input.quantity * tier.admits
+      const admissions = input.quantity * perPurchase
       const held = await heldAdmissions(tx, tier.id)
       const remaining = tier.inventoryCap - tier.soldCount - held
       if (admissions > remaining) {
@@ -190,7 +204,7 @@ async function reserveSingleHold(input: {
         data: {
           ticketTypeId: tier.id,
           quantity: input.quantity,
-          admits: tier.admits,
+          admits: perPurchase,
           admissions,
           unitPriceCents: tier.priceCents,
           status: 'active',
@@ -213,7 +227,7 @@ async function reserveSingleHold(input: {
   }
 }
 
-async function openMultiStripeSession(holds: HoldRecord[], payments: TicketPayments): Promise<MultiCheckoutResult> {
+async function openMultiStripeSession(holds: HoldRecord[], payments: TicketPayments, buyerMetadata: Record<string, string>): Promise<MultiCheckoutResult> {
   const prisma = getPrisma()
   const holdIds = holds.map((h) => h.id)
 
@@ -238,6 +252,10 @@ async function openMultiStripeSession(holds: HoldRecord[], payments: TicketPayme
       customerEmail: holds[0].buyerEmail,
       eventName: event.name,
       currency: tierMap.get(holds[0].ticketTypeId)?.currency ?? 'usd',
+      feeCents: buyerFeeQuote(
+        holds.reduce((sum, hold) => sum + hold.quantity * hold.unitPriceCents, 0),
+        holds.reduce((sum, hold) => sum + feeTicketCount(hold.quantity, hold.admits), 0),
+      ).feeCents,
       lineItems: holds.map((hold) => {
         const tier = tierMap.get(hold.ticketTypeId)
         return {
@@ -252,6 +270,7 @@ async function openMultiStripeSession(holds: HoldRecord[], payments: TicketPayme
       metadata: {
         hold_ids: holdIds.join(','),
         event_id: event.id,
+        ...buyerMetadata,
       },
     })
 

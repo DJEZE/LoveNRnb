@@ -1,6 +1,7 @@
 import './env'
 import crypto from 'node:crypto'
 import { after, test } from 'node:test'
+import { buyerFeeQuote } from '../../lib/tickets/buyer-fee'
 import { getPrisma } from '../../lib/tickets/db'
 import type { EmailSender, OutboundEmail } from '../../lib/tickets/email'
 import type { TicketPayments } from '../../lib/tickets/payments'
@@ -29,6 +30,7 @@ export async function resetDb() {
   await getPrisma().$executeRawUnsafe(`
     TRUNCATE TABLE
       ticket_emails,
+      scan_overrides,
       refunds,
       disputes,
       tickets,
@@ -36,6 +38,7 @@ export async function resetDb() {
       orders,
       inventory_holds,
       ticket_types,
+      ticket_groups,
       webhook_events,
       events,
       venues,
@@ -161,13 +164,15 @@ export function paidSession(hold: {
   id: string
   quantity: number
   unitPriceCents: number
+  admits?: number
   stripeCheckoutSessionId: string | null
-}, amount = hold.quantity * hold.unitPriceCents): SessionSnapshot {
+}, amount?: number): SessionSnapshot {
   if (!hold.stripeCheckoutSessionId) throw new Error('Hold has no Checkout session')
+  const perPurchase = Math.max(hold.admits ?? 1, 1)
   return {
     id: hold.stripeCheckoutSessionId,
     payment_status: 'paid',
-    amount_total: amount,
+    amount_total: amount ?? buyerFeeQuote(hold.quantity * hold.unitPriceCents, hold.quantity * perPurchase).totalCents,
     currency: 'usd',
     payment_intent: `pi_${hold.id}`,
     metadata: { hold_id: hold.id },

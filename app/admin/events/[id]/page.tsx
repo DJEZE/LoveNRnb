@@ -5,7 +5,11 @@ import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { formatCents } from '@/lib/tickets/money'
 import { MultiImageUpload } from '@/components/admin/MultiImageUpload'
+import { LineupEditor } from '@/components/admin/LineupEditor'
 import { DEFAULT_TICKET_KIND, TICKET_KIND_LABELS, TICKET_KINDS, optionalText } from '@/lib/admin/tickets'
+import { AgeChoice } from '@/components/admin/AgeChoice'
+import { ageMinimumFromStored, type AgeMinimum } from '@/lib/tickets/age'
+import { utcToZonedInput, zonedLocalToUtc } from '@/lib/tickets/zoned-time'
 
 type Tier = {
   id: string
@@ -18,6 +22,15 @@ type Tier = {
   isActive: boolean
   visibility: string
   sortOrder: number
+  groupId: string | null
+}
+
+type TicketGroupRow = {
+  id: string
+  name: string
+  description: string | null
+  sortOrder: number
+  isHidden: boolean
 }
 
 type Order = {
@@ -51,12 +64,17 @@ type Event = {
   startsAt: string
   doorsAt: string
   agePolicy: string
+  ageMinimum?: number
   heroImageUrl: string | null
   flyerUrl: string | null
   admissionCap: number | null
   confirmation: string
-  venue: { name: string; city: string; state: string } | null
+  venue: { name: string; city: string; state: string; timezone?: string } | null
+  scanCutoffAt?: string | null
+  scanOpensAt?: string | null
   ticketTypes: Tier[]
+  ticketGroups?: TicketGroupRow[]
+  performers?: { id: string; name: string; role: string; photoUrl: string | null; linkUrl: string | null; sortOrder: number }[]
 }
 
 type Tab = 'details' | 'tickets' | 'orders' | 'analytics' | 'checkin'
@@ -110,9 +128,9 @@ export default function AdminEventPage() {
         <Link href="/admin/events" className="text-zinc-500 text-sm hover:text-white">← Events</Link>
         <h1 className="text-lg md:text-xl font-bold text-white basis-full md:basis-auto md:flex-1">{event.name}</h1>
         <StatusBadge status={event.status} />
-        {event.confirmation !== 'founder_confirmed' && (
+        {event.status === 'published' && event.confirmation !== 'founder_confirmed' && (
           <span className="px-2 py-0.5 text-xs rounded-full font-medium bg-amber-900/40 text-amber-300 border border-amber-800">
-            Unconfirmed
+            Not on the public page
           </span>
         )}
         <PublishButton event={event} onPublished={(updated) => setEvent(updated)} />
@@ -135,11 +153,26 @@ export default function AdminEventPage() {
         ))}
       </div>
 
-      {tab === 'details' && <DetailsTab event={event} onSaved={setEvent} />}
-      {tab === 'tickets' && <TicketsTab eventId={id} tiers={event.ticketTypes} onUpdated={(tiers) => setEvent({ ...event, ticketTypes: tiers })} />}
+      {tab === 'details' && (
+        <>
+          <DetailsTab event={event} onSaved={setEvent} />
+          <LineupEditor eventId={id} initial={event.performers ?? []} />
+        </>
+      )}
+      {tab === 'tickets' && (
+        <TicketsTab
+          eventId={id}
+          tiers={event.ticketTypes}
+          groups={event.ticketGroups ?? []}
+          onReload={async () => {
+            const data = await fetch(`/api/admin/events/${id}`).then((r) => r.json()) as Event
+            setEvent(data)
+          }}
+        />
+      )}
       {tab === 'orders' && <OrdersTab orders={orders} />}
       {tab === 'analytics' && <AnalyticsTab analytics={analytics} />}
-      {tab === 'checkin' && <CheckInTab eventId={id} />}
+      {tab === 'checkin' && <CheckInTab />}
     </div>
   )
 }
@@ -156,33 +189,39 @@ function StatusBadge({ status }: { status: string }) {
 
 function PublishButton({ event, onPublished }: { event: Event; onPublished: (e: Event) => void }) {
   const [pending, setPending] = useState(false)
-  const isPublished = event.status === 'published'
+  const [err, setErr] = useState<string | null>(null)
+  const live = event.status === 'published' && event.confirmation === 'founder_confirmed'
 
   async function toggle() {
     setPending(true)
-    const action = isPublished ? 'unpublish' : 'publish'
+    setErr(null)
+    const action = live ? 'unpublish' : 'publish'
     const res = await fetch(`/api/admin/events/${event.id}/publish`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ action }),
     })
-    const body = await res.json().catch(() => ({})) as Event
+    const body = await res.json().catch(() => ({})) as Event & { error?: string }
     if (res.ok) onPublished(body)
+    else setErr(body.error ?? 'Could not publish')
     setPending(false)
   }
 
   return (
-    <button
-      onClick={toggle}
-      disabled={pending}
-      className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors disabled:opacity-40 ${
-        isPublished
-          ? 'border border-zinc-600 text-zinc-400 hover:text-white hover:border-white'
-          : 'bg-[#CC0000] text-white hover:bg-red-700'
-      }`}
-    >
-      {pending ? '…' : isPublished ? 'Unpublish' : 'Publish'}
-    </button>
+    <div className="flex flex-col items-start gap-1">
+      <button
+        onClick={toggle}
+        disabled={pending}
+        className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors disabled:opacity-40 ${
+          live
+            ? 'border border-zinc-600 text-zinc-400 hover:text-white hover:border-white'
+            : 'bg-[#CC0000] text-white hover:bg-red-700'
+        }`}
+      >
+        {pending ? '…' : live ? 'Unpublish' : 'Publish'}
+      </button>
+      {err && <p className="max-w-xs text-xs text-red-400">{err}</p>}
+    </div>
   )
 }
 
@@ -243,10 +282,12 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
   const [form, setForm] = useState({
     name: event.name,
     description: event.description,
-    agePolicy: event.agePolicy,
     admissionCap: event.admissionCap?.toString() ?? '',
-    founderConfirmed: event.confirmation === 'founder_confirmed',
   })
+  const [age, setAge] = useState<AgeMinimum>(ageMinimumFromStored(event.ageMinimum ?? event.agePolicy))
+  const zone = event.venue?.timezone ?? 'America/Chicago'
+  const [cutoffLocal, setCutoffLocal] = useState(event.scanCutoffAt ? utcToZonedInput(new Date(event.scanCutoffAt), zone) : '')
+  const [opensLocal, setOpensLocal] = useState(event.scanOpensAt ? utcToZonedInput(new Date(event.scanOpensAt), zone) : '')
   const [images, setImages] = useState<string[]>(() => parseImages(event))
   const [pending, setPending] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
@@ -262,11 +303,12 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
       body: JSON.stringify({
         name: form.name,
         description: form.description,
-        agePolicy: form.agePolicy,
+        ageMinimum: age,
+        scanCutoffAt: cutoffLocal ? zonedLocalToUtc(cutoffLocal, zone)?.toISOString() ?? null : null,
+        scanOpensAt: opensLocal ? zonedLocalToUtc(opensLocal, zone)?.toISOString() ?? null : null,
         heroImageUrl: cover ?? null,
         flyerUrl: extras.length > 0 ? JSON.stringify(extras) : null,
         admissionCap: form.admissionCap ? Number(form.admissionCap) : null,
-        confirmation: form.founderConfirmed ? 'founder_confirmed' : 'unconfirmed',
       }),
     })
     const body = await res.json().catch(() => ({})) as Event & { error?: string }
@@ -278,6 +320,7 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
 
   return (
     <form onSubmit={onSubmit} className="space-y-4 max-w-xl">
+      <MultiImageUpload images={images} onChange={setImages} />
       <Field label="Event name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} required />
       <div>
         <span className="block text-xs text-zinc-400 mb-1 uppercase tracking-wider">Description</span>
@@ -288,25 +331,38 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
           className="w-full bg-zinc-900 border border-zinc-700 text-white px-3 py-2.5 text-sm focus:outline-none focus:border-[#CC0000] resize-none"
         />
       </div>
-      <div className="grid grid-cols-2 gap-4">
-        <Field label="Age policy" value={form.agePolicy} onChange={(v) => setForm({ ...form, agePolicy: v })} required />
-      </div>
+      <AgeChoice value={age} onChange={setAge} />
       <Field label="Admission cap" value={form.admissionCap} onChange={(v) => setForm({ ...form, admissionCap: v })} type="number" />
-      <label className="flex items-start gap-3" htmlFor="founder-confirmed">
-        <input
-          id="founder-confirmed"
-          type="checkbox"
-          autoComplete="off"
-          checked={form.founderConfirmed}
-          onChange={(e) => setForm({ ...form, founderConfirmed: e.target.checked })}
-          className="mt-1"
-        />
-        <span>
-          <span className="block text-sm text-white">Details confirmed by founder</span>
-          <span className="block text-xs text-zinc-500 mt-1">Unconfirmed events are not listed publicly and cannot be sold, even after you publish.</span>
-        </span>
-      </label>
-      <MultiImageUpload images={images} onChange={setImages} />
+      <div className="space-y-2 border border-zinc-800 p-3">
+        <p className="text-xs uppercase tracking-wider text-zinc-400">Scanning window ({zone})</p>
+        <label className="block text-xs text-zinc-400">
+          Opens
+          <input type="datetime-local" value={opensLocal} onChange={(e) => setOpensLocal(e.target.value)} className="mt-1 w-full bg-zinc-900 border border-zinc-700 px-3 py-2 text-sm text-white" />
+        </label>
+        <label className="block text-xs text-zinc-400">
+          Closes
+          <input type="datetime-local" value={cutoffLocal} onChange={(e) => setCutoffLocal(e.target.value)} className="mt-1 w-full bg-zinc-900 border border-zinc-700 px-3 py-2 text-sm text-white" />
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              const closes = new Date(new Date(event.startsAt).getTime() + 2 * 60 * 60 * 1000)
+              setCutoffLocal(utcToZonedInput(closes, zone))
+            }}
+            className="border border-zinc-600 px-3 py-2 text-xs text-white"
+          >
+            Closes 2 hours after start
+          </button>
+          <button
+            type="button"
+            onClick={() => setCutoffLocal(utcToZonedInput(new Date(), zone))}
+            className="border border-zinc-600 px-3 py-2 text-xs text-white"
+          >
+            Stop scanning now
+          </button>
+        </div>
+      </div>
       {event.venue && (
         <p className="text-xs text-zinc-500">{event.venue.name} · {event.venue.city}, {event.venue.state}</p>
       )}
@@ -320,9 +376,20 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
   )
 }
 
-function TicketsTab({ eventId, tiers, onUpdated }: { eventId: string; tiers: Tier[]; onUpdated: (tiers: Tier[]) => void }) {
+function TicketsTab({
+  eventId,
+  tiers,
+  groups,
+  onReload,
+}: {
+  eventId: string
+  tiers: Tier[]
+  groups: TicketGroupRow[]
+  onReload: () => Promise<void>
+}) {
   const [showNew, setShowNew] = useState(false)
-  const [form, setForm] = useState({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND })
+  const [groupName, setGroupName] = useState('')
+  const [form, setForm] = useState({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND, groupId: '' })
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -339,25 +406,144 @@ function TicketsTab({ eventId, tiers, onUpdated }: { eventId: string; tiers: Tie
         priceCents: Math.round(Number(form.priceCents) * 100),
         inventoryCap: Number(form.inventoryCap),
         admits: Number(form.admits),
+        bundleSize: Number(form.admits),
         minPerOrder: Number(form.minPerOrder),
         maxPerOrder: Number(form.maxPerOrder),
         kind: form.kind,
         visibility: form.visibility,
         description: optionalText(form.description),
+        groupId: form.groupId || null,
       }),
     })
     const body = await res.json().catch(() => ({})) as Tier & { error?: string }
     if (!res.ok) { setError(body.error ?? 'Failed'); setPending(false); return }
-    onUpdated([...tiers, body])
     setShowNew(false)
-    setForm({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND })
+    setForm({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND, groupId: form.groupId })
     setPending(false)
+    await onReload()
   }
 
+  async function addGroup() {
+    const name = groupName.trim()
+    if (!name) return
+    setPending(true)
+    setError(null)
+    const res = await fetch('/api/admin/ticket-groups', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ eventId, name, sortOrder: groups.length }),
+    })
+    const body = await res.json().catch(() => ({})) as { error?: string }
+    if (!res.ok) { setError(body.error ?? 'Could not add the group'); setPending(false); return }
+    setGroupName('')
+    setPending(false)
+    await onReload()
+  }
+
+  async function patchGroup(id: string, data: Record<string, unknown>) {
+    const res = await fetch(`/api/admin/ticket-groups/${id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(data),
+    })
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({})) as { error?: string }
+      setError(body.error ?? 'Could not update the group')
+      return
+    }
+    await onReload()
+  }
+
+  async function moveGroup(index: number, direction: -1 | 1) {
+    const ordered = [...groups].sort((a, b) => a.sortOrder - b.sortOrder)
+    const next = index + direction
+    if (next < 0 || next >= ordered.length) return
+    const current = ordered[index]
+    const swap = ordered[next]
+    await patchGroup(current.id, { sortOrder: swap.sortOrder })
+    await patchGroup(swap.id, { sortOrder: current.sortOrder })
+  }
+
+  async function deleteGroup(group: TicketGroupRow) {
+    const inside = tiers.filter((tier) => tier.groupId === group.id)
+    const moveTickets = inside.length > 0 && window.confirm(`Move ${inside.length} ticket${inside.length === 1 ? '' : 's'} out of “${group.name}” and delete the group?`)
+    if (inside.length > 0 && !moveTickets) return
+    const res = await fetch(`/api/admin/ticket-groups/${group.id}`, {
+      method: 'DELETE',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ moveTickets }),
+    })
+    const body = await res.json().catch(() => ({})) as { error?: string }
+    if (!res.ok) { setError(body.error ?? 'Could not delete the group'); return }
+    await onReload()
+  }
+
+  async function moveTier(tier: Tier, groupId: string) {
+    await fetch(`/api/admin/ticket-types/${tier.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ groupId: groupId || null }),
+    })
+    await onReload()
+  }
+
+  async function moveTierOrder(tier: Tier, direction: -1 | 1) {
+    const siblings = tiers
+      .filter((item) => item.groupId === tier.groupId)
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+    const index = siblings.findIndex((item) => item.id === tier.id)
+    const swap = siblings[index + direction]
+    if (!swap) return
+    await fetch(`/api/admin/ticket-types/${tier.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sortOrder: swap.sortOrder }),
+    })
+    await fetch(`/api/admin/ticket-types/${swap.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sortOrder: tier.sortOrder }),
+    })
+    await onReload()
+  }
+
+  const orderedGroups = [...groups].sort((a, b) => a.sortOrder - b.sortOrder)
+
   return (
-    <div>
+    <div className="pb-16">
+      <section className="mb-6 space-y-3">
+        <h2 className="text-sm font-semibold text-white">Ticket groups</h2>
+        <div className="flex gap-2">
+          <input
+            value={groupName}
+            onChange={(e) => setGroupName(e.target.value)}
+            placeholder="Group name"
+            aria-label="New group name"
+            className="flex-1 bg-zinc-900 border border-zinc-700 text-white px-3 py-2.5 text-sm focus:outline-none focus:border-[#CC0000]"
+          />
+          <button type="button" onClick={() => void addGroup()} disabled={pending || !groupName.trim()} className="bg-white text-black px-3 py-2 text-xs uppercase tracking-wider disabled:opacity-40">
+            Add group
+          </button>
+        </div>
+        {orderedGroups.map((group, index) => (
+          <div key={group.id} className="border border-zinc-800 bg-zinc-900 px-3 py-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm text-white flex-1">{group.name}{group.isHidden ? ' · hidden' : ''}</p>
+              <button type="button" aria-label={`Move ${group.name} up`} onClick={() => void moveGroup(index, -1)} className="text-xs text-zinc-400 px-2 py-1 border border-zinc-700">Up</button>
+              <button type="button" aria-label={`Move ${group.name} down`} onClick={() => void moveGroup(index, 1)} className="text-xs text-zinc-400 px-2 py-1 border border-zinc-700">Down</button>
+              <button type="button" onClick={() => void patchGroup(group.id, { isHidden: !group.isHidden })} className="text-xs text-zinc-400 px-2 py-1 border border-zinc-700">
+                {group.isHidden ? 'Show' : 'Hide'}
+              </button>
+              <button type="button" onClick={() => void deleteGroup(group)} className="text-xs text-red-300 px-2 py-1 border border-zinc-700">Delete</button>
+            </div>
+            <button type="button" onClick={() => { setForm((current) => ({ ...current, groupId: group.id })); setShowNew(true) }} className="mt-2 text-xs uppercase tracking-wider text-[#CC0000]">
+              Add ticket
+            </button>
+          </div>
+        ))}
+      </section>
       <div className="mb-4 flex justify-end">
-        <button onClick={() => setShowNew(!showNew)} className="bg-[#CC0000] text-white px-4 py-2 text-xs uppercase tracking-wider">
+        <button onClick={() => setShowNew(!showNew)} className="fixed bottom-20 right-4 z-40 md:static bg-[#CC0000] text-white px-4 py-2 text-xs uppercase tracking-wider">
           + Add tier
         </button>
       </div>
@@ -384,7 +570,14 @@ function TicketsTab({ eventId, tiers, onUpdated }: { eventId: string; tiers: Tie
           </label>
           <div className="grid grid-cols-3 gap-3">
             <Field label="Capacity" value={form.inventoryCap} onChange={(v) => setForm({ ...form, inventoryCap: v })} type="number" required />
-            <Field label="Admits" value={form.admits} onChange={(v) => setForm({ ...form, admits: v })} type="number" required />
+            <div>
+              <Field label="Tickets per bundle" value={form.admits} onChange={(v) => setForm({ ...form, admits: v })} type="number" required />
+              <p className="mt-1 text-[11px] text-zinc-500">
+                {Number(form.admits) > 1
+                  ? `Name it like “Group of ${form.admits}”. ${form.priceCents ? `About $${(Number(form.priceCents) / Number(form.admits)).toFixed(2)} per ticket.` : 'The price is for the whole bundle.'}`
+                  : '1 is a single ticket. Up to 20.'}
+              </p>
+            </div>
             <div>
               <span className="block text-xs text-zinc-400 mb-1 uppercase tracking-wider">Visibility</span>
               <select
@@ -398,6 +591,20 @@ function TicketsTab({ eventId, tiers, onUpdated }: { eventId: string; tiers: Tie
               </select>
             </div>
           </div>
+          <label className="block">
+            <span className="block text-xs text-zinc-400 mb-1 uppercase tracking-wider">Group</span>
+            <select
+              aria-label="Ticket group"
+              value={form.groupId}
+              onChange={(e) => setForm({ ...form, groupId: e.target.value })}
+              className="w-full bg-zinc-800 border border-zinc-700 text-white px-3 py-2.5 text-sm focus:outline-none focus:border-[#CC0000]"
+            >
+              <option value="">Ungrouped</option>
+              {orderedGroups.map((group) => (
+                <option key={group.id} value={group.id}>{group.name}</option>
+              ))}
+            </select>
+          </label>
           <Field label="Description (optional)" value={form.description} onChange={(v) => setForm({ ...form, description: v })} />
           {error && <p className="text-red-400 text-xs">{error}</p>}
           <div className="flex gap-2">
@@ -425,7 +632,24 @@ function TicketsTab({ eventId, tiers, onUpdated }: { eventId: string; tiers: Tie
           <tbody className="divide-y divide-zinc-800">
             {tiers.sort((a, b) => a.sortOrder - b.sortOrder).map((tier) => (
               <tr key={tier.id}>
-                <td className="py-2.5 pr-6 text-white">{tier.name}</td>
+                <td className="py-2.5 pr-6 text-white">
+                  <div>{tier.name}</div>
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    <button type="button" aria-label={`Move ${tier.name} up`} onClick={() => void moveTierOrder(tier, -1)} className="text-[10px] text-zinc-400 border border-zinc-700 px-1.5 py-0.5">Up</button>
+                    <button type="button" aria-label={`Move ${tier.name} down`} onClick={() => void moveTierOrder(tier, 1)} className="text-[10px] text-zinc-400 border border-zinc-700 px-1.5 py-0.5">Down</button>
+                    <select
+                      aria-label={`Group for ${tier.name}`}
+                      value={tier.groupId ?? ''}
+                      onChange={(e) => void moveTier(tier, e.target.value)}
+                      className="bg-zinc-900 border border-zinc-700 text-zinc-300 text-[10px] px-1 py-0.5"
+                    >
+                      <option value="">Ungrouped</option>
+                      {orderedGroups.map((group) => (
+                        <option key={group.id} value={group.id}>{group.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                </td>
                 <td className="py-2.5 pr-6 text-zinc-400 text-xs">{tier.visibility}</td>
                 <td className="py-2.5 pr-6 text-right text-zinc-300">{formatCents(tier.priceCents)}</td>
                 <td className="py-2.5 pr-6 text-right text-zinc-300">{tier.soldCount}</td>
@@ -514,7 +738,7 @@ function AnalyticsTab({ analytics }: { analytics: Analytics | null }) {
   )
 }
 
-function CheckInTab({ eventId }: { eventId: string }) {
+function CheckInTab() {
   const [input, setInput] = useState('')
   const [result, setResult] = useState<{ ok: boolean; name?: string; tier?: string; reason?: string } | null>(null)
   const [pending, setPending] = useState(false)

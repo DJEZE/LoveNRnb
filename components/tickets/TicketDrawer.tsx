@@ -18,9 +18,11 @@ export function TicketDrawer({
 }) {
   const [open, setOpen] = useState(false)
   const [quantities, setQuantities] = useState<Selection>({})
-  const [name, setName] = useState('')
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
+  const [gender, setGender] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [agreedToTerms, setAgreedToTerms] = useState(false)
@@ -52,9 +54,10 @@ export function TicketDrawer({
     try {
       const isMulti = items.length > 1 || (items.length === 1 && onSaleTiers.length > 1)
       const url = isMulti ? '/api/tickets/checkout-multi' : '/api/tickets/checkout'
+      const contact = { firstName, lastName, email, phone, gender: gender || null }
       const body = isMulti
-        ? JSON.stringify({ items, name, email, phone })
-        : JSON.stringify({ ticketTypeId: items[0].ticketTypeId, quantity: items[0].quantity, name, email, phone })
+        ? JSON.stringify({ items, ...contact })
+        : JSON.stringify({ ticketTypeId: items[0].ticketTypeId, quantity: items[0].quantity, ...contact })
 
       const res = await fetch(url, {
         method: 'POST',
@@ -149,7 +152,7 @@ export function TicketDrawer({
                       )}
                       <p className="text-zinc-400 text-sm mt-0.5">
                         {formatCents(tier.priceCents, tier.currency)}
-                        {tier.admits > 1 ? ` · admits ${tier.admits}` : ''}
+                        {tier.admits > 1 ? ` · ${tier.admits} tickets` : ''}
                       </p>
                       {isSoldOut && tier.reason && (
                         <p className="text-zinc-600 text-xs mt-0.5">{tier.reason}</p>
@@ -193,10 +196,20 @@ export function TicketDrawer({
                   <div className="space-y-3">
                     <input
                       required
-                      autoComplete="name"
-                      placeholder="Full name"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
+                      autoComplete="given-name"
+                      placeholder="First name"
+                      aria-label="First name"
+                      value={firstName}
+                      onChange={(e) => setFirstName(e.target.value)}
+                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl text-white px-4 py-3 text-sm placeholder:text-zinc-600 focus:outline-none focus:border-zinc-600"
+                    />
+                    <input
+                      required
+                      autoComplete="family-name"
+                      placeholder="Last name"
+                      aria-label="Last name"
+                      value={lastName}
+                      onChange={(e) => setLastName(e.target.value)}
                       className="w-full bg-zinc-900 border border-zinc-800 rounded-xl text-white px-4 py-3 text-sm placeholder:text-zinc-600 focus:outline-none focus:border-zinc-600"
                     />
                     <input
@@ -204,18 +217,33 @@ export function TicketDrawer({
                       type="email"
                       autoComplete="email"
                       placeholder="Email address"
+                      aria-label="Email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       className="w-full bg-zinc-900 border border-zinc-800 rounded-xl text-white px-4 py-3 text-sm placeholder:text-zinc-600 focus:outline-none focus:border-zinc-600"
                     />
                     <input
+                      required
                       type="tel"
                       autoComplete="tel"
-                      placeholder="Phone (optional)"
+                      placeholder="Phone"
+                      aria-label="Phone"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       className="w-full bg-zinc-900 border border-zinc-800 rounded-xl text-white px-4 py-3 text-sm placeholder:text-zinc-600 focus:outline-none focus:border-zinc-600"
                     />
+                    <select
+                      value={gender}
+                      onChange={(e) => setGender(e.target.value)}
+                      aria-label="Gender"
+                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl text-white px-4 py-3 text-sm focus:outline-none focus:border-zinc-600"
+                    >
+                      <option value="">Gender (optional)</option>
+                      <option value="FEMALE">Female</option>
+                      <option value="MALE">Male</option>
+                      <option value="NON_BINARY">Non-binary</option>
+                      <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
+                    </select>
                   </div>
                 </div>
 

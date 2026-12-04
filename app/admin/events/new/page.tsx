@@ -4,14 +4,31 @@ import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { MultiImageUpload } from '@/components/admin/MultiImageUpload'
 import { DEFAULT_TICKET_KIND, TICKET_KIND_LABELS, TICKET_KINDS, type TicketKindName } from '@/lib/admin/tickets'
+import { AgeChoice } from '@/components/admin/AgeChoice'
+import { AddressSuggest } from '@/components/admin/AddressSuggest'
+import type { PlaceAddress } from '@/lib/places'
+import { formatAgePolicy, type AgeMinimum } from '@/lib/tickets/age'
 
-type Tier = { id: string; name: string; price: string; cap: string; kind: TicketKindName }
+function timezoneForState(state: string): string | null {
+  const code = state.trim().toUpperCase()
+  const eastern = ['CT', 'DE', 'DC', 'FL', 'GA', 'ME', 'MD', 'MA', 'NH', 'NJ', 'NY', 'NC', 'OH', 'PA', 'RI', 'SC', 'VT', 'VA', 'WV']
+  const central = ['AL', 'AR', 'IL', 'IA', 'KS', 'KY', 'LA', 'MN', 'MS', 'MO', 'OK', 'TN', 'TX', 'WI']
+  const mountain = ['AZ', 'CO', 'ID', 'MT', 'NM', 'UT', 'WY']
+  const pacific = ['CA', 'NV', 'OR', 'WA']
+  if (eastern.includes(code)) return 'America/New_York'
+  if (central.includes(code)) return 'America/Chicago'
+  if (mountain.includes(code)) return 'America/Denver'
+  if (pacific.includes(code)) return 'America/Los_Angeles'
+  return null
+}
+
+type DraftGroup = { id: string; name: string }
+type Tier = { id: string; name: string; price: string; cap: string; kind: TicketKindName; groupId: string }
 
 export default function NewEventPage() {
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [uploading, setUploading] = useState(false)
-  const [founderConfirmed, setFounderConfirmed] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [images, setImages] = useState<string[]>([])
   const [name, setName] = useState('')
@@ -21,20 +38,22 @@ export default function NewEventPage() {
   const [startsTime, setStartsTime] = useState('')
   const [endsDate, setEndsDate] = useState('')
   const [endsTime, setEndsTime] = useState('')
-  const [agePolicy, setAgePolicy] = useState('18+')
+  const [age, setAge] = useState<AgeMinimum>(21)
   const [venueName, setVenueName] = useState('')
   const [venueAddress, setVenueAddress] = useState('')
   const [venueCity, setVenueCity] = useState('')
   const [venueState, setVenueState] = useState('')
   const [venuePostalCode, setVenuePostalCode] = useState('')
   const [venueTimezone, setVenueTimezone] = useState('America/Chicago')
-  const [tiers, setTiers] = useState<Tier[]>([{ id: '1', name: 'General Admission', price: '', cap: '', kind: DEFAULT_TICKET_KIND }])
+  const [groups, setGroups] = useState<DraftGroup[]>([])
+  const [groupName, setGroupName] = useState('')
+  const [tiers, setTiers] = useState<Tier[]>([{ id: '1', name: 'General Admission', price: '', cap: '', kind: DEFAULT_TICKET_KIND, groupId: '' }])
 
   function addTier() {
-    setTiers((t) => [...t, { id: String(Date.now()), name: '', price: '', cap: '', kind: DEFAULT_TICKET_KIND }])
+    setTiers((t) => [...t, { id: String(Date.now()), name: '', price: '', cap: '', kind: DEFAULT_TICKET_KIND, groupId: '' }])
   }
 
-  function updateTier(id: string, field: 'name' | 'price' | 'cap' | 'kind', value: string) {
+  function updateTier(id: string, field: 'name' | 'price' | 'cap' | 'kind' | 'groupId', value: string) {
     setTiers((ts) => ts.map((tier) => {
       if (tier.id !== id) return tier
       if (field === 'kind') {
@@ -91,7 +110,8 @@ export default function NewEventPage() {
           name: name.trim(),
           slug: slugify(name),
           description: description.trim(),
-          agePolicy,
+          ageMinimum: age,
+          agePolicy: formatAgePolicy(age),
           startsAt: startsAt.toISOString(),
           doorsAt: startsAt.toISOString(),
           endsAt: endsAt?.toISOString() ?? null,
@@ -99,12 +119,29 @@ export default function NewEventPage() {
           flyerUrl: images.length > 1 ? JSON.stringify(images.slice(1)) : null,
           status: 'draft',
           salesMode: 'onsale',
-          confirmation: founderConfirmed ? 'founder_confirmed' : 'unconfirmed',
+          confirmation: 'unconfirmed',
           feeMode: 'all_in',
         }),
       })
       const eventBody = await eventRes.json().catch(() => ({})) as { id?: string; error?: string }
       if (!eventRes.ok || !eventBody.id) { setError(eventBody.error ?? 'Could not create event'); setPending(false); return }
+
+      const groupIds = new Map<string, string>()
+      for (let index = 0; index < groups.length; index += 1) {
+        const group = groups[index]
+        const groupRes = await fetch('/api/admin/ticket-groups', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ eventId: eventBody.id, name: group.name, sortOrder: index }),
+        })
+        const groupBody = await groupRes.json().catch(() => ({})) as { id?: string; error?: string }
+        if (!groupRes.ok || !groupBody.id) {
+          setError(groupBody.error ?? 'Could not create a ticket group')
+          setPending(false)
+          return
+        }
+        groupIds.set(group.id, groupBody.id)
+      }
 
       const createdTierIds: string[] = []
       for (const tier of startedTiers) {
@@ -118,6 +155,7 @@ export default function NewEventPage() {
             priceCents: Math.round(Number(tier.price) * 100),
             inventoryCap: tier.cap ? Math.max(1, Math.round(Number(tier.cap))) : 500,
             admits: 1,
+            groupId: tier.groupId ? groupIds.get(tier.groupId) ?? null : null,
             minPerOrder: 1,
             maxPerOrder: 8,
             visibility: 'public',
@@ -151,6 +189,10 @@ export default function NewEventPage() {
 
   return (
     <form onSubmit={onSubmit} className="bg-black min-h-screen pb-64 md:pb-40">
+
+      <div className="px-5 pt-6">
+        <MultiImageUpload images={images} onChange={setImages} onUploading={setUploading} />
+      </div>
 
       {/* Full-bleed hero — first uploaded image */}
       <div className="relative h-64 bg-zinc-950 overflow-hidden">
@@ -291,28 +333,22 @@ export default function NewEventPage() {
             </label>
             <label className="block px-4 py-3" htmlFor="venue-address">
               <span className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 mb-1">Street address *</span>
-              <input
-                id="venue-address"
-                type="text"
-                required
+              <AddressSuggest
                 value={venueAddress}
-                onChange={(e) => setVenueAddress(e.target.value)}
-                placeholder="100 Sample Street"
-                autoComplete="street-address"
-                className="w-full bg-transparent text-white text-sm focus:outline-none placeholder-zinc-600"
+                onChange={setVenueAddress}
+                onPick={(place: PlaceAddress) => {
+                  if (place.address) setVenueAddress(place.address)
+                  if (place.city) setVenueCity(place.city)
+                  if (place.state) setVenueState(place.state)
+                  if (place.postalCode) setVenuePostalCode(place.postalCode)
+                  if (place.name) setVenueName((current) => current.trim() ? current : place.name)
+                  const zone = timezoneForState(place.state)
+                  if (zone) setVenueTimezone(zone)
+                }}
               />
             </label>
-            <div className="flex items-center gap-3 px-4 py-3.5">
-              <svg className="w-4 h-4 text-zinc-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-              <input
-                type="text"
-                value={agePolicy}
-                onChange={(e) => setAgePolicy(e.target.value)}
-                placeholder="Age policy (e.g. 18+)"
-                className="flex-1 bg-transparent text-white text-sm focus:outline-none placeholder-zinc-500"
-              />
+            <div className="px-4 py-3.5">
+              <AgeChoice value={age} onChange={setAge} />
             </div>
             <div className="grid grid-cols-2 gap-3 px-4 py-3">
               <label className="block min-w-0" htmlFor="venue-city">
@@ -348,13 +384,6 @@ export default function NewEventPage() {
 
         <div className="border-t border-zinc-900 mb-6" />
 
-        {/* Images */}
-        <div className="mb-6">
-          <MultiImageUpload images={images} onChange={setImages} onUploading={setUploading} />
-        </div>
-
-        <div className="border-t border-zinc-900 mb-6" />
-
         {/* Tickets */}
         <div className="mb-6">
           <div className="flex items-center gap-2 mb-4">
@@ -364,6 +393,33 @@ export default function NewEventPage() {
             <span className="text-white font-semibold text-base flex-1">Tickets</span>
           </div>
 
+          <div className="mb-4 space-y-2">
+            <p className="text-sm text-white font-medium">Ticket groups</p>
+            <div className="flex gap-2">
+              <input
+                value={groupName}
+                onChange={(e) => setGroupName(e.target.value)}
+                placeholder="Group name"
+                aria-label="New group name"
+                className="flex-1 bg-zinc-900 border border-zinc-800 text-white px-3 py-2 text-sm focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const name = groupName.trim()
+                  if (!name) return
+                  setGroups((current) => [...current, { id: String(Date.now()), name }])
+                  setGroupName('')
+                }}
+                className="text-xs uppercase tracking-wider text-white border border-zinc-700 px-3"
+              >
+                Add group
+              </button>
+            </div>
+            {groups.map((group) => (
+              <p key={group.id} className="text-xs text-zinc-400">{group.name}</p>
+            ))}
+          </div>
           <div className="space-y-2 mb-3">
             {tiers.map((tier, idx) => (
               <div key={tier.id} className="bg-zinc-900 rounded-2xl border border-zinc-800 px-4 py-3.5 space-y-2">
@@ -423,6 +479,22 @@ export default function NewEventPage() {
                     ))}
                   </select>
                 </label>
+                {groups.length > 0 && (
+                  <label className="flex items-center gap-2">
+                    <span className="text-[11px] uppercase tracking-wider text-zinc-500 w-10 shrink-0">Group</span>
+                    <select
+                      aria-label={`Tier ${idx + 1} group`}
+                      value={tier.groupId}
+                      onChange={(e) => updateTier(tier.id, 'groupId', e.target.value)}
+                      className="flex-1 bg-transparent text-white text-sm focus:outline-none"
+                    >
+                      <option value="">Ungrouped</option>
+                      {groups.map((group) => (
+                        <option key={group.id} value={group.id}>{group.name}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
               </div>
             ))}
           </div>
@@ -439,20 +511,6 @@ export default function NewEventPage() {
       </div>
 
       <div className="fixed inset-x-0 z-40 bottom-24 md:bottom-0 bg-gradient-to-t from-black via-black to-transparent px-5 pt-3 pb-3 md:pb-6">
-        <label className="flex items-start gap-3 mb-3 bg-black/80 rounded-xl px-1 py-1" htmlFor="founder-confirmed">
-          <input
-            id="founder-confirmed"
-            type="checkbox"
-            autoComplete="off"
-            checked={founderConfirmed}
-            onChange={(e) => setFounderConfirmed(e.target.checked)}
-            className="mt-0.5"
-          />
-          <span>
-            <span className="block text-white text-sm font-medium">Details confirmed by founder</span>
-            <span className="block text-zinc-500 text-xs mt-0.5">Off until confirmed. Unconfirmed events stay hidden and cannot be sold.</span>
-          </span>
-        </label>
         {error && (
           <p className="text-red-400 text-sm mb-2" role="alert">{error}</p>
         )}

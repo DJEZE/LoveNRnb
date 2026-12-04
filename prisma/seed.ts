@@ -53,7 +53,8 @@ async function main() {
       doorsAt,
       startsAt: doorsAt,
       endsAt,
-      agePolicy: '18+ event. Sample only.',
+      agePolicy: '18+',
+      ageMinimum: 18,
       description: 'Example Hall Night. Sample Artist and Sample DJ. This is not a real lineup and not a real LoveNRnB show.',
       heroImageUrl: null,
       publishedAt: new Date('2026-12-01T00:00:00.000Z'),
@@ -71,7 +72,8 @@ async function main() {
       doorsAt,
       startsAt: doorsAt,
       endsAt,
-      agePolicy: '18+ event. Sample only.',
+      agePolicy: '18+',
+      ageMinimum: 18,
       description: 'Example Hall Night. Sample Artist and Sample DJ. This is not a real lineup and not a real LoveNRnB show.',
       heroImageUrl: null,
       publishedAt: new Date('2026-12-01T00:00:00.000Z'),
@@ -122,7 +124,7 @@ async function main() {
     },
   })
 
-  console.log('Seeded SAMPLE EVENT - not real at /buy/sample-example-hall')
+  console.log('Seeded SAMPLE EVENT - not real at /e/sample-example-hall')
 }
 
 main()

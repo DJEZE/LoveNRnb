@@ -1,8 +1,12 @@
+import { buyerFeeQuote } from './buyer-fee'
+import { feeTicketCount, ticketsInBundle } from './bundle'
+import { publicVisible } from './visibility'
 import { assertTestStripeKey, holdWindow, randomSuffix, requireEnv, siteOrigin } from './config'
 import { getPrisma, isUniqueConflict } from './db'
 import { heldAdmissions, lockTicketType, releaseSignaledHolds } from './inventory'
 import { consumeRateLimit } from './rate-limit'
 import { stripePayments, type TicketPayments } from './payments'
+import { checkoutBuyerMetadata } from './buyer'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const IDEMPOTENCY = /^[A-Za-z0-9_-]{8,200}$/
@@ -13,6 +17,9 @@ export type CheckoutInput = {
   name: string
   email: string
   phone?: string | null
+  firstName?: string | null
+  lastName?: string | null
+  gender?: string | null
   idempotencyKey: string
   rateSubject: string
 }
@@ -89,7 +96,13 @@ export async function createTicketCheckout(
     })
   if (!('hold' in reserved)) return reserved
 
-  return openStripeSession(reserved.hold, deps?.payments ?? stripePayments())
+  return openStripeSession(reserved.hold, deps?.payments ?? stripePayments(), checkoutBuyerMetadata({
+    name,
+    firstName: input.firstName,
+    lastName: input.lastName,
+    phone,
+    gender: input.gender,
+  }))
 }
 
 async function reserveHold(input: {
@@ -120,7 +133,7 @@ async function reserveHold(input: {
         where: { id: input.ticketTypeId },
         include: { event: true },
       })
-      if (!tier || !tier.isActive || tier.presaleOnly) {
+      if (!tier || !tier.isActive || tier.presaleOnly || !publicVisible(tier.kind)) {
         return { ok: false, status: 404, error: 'Ticket not found' } as CheckoutResult
       }
       const event = tier.event
@@ -139,7 +152,8 @@ async function reserveHold(input: {
       if (tier.saleEndsAt && tier.saleEndsAt <= input.now) {
         return { ok: false, status: 409, error: 'Sale has ended.' } as CheckoutResult
       }
-      if (tier.admits < 1) {
+      const perPurchase = ticketsInBundle(tier)
+      if (perPurchase < 1) {
         return { ok: false, status: 409, error: 'That tier does not admit anyone.' } as CheckoutResult
       }
       if (input.quantity < tier.minPerOrder || input.quantity > tier.maxPerOrder) {
@@ -150,7 +164,7 @@ async function reserveHold(input: {
         } as CheckoutResult
       }
 
-      const admissions = input.quantity * tier.admits
+      const admissions = input.quantity * perPurchase
       const held = await heldAdmissions(tx, tier.id)
       const remaining = tier.inventoryCap - tier.soldCount - held
       if (admissions > remaining) {
@@ -167,7 +181,7 @@ async function reserveHold(input: {
         data: {
           ticketTypeId: tier.id,
           quantity: input.quantity,
-          admits: tier.admits,
+          admits: perPurchase,
           admissions,
           unitPriceCents: tier.priceCents,
           status: 'active',
@@ -190,7 +204,7 @@ async function reserveHold(input: {
   }
 }
 
-async function openStripeSession(hold: HoldRecord, payments: TicketPayments): Promise<CheckoutResult> {
+async function openStripeSession(hold: HoldRecord, payments: TicketPayments, buyerMetadata: Record<string, string>): Promise<CheckoutResult> {
   const prisma = getPrisma()
   if (hold.checkoutUrl && hold.stripeCheckoutSessionId) return { ok: true, url: hold.checkoutUrl }
 
@@ -214,6 +228,7 @@ async function openStripeSession(hold: HoldRecord, payments: TicketPayments): Pr
       unitAmountCents: hold.unitPriceCents,
       quantity: hold.quantity,
       currency: tier.currency,
+      feeCents: buyerFeeQuote(hold.quantity * hold.unitPriceCents, feeTicketCount(hold.quantity, hold.admits)).feeCents,
       successUrl: `${origin}/buy/success?session_id={CHECKOUT_SESSION_ID}`,
       cancelUrl: `${origin}/buy/${tier.event.slug}?canceled=1`,
       sample: tier.event.isSample,
@@ -223,6 +238,7 @@ async function openStripeSession(hold: HoldRecord, payments: TicketPayments): Pr
         ticket_type_id: tier.id,
         quantity: String(hold.quantity),
         admissions: String(hold.admissions),
+        ...buyerMetadata,
       },
     })
     await prisma.inventoryHold.update({

@@ -20,6 +20,41 @@ export function formatWhen(date: Date, timeZone: string): string {
   }).format(date)
 }
 
+export type AllInQuote = {
+  allInCents: number
+  feeCents: number
+}
+
+/**
+ * The tier price is the face amount. The order service fee is buyerFeeQuote, not this helper.
+ */
+export function allInBreakdown(priceCents: number): AllInQuote {
+  if (!Number.isInteger(priceCents) || priceCents < 0) {
+    throw new Error('priceCents must be a non-negative integer')
+  }
+  return { allInCents: priceCents, feeCents: 0 }
+}
+
+export type PricedTier = {
+  priceCents: number
+  currency?: string
+  onSale: boolean
+  selectable: number
+  visibility: string
+}
+
+export function lowestAllIn(tiers: PricedTier[]): (AllInQuote & { currency: string }) | null {
+  let best: (AllInQuote & { currency: string }) | null = null
+  for (const tier of tiers) {
+    if (tier.visibility !== 'public' || !tier.onSale || tier.selectable <= 0) continue
+    const quote = allInBreakdown(tier.priceCents)
+    if (!best || quote.allInCents < best.allInCents) {
+      best = { ...quote, currency: tier.currency || 'usd' }
+    }
+  }
+  return best
+}
+
 export function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')

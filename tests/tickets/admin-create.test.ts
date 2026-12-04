@@ -93,9 +93,24 @@ serial('venue address and ZIP are required, blank tier descriptions are kept, an
     feeMode: 'all_in',
   }))
   assert.equal(eventRes.status, 201)
-  const event = await eventRes.json() as { id: string; confirmation: string; description: string }
+  const event = await eventRes.json() as { id: string; confirmation: string; description: string; ageMinimum: number; agePolicy: string }
   assert.equal(event.confirmation, 'unconfirmed')
   assert.equal(event.description, '')
+  assert.equal(event.ageMinimum, 18)
+  assert.equal(event.agePolicy, '18+')
+
+  const badAge = await postEvent(authed('http://localhost/api/admin/events', cookie, {
+    venueId: venue.id,
+    name: 'All ages night',
+    slug: 'all-ages-night',
+    agePolicy: 'all ages',
+    startsAt: '2099-09-10T02:00:00.000Z',
+    doorsAt: '2099-09-10T02:00:00.000Z',
+    status: 'draft',
+    salesMode: 'onsale',
+    feeMode: 'all_in',
+  }))
+  assert.equal(badAge.status, 400)
 
   const noKind = await postTier(authed('http://localhost/api/admin/ticket-types', cookie, {
     eventId: event.id,
@@ -135,6 +150,11 @@ serial('venue address and ZIP are required, blank tier descriptions are kept, an
   }))
   assert.equal(badKind.status, 400)
 
+  assert.equal((await listPublicEvents()).some((row) => row.slug === 'phone-night'), false)
+  const hiddenBuy = await buyer(1, tier.id, fakePayments().payments)
+  assert.equal(hiddenBuy.ok, false)
+  if (!hiddenBuy.ok) assert.equal(hiddenBuy.status, 404)
+
   const published = await postPublish(
     authed(`http://localhost/api/admin/events/${event.id}/publish`, cookie, { action: 'publish' }),
     { params: { id: event.id } },
@@ -142,14 +162,7 @@ serial('venue address and ZIP are required, blank tier descriptions are kept, an
   assert.equal(published.status, 200)
   const publishedBody = await published.json() as { status: string; confirmation: string }
   assert.equal(publishedBody.status, 'published')
-  assert.equal(publishedBody.confirmation, 'unconfirmed')
-  assert.equal((await listPublicEvents()).some((row) => row.slug === 'phone-night'), false)
-
-  const hiddenBuy = await buyer(1, tier.id, fakePayments().payments)
-  assert.equal(hiddenBuy.ok, false)
-  if (!hiddenBuy.ok) assert.equal(hiddenBuy.status, 404)
-
-  await prisma.event.update({ where: { id: event.id }, data: { confirmation: 'founder_confirmed' } })
+  assert.equal(publishedBody.confirmation, 'founder_confirmed')
   assert.equal((await listPublicEvents()).some((row) => row.slug === 'phone-night'), true)
 
   await prisma.adminSession.deleteMany()

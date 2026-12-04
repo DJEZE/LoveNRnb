@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
 import { getPrisma } from '@/lib/tickets/db'
+import { publicVisible } from '@/lib/tickets/visibility'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+
+function isSellable(ticket: { isActive: boolean; kind: string; visibility: string }) {
+  return ticket.isActive && ticket.visibility !== 'hidden' && publicVisible(ticket.kind)
+}
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   const token = req.cookies.get(SESSION_COOKIE)?.value ?? ''
@@ -11,16 +16,41 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
   const body = await req.json().catch(() => ({})) as { action?: string }
   const isUnpublish = body.action === 'unpublish'
+  const prisma = getPrisma()
 
-  const event = await getPrisma().event.update({
+  const existing = await prisma.event.findUnique({
     where: { id: params.id },
-    data: isUnpublish
-      ? { status: 'draft', salesMode: 'off', publishedAt: null }
-      : {
-          status: 'published',
-          salesMode: 'onsale',
-          publishedAt: new Date(),
-        },
+    include: { venue: true, ticketTypes: true },
+  })
+  if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+
+  if (isUnpublish) {
+    const event = await prisma.event.update({
+      where: { id: params.id },
+      data: { status: 'draft', salesMode: 'off', publishedAt: null },
+      include: { venue: true, ticketTypes: { orderBy: { sortOrder: 'asc' } } },
+    })
+    return NextResponse.json(event)
+  }
+
+  const missing: string[] = []
+  if (!existing.name.trim()) missing.push('Add a title')
+  if (!(existing.startsAt instanceof Date) || Number.isNaN(existing.startsAt.getTime())) missing.push('Add a start time')
+  if (!existing.venue.address.trim()) missing.push('Add the venue street address')
+  if (!existing.venue.postalCode.trim()) missing.push('Add the venue ZIP code')
+  if (!existing.ticketTypes.some(isSellable)) missing.push('Add at least one sellable ticket')
+  if (missing.length > 0) {
+    return NextResponse.json({ error: `${missing.join('. ')}.` }, { status: 400 })
+  }
+
+  const event = await prisma.event.update({
+    where: { id: params.id },
+    data: {
+      status: 'published',
+      salesMode: 'onsale',
+      confirmation: 'founder_confirmed',
+      publishedAt: existing.publishedAt ?? new Date(),
+    },
     include: { venue: true, ticketTypes: { orderBy: { sortOrder: 'asc' } } },
   })
 

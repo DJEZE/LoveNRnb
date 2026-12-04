@@ -1,0 +1,560 @@
+'use client'
+
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { FormEvent, KeyboardEvent } from 'react'
+import type { PublicTier } from '@/lib/tickets/catalog'
+import { publicSheetSections } from '@/lib/tickets/sheet-groups'
+import { formatCents } from '@/lib/tickets/money'
+import { tierSaleLabel, tierSaleState } from '@/lib/tickets/offer'
+
+const PAY_METHODS = [
+  { id: 'card', label: 'Card' },
+  { id: 'bank', label: 'Bank' },
+  { id: 'google_pay', label: 'Google Pay' },
+] as const
+
+type PayMethod = (typeof PAY_METHODS)[number]['id']
+
+type FeeQuote = {
+  subtotalCents: number
+  feeCents: number
+  totalCents: number
+  ticketCount: number
+  currency: string
+}
+
+function TierRow({
+  tier,
+  qty,
+  onChange,
+}: {
+  tier: PublicTier
+  qty: number
+  onChange: (qty: number) => void
+}) {
+  const state = tierSaleState(tier)
+  const label = tierSaleLabel(state)
+  const max = tier.onSale ? Math.min(tier.selectable, tier.maxPerOrder) : 0
+  const canAdd = state === 'available' || state === 'limited'
+
+  function add() {
+    if (!canAdd) return
+    const next = qty === 0 ? Math.max(tier.minPerOrder, 1) : qty + 1
+    onChange(Math.min(max, next))
+  }
+
+  function remove() {
+    if (qty <= tier.minPerOrder) onChange(0)
+    else onChange(qty - 1)
+  }
+
+  return (
+    <div className={`flex items-center gap-3 border-b border-white/10 py-3 ${canAdd ? '' : 'opacity-60'}`}>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="font-body text-sm text-white">{tier.name}</p>
+          {label && state !== 'available' ? (
+            <span className="font-body text-[10px] uppercase tracking-[0.14em] text-white/50">{label}</span>
+          ) : null}
+        </div>
+        {tier.description ? <p className="mt-0.5 font-body text-xs text-white/45">{tier.description}</p> : null}
+        <p className="mt-1 font-body text-sm text-white">{formatCents(tier.priceCents, tier.currency)}</p>
+        {tier.admits > 1 ? (
+          <p className="font-body text-xs text-white/45">{tier.admits} tickets</p>
+        ) : null}
+        {!tier.onSale && tier.reason ? <p className="mt-1 font-body text-xs text-white/40">{tier.reason}</p> : null}
+      </div>
+      {canAdd && max > 0 ? (
+        qty > 0 ? (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={remove}
+              aria-label={`Remove one ${tier.name}`}
+              className="flex h-10 w-10 items-center justify-center border border-white/25 text-lg text-white"
+            >
+              −
+            </button>
+            <span className="w-5 text-center font-body text-sm font-semibold tabular-nums text-white">{qty}</span>
+            <button
+              type="button"
+              onClick={add}
+              disabled={qty >= max}
+              aria-label={`Add one ${tier.name}`}
+              className="flex h-10 w-10 items-center justify-center bg-white text-lg font-semibold text-black disabled:opacity-30"
+            >
+              +
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={add}
+            aria-label={`Add ${tier.name}`}
+            className="flex h-10 w-10 items-center justify-center bg-white text-lg font-semibold text-black"
+          >
+            +
+          </button>
+        )
+      ) : (
+        <span className="shrink-0 font-body text-xs text-white/40">{label}</span>
+      )}
+    </div>
+  )
+}
+
+function TierGroups({
+  tiers,
+  groups,
+  quantities,
+  onChange,
+}: {
+  tiers: PublicTier[]
+  groups: { id: string; name: string; tiers: PublicTier[] }[]
+  quantities: Record<string, number>
+  onChange: (id: string, qty: number) => void
+}) {
+  const sections = publicSheetSections({ groups, tiers })
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
+
+  if (sections.length === 0) {
+    return <p className="py-6 font-body text-sm text-white/50">No public tickets are on sale.</p>
+  }
+
+  return (
+    <div>
+      {sections.map((group) => {
+        const open = collapsed[group.id] !== true
+        return (
+          <section key={group.id} className="border-b border-white/10">
+            <button
+              type="button"
+              aria-expanded={open}
+              onClick={() => setCollapsed((current) => ({ ...current, [group.id]: open }))}
+              className="flex w-full items-center justify-between py-3 text-left"
+            >
+              <span className="font-body text-xs uppercase tracking-[0.18em] text-white/60">{group.label}</span>
+              <span aria-hidden className="text-white/50">{open ? '−' : '+'}</span>
+            </button>
+            {open ? group.tiers.map((tier) => (
+              <TierRow
+                key={tier.id}
+                tier={tier}
+                qty={quantities[tier.id] ?? 0}
+                onChange={(qty) => onChange(tier.id, qty)}
+              />
+            )) : null}
+          </section>
+        )
+      })}
+    </div>
+  )
+}
+
+export function TicketSheet({
+  slug,
+  tiers: publicTiers,
+  groups,
+  label,
+  enabled,
+}: {
+  slug: string
+  tiers: PublicTier[]
+  groups: { id: string; name: string; tiers: PublicTier[] }[]
+  label: string
+  enabled: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const [extra, setExtra] = useState<PublicTier[]>([])
+  const [quantities, setQuantities] = useState<Record<string, number>>({})
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
+  const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
+  const [gender, setGender] = useState('')
+  const [agreed, setAgreed] = useState(false)
+  const [method, setMethod] = useState<PayMethod>('card')
+  const [code, setCode] = useState('')
+  const [unlockError, setUnlockError] = useState<string | null>(null)
+  const [unlocking, setUnlocking] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [pending, setPending] = useState(false)
+  const [quote, setQuote] = useState<FeeQuote | null>(null)
+  const [quoting, setQuoting] = useState(false)
+  const idempotencyKey = useRef<string | null>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+
+  const tiers = useMemo(() => {
+    const seen = new Set(publicTiers.map((tier) => tier.id))
+    return [...publicTiers, ...extra.filter((tier) => !seen.has(tier.id))]
+  }, [publicTiers, extra])
+
+  const selected = tiers.filter((tier) => (quantities[tier.id] ?? 0) > 0)
+  const totalItems = selected.reduce((sum, tier) => sum + (quantities[tier.id] ?? 0), 0)
+  const faceCents = selected.reduce((sum, tier) => sum + tier.priceCents * (quantities[tier.id] ?? 0), 0)
+  const selectionKey = JSON.stringify(selected.map((tier) => ({
+    ticketTypeId: tier.id,
+    quantity: quantities[tier.id] ?? 0,
+  })))
+  const quoteReady = Boolean(
+    quote && quote.subtotalCents === faceCents && quote.ticketCount === totalItems && !quoting,
+  )
+
+  useEffect(() => {
+    if (totalItems === 0) {
+      setQuote(null)
+      setQuoting(false)
+      return
+    }
+    const items = JSON.parse(selectionKey) as { ticketTypeId: string; quantity: number }[]
+    const controller = new AbortController()
+    setQuoting(true)
+    fetch('/api/tickets/quote', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ items }),
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({})) as FeeQuote & { error?: string }
+        if (!res.ok) throw new Error(data.error ?? 'Could not price that order.')
+        setQuote(data)
+        setError(null)
+      })
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === 'AbortError') return
+        setQuote(null)
+        setError(err instanceof Error ? err.message : 'Could not price that order.')
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setQuoting(false)
+      })
+    return () => controller.abort()
+  }, [selectionKey, totalItems])
+
+  useEffect(() => {
+    if (!open) return
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    dialogRef.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus()
+    return () => {
+      document.body.style.overflow = previous
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  function setQty(id: string, qty: number) {
+    setQuantities((current) => ({ ...current, [id]: qty }))
+    idempotencyKey.current = null
+    setError(null)
+  }
+
+  function onDialogKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== 'Tab') return
+    const root = dialogRef.current
+    if (!root) return
+    const items = Array.from(root.querySelectorAll<HTMLElement>('button, [href], input, textarea, select'))
+      .filter((el) => !el.hasAttribute('disabled'))
+    if (items.length === 0) return
+    const first = items[0]
+    const last = items[items.length - 1]
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault()
+      last.focus()
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault()
+      first.focus()
+    }
+  }
+
+  async function unlock() {
+    const trimmed = code.trim()
+    if (!trimmed) return
+    setUnlocking(true)
+    setUnlockError(null)
+    try {
+      const res = await fetch('/api/tickets/access-code', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ slug, code: trimmed }),
+      })
+      const data = await res.json().catch(() => ({})) as { tiers?: PublicTier[]; error?: string }
+      if (!res.ok) {
+        setUnlockError(data.error ?? 'Could not check that code.')
+        return
+      }
+      const found = data.tiers ?? []
+      if (found.length === 0) {
+        setUnlockError('That code did not unlock a ticket.')
+        return
+      }
+      setExtra((current) => {
+        const seen = new Set(current.map((tier) => tier.id))
+        return [...current, ...found.filter((tier) => !seen.has(tier.id))]
+      })
+      setCode('')
+    } catch {
+      setUnlockError('Could not check that code.')
+    } finally {
+      setUnlocking(false)
+    }
+  }
+
+  async function onCheckout(event: FormEvent) {
+    event.preventDefault()
+    const items = selected.map((tier) => ({
+      ticketTypeId: tier.id,
+      quantity: quantities[tier.id] ?? 0,
+    }))
+    if (items.length === 0 || !agreed) return
+    if (!idempotencyKey.current) idempotencyKey.current = crypto.randomUUID()
+    setPending(true)
+    setError(null)
+    try {
+      const res = await fetch('/api/tickets/checkout-multi', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'idempotency-key': idempotencyKey.current,
+        },
+        body: JSON.stringify({
+          items,
+          firstName,
+          lastName,
+          email,
+          phone,
+          gender: gender || null,
+        }),
+      })
+      const data = await res.json().catch(() => ({})) as { error?: string; url?: string }
+      if (!res.ok || !data.url) {
+        if (res.status !== 429) idempotencyKey.current = null
+        setError(data.error ?? 'Checkout failed')
+        setPending(false)
+        return
+      }
+      window.location.assign(data.url)
+    } catch {
+      setError('Could not reach checkout. Try again.')
+      setPending(false)
+    }
+  }
+
+  return (
+    <>
+      {!open ? (
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 bg-gradient-to-t from-black via-black/85 to-transparent px-4 pb-4 pt-8">
+        <button
+          type="button"
+          data-testid="buy-tickets"
+          disabled={!enabled}
+          onClick={() => setOpen(true)}
+          className="pointer-events-auto mx-auto flex h-14 w-full max-w-md items-center justify-center rounded-full bg-gold font-body text-base font-semibold text-white disabled:bg-white/10 disabled:text-white/40"
+        >
+          {label}
+        </button>
+      </div>
+      ) : null}
+
+      {open ? (
+        <div className="fixed inset-0 z-[70]">
+          <button
+            type="button"
+            aria-label="Close tickets"
+            className="absolute inset-0 bg-black/70"
+            onClick={() => setOpen(false)}
+          />
+          <div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ticket-sheet-title"
+            data-testid="ticket-dialog"
+            onKeyDown={onDialogKeyDown}
+            className="absolute flex max-h-[88vh] w-full flex-col overflow-hidden bg-black text-white max-md:inset-x-0 max-md:bottom-0 max-md:border-t max-md:border-white/15 md:left-1/2 md:top-1/2 md:max-h-[min(820px,calc(100%-3rem))] md:w-[min(480px,calc(100%-2rem))] md:-translate-x-1/2 md:-translate-y-1/2 md:border md:border-white/15"
+          >
+            <div className="mx-auto mt-2 h-1 w-10 bg-white/20 md:hidden" />
+            <div className="flex items-center justify-between px-5 pb-2 pt-3">
+              <h2 id="ticket-sheet-title" className="font-display text-2xl uppercase tracking-tight">Tickets</h2>
+              <button
+                type="button"
+                data-autofocus
+                onClick={() => setOpen(false)}
+                className="flex h-8 w-8 items-center justify-center border border-white/15 text-white/70"
+                aria-label="Close"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
+              <TierGroups tiers={tiers} groups={groups} quantities={quantities} onChange={setQty} />
+
+              <div className="mt-4 border border-white/10 p-3">
+                <p className="font-body text-xs uppercase tracking-[0.16em] text-white/50">Access code</p>
+                <div className="mt-2 flex gap-2">
+                  <input
+                    value={code}
+                    onChange={(event) => setCode(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault()
+                        void unlock()
+                      }
+                    }}
+                    autoComplete="off"
+                    placeholder="Code"
+                    className="h-10 min-w-0 flex-1 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void unlock()}
+                    disabled={unlocking || code.trim().length === 0}
+                    className="h-10 border border-white/20 px-3 font-body text-xs uppercase tracking-[0.14em] text-white disabled:opacity-40"
+                  >
+                    {unlocking ? 'Checking' : 'Unlock'}
+                  </button>
+                </div>
+                {unlockError ? <p className="mt-2 font-body text-xs text-gold">{unlockError}</p> : null}
+              </div>
+
+            {totalItems > 0 ? (
+              <form onSubmit={onCheckout} className="mt-4 border-t border-white/10 pt-4">
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <input
+                    required
+                    autoComplete="given-name"
+                    placeholder="First name"
+                    aria-label="First name"
+                    value={firstName}
+                    onChange={(event) => setFirstName(event.target.value)}
+                    className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30"
+                  />
+                  <input
+                    required
+                    autoComplete="family-name"
+                    placeholder="Last name"
+                    aria-label="Last name"
+                    value={lastName}
+                    onChange={(event) => setLastName(event.target.value)}
+                    className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30"
+                  />
+                  <input
+                    required
+                    type="email"
+                    autoComplete="email"
+                    placeholder="Email"
+                    aria-label="Email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30 sm:col-span-2"
+                  />
+                  <input
+                    required
+                    type="tel"
+                    autoComplete="tel"
+                    placeholder="Phone"
+                    aria-label="Phone"
+                    value={phone}
+                    onChange={(event) => setPhone(event.target.value)}
+                    className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30 sm:col-span-2"
+                  />
+                  <select
+                    value={gender}
+                    onChange={(event) => setGender(event.target.value)}
+                    aria-label="Gender"
+                    className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white sm:col-span-2"
+                  >
+                    <option value="">Gender (optional)</option>
+                    <option value="FEMALE">Female</option>
+                    <option value="MALE">Male</option>
+                    <option value="NON_BINARY">Non-binary</option>
+                    <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
+                  </select>
+                </div>
+
+                <div className="mt-4">
+                  <p className="font-body text-xs uppercase tracking-[0.16em] text-white/50">Order summary</p>
+                  <ul className="mt-2 space-y-1">
+                    {selected.map((tier) => {
+                      const qty = quantities[tier.id] ?? 0
+                      return (
+                        <li key={tier.id} className="flex justify-between gap-3 font-body text-sm text-white/80">
+                          <span>{tier.name} × {qty}</span>
+                          <span className="tabular-nums">{formatCents(tier.priceCents * qty, tier.currency)}</span>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                  <div className="mt-2 flex justify-between gap-3 font-body text-sm text-white/60">
+                    <span>Service fee (incl. sales tax)</span>
+                    <span className="tabular-nums">{quoteReady && quote ? formatCents(quote.feeCents, quote.currency) : '—'}</span>
+                  </div>
+                  <div className="mt-2 flex justify-between gap-3 border-t border-white/10 pt-2 font-body text-base text-white">
+                    <span>Total</span>
+                    <span className="font-semibold tabular-nums">{quoteReady && quote ? formatCents(quote.totalCents, quote.currency) : '—'}</span>
+                  </div>
+                </div>
+
+                <fieldset className="mt-4">
+                  <legend className="font-body text-xs uppercase tracking-[0.16em] text-white/50">Pay with</legend>
+                  <div className="mt-2 grid grid-cols-3 gap-2">
+                    {PAY_METHODS.map((item) => (
+                      <label
+                        key={item.id}
+                        className={`flex h-10 cursor-pointer items-center justify-center border font-body text-xs ${
+                          method === item.id ? 'border-white bg-white text-black' : 'border-white/20 text-white'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="pay-method"
+                          value={item.id}
+                          checked={method === item.id}
+                          onChange={() => setMethod(item.id)}
+                          className="sr-only"
+                        />
+                        {item.label}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+
+                <label className="mt-4 flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={agreed}
+                    onChange={(event) => setAgreed(event.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-gold"
+                    required
+                  />
+                  <span className="font-body text-xs leading-relaxed text-white/60">
+                    I agree to the{' '}
+                    <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-white underline">Terms</a>
+                    {' '}and{' '}
+                    <a href="/refund-policy" target="_blank" rel="noopener noreferrer" className="text-white underline">Refund Policy</a>
+                    . All sales are final unless we cancel or postpone.
+                  </span>
+                </label>
+
+                {error ? <p className="mt-3 font-body text-sm text-gold">{error}</p> : null}
+                <button
+                  type="submit"
+                  disabled={pending || !agreed || !quoteReady}
+                  className="mt-4 h-12 w-full bg-gold font-body text-sm font-semibold uppercase tracking-[0.16em] text-white disabled:opacity-40"
+                >
+                  {pending ? 'Opening checkout…' : quoting ? 'Pricing…' : 'Checkout'}
+                </button>
+              </form>
+            ) : null}
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  )
+}

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
 import { getPrisma } from '@/lib/tickets/db'
 import { ensureTicketEmail } from '@/lib/tickets/email'
+import { ticketsInBundle } from '@/lib/tickets/bundle'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -69,13 +70,13 @@ export async function POST(req: NextRequest) {
         orderId: order.id,
         ticketTypeId: body.ticketTypeId!,
         quantity: qty,
-        admits: ticketType.admits,
+        admits: ticketsInBundle(ticketType),
         unitPriceCents: 0,
         lineTotalCents: 0,
       },
     })
 
-    const count = qty * ticketType.admits
+    const count = qty * ticketsInBundle(ticketType)
     if (count > 0) {
       await tx.ticket.createMany({
         data: Array.from({ length: count }, () => ({
@@ -92,7 +93,7 @@ export async function POST(req: NextRequest) {
 
       await tx.$executeRaw`
         UPDATE ticket_types
-        SET sold_count = sold_count + ${qty * ticketType.admits}
+        SET sold_count = sold_count + ${qty * ticketsInBundle(ticketType)}
         WHERE id = ${body.ticketTypeId}
       `
     }
