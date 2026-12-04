@@ -255,7 +255,7 @@ export async function fulfillMultiTierSession(
       }
 
       // Lock all ticket types in a consistent order to avoid deadlocks
-      const tierIds = [...new Set(holds.map((h) => h.ticketTypeId))].sort()
+      const tierIds = Array.from(new Set(holds.map((h) => h.ticketTypeId))).sort()
       for (const tierId of tierIds) {
         await lockTicketType(tx, tierId)
         await releaseSignaledHolds(tx, tierId)
