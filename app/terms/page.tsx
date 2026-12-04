@@ -1,109 +1,75 @@
-import Link from 'next/link'
 import type { Metadata } from 'next'
+import { Navigation } from '@/components/Navigation'
+import { Footer } from '@/components/Footer'
 
 export const metadata: Metadata = {
-  title: 'Terms & Conditions',
+  title: 'Terms & Conditions — LoveNRnB',
+  robots: { index: false, follow: false },
 }
 
-const SECTIONS = [
-  {
-    title: 'Ticket Purchases',
-    body: [
-      'All ticket sales are final. No refunds or exchanges will be issued under any circumstances, including personal scheduling conflicts or changes in lineup.',
-      'Tickets are non-transferable and may not be resold for profit. LoveNRnb reserves the right to cancel any ticket obtained through unauthorized channels.',
-      'In the event of a cancellation or postponement due to circumstances beyond our control (weather, venue issues, etc.), ticket holders will be notified via the email provided at purchase. Options for credit or rescheduling will be communicated at that time.',
-    ],
-  },
-  {
-    title: 'Entry & Conduct',
-    body: [
-      'This is an 18+ event. Valid government-issued photo ID is required for entry. Guests must be 21+ to purchase or consume alcohol — ID will be checked at the bar.',
-      'LoveNRnb reserves the right to refuse entry or remove any guest who displays disruptive, threatening, or unsafe behavior without refund.',
-      'Re-entry is not permitted once you exit the venue. Plan accordingly.',
-    ],
-  },
-  {
-    title: 'Prohibited Items',
-    body: [
-      'The following items are strictly prohibited: outside food and beverages, weapons of any kind, professional camera equipment without prior media credentials, laser pointers, and any items deemed unsafe by venue staff.',
-      'All bags are subject to search upon entry.',
-    ],
-  },
-  {
-    title: 'Lineup & Schedule',
-    body: [
-      'The lineup and performance schedule are subject to change without notice. Artist substitutions or cancellations do not constitute grounds for a refund.',
-      'Set times and stage assignments may be adjusted on the day of the event.',
-    ],
-  },
-  {
-    title: 'Photography & Media',
-    body: [
-      'By attending LoveNRnb, you consent to being photographed or filmed for promotional purposes. Images or video may be used on our social media platforms and marketing materials without compensation.',
-      'Professional cameras with detachable lenses require prior media approval. Contact press@lovenrnb.com for credentials.',
-    ],
-  },
-  {
-    title: 'Liability',
-    body: [
-      'LoveNRnb and its organizers are not liable for any loss, theft, injury, or damage incurred during the event. Attend at your own risk.',
-      'LoveNRnb is not responsible for any third-party content, vendors, or services present at the event.',
-    ],
-  },
-  {
-    title: 'Contact',
-    body: [
-      'For questions regarding these terms, reach out to us at eze@lovenrnb.com or follow @lovenrnbfest on Instagram.',
-    ],
-  },
-]
+const EFFECTIVE_DATE = 'December 4, 2026'
 
 export default function TermsPage() {
   return (
-    <main className="min-h-screen bg-black text-white">
-      <div className="container mx-auto px-6 pt-28 pb-20 max-w-3xl">
+    <>
+      <Navigation />
+      <main className="bg-black min-h-screen pt-24 pb-20">
+        <div className="max-w-2xl mx-auto px-6">
+          <p className="text-gold font-body text-2xs uppercase tracking-widest mb-3">LoveNRnB</p>
+          <h1 className="font-display font-black text-white text-4xl uppercase mb-2">Terms &amp; Conditions</h1>
+          <p className="text-zinc-500 text-sm mb-10">Effective {EFFECTIVE_DATE}</p>
 
-        {/* Back */}
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 font-body text-xs text-white/40 uppercase tracking-[0.2em] hover:text-white transition-colors mb-12"
-        >
-          ← Back
-        </Link>
+          <div className="prose prose-invert prose-sm max-w-none space-y-8 text-zinc-300 leading-relaxed">
 
-        {/* Header */}
-        <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-4">Legal</p>
-        <h1
-          className="font-display font-black uppercase text-white leading-none mb-4"
-          style={{ fontSize: 'clamp(3rem, 8vw, 7rem)', letterSpacing: '-0.03em' }}
-        >
-          Terms &amp; Conditions
-        </h1>
-        <p className="font-body text-sm text-white/30 mb-12">
-          Last updated: April 2026 · LoveNRnb, Houston, TX
-        </p>
+            <section>
+              <h2 className="text-white font-semibold text-base mb-2">1. Agreement</h2>
+              <p>By purchasing a ticket or attending any LoveNRnB event, you agree to these Terms &amp; Conditions. If you do not agree, do not purchase a ticket.</p>
+            </section>
 
-        <div className="w-full h-px bg-white/10 mb-12" />
+            <section>
+              <h2 className="text-white font-semibold text-base mb-2">2. Ticket Purchases</h2>
+              <p>All ticket sales are processed securely through Stripe. By completing a purchase, you authorize the charge to your payment method. Tickets are non-transferable unless explicitly permitted by the organizer. Resale of tickets above face value is strictly prohibited.</p>
+            </section>
 
-        {/* Sections */}
-        <div className="flex flex-col gap-10">
-          {SECTIONS.map((section) => (
-            <div key={section.title}>
-              <h2 className="font-display font-black uppercase text-white text-2xl lg:text-3xl mb-4 tracking-tight">
-                {section.title}
-              </h2>
-              <div className="flex flex-col gap-3">
-                {section.body.map((para, i) => (
-                  <p key={i} className="font-body text-sm text-white/50 leading-relaxed">
-                    {para}
-                  </p>
-                ))}
-              </div>
-            </div>
-          ))}
+            <section>
+              <h2 className="text-white font-semibold text-base mb-2">3. Event Entry</h2>
+              <p>Valid photo ID matching the ticket holder name is required for entry. LoveNRnB reserves the right to refuse entry to any person for any reason, including but not limited to intoxication, disruptive behavior, or failure to comply with venue rules. No refunds will be issued for denied entry due to guest conduct.</p>
+            </section>
+
+            <section>
+              <h2 className="text-white font-semibold text-base mb-2">4. Age Policy</h2>
+              <p>Age requirements vary by event and are listed on each event page. Guests who cannot provide valid government-issued ID proving the minimum age requirement will be denied entry without a refund.</p>
+            </section>
+
+            <section>
+              <h2 className="text-white font-semibold text-base mb-2">5. Event Changes &amp; Cancellations</h2>
+              <p>LoveNRnB reserves the right to change event details including artists, venue, date, and time. If an event is cancelled by the organizer, ticket holders will be notified and refunds will be issued to the original payment method within 5–10 business days. LoveNRnB is not responsible for any travel, accommodation, or other expenses incurred.</p>
+            </section>
+
+            <section>
+              <h2 className="text-white font-semibold text-base mb-2">6. Conduct</h2>
+              <p>Guests must comply with all venue rules and the instructions of event staff and security. Aggressive, violent, or disruptive behavior will result in immediate removal without refund. Recording or photographing performances may be restricted at certain events.</p>
+            </section>
+
+            <section>
+              <h2 className="text-white font-semibold text-base mb-2">7. Liability</h2>
+              <p>Attendance at LoveNRnB events is at your own risk. LoveNRnB, its organizers, staff, and venue partners are not liable for any loss, injury, or damage sustained at any event. By attending, you release LoveNRnB from any such claims to the fullest extent permitted by law.</p>
+            </section>
+
+            <section>
+              <h2 className="text-white font-semibold text-base mb-2">8. Privacy</h2>
+              <p>Your personal information (name, email, phone) is collected solely for the purpose of ticket fulfillment, event communications, and fan updates. We do not sell your information to third parties. By purchasing a ticket you consent to receiving event-related communications from LoveNRnB.</p>
+            </section>
+
+            <section>
+              <h2 className="text-white font-semibold text-base mb-2">9. Contact</h2>
+              <p>Questions? Email <a href="mailto:info@lovenrnb.com" className="text-white underline">info@lovenrnb.com</a>.</p>
+            </section>
+
+          </div>
         </div>
-
-      </div>
-    </main>
+      </main>
+      <Footer />
+    </>
   )
 }
