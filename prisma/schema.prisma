@@ -144,6 +144,8 @@ model Event {
   createdAt          DateTime           @default(now()) @map("created_at")
   updatedAt          DateTime           @updatedAt @map("updated_at")
   publishedAt        DateTime?          @map("published_at")
+  scanOpensAt        DateTime?          @map("scan_opens_at")
+  scanCutoffAt       DateTime?          @map("scan_cutoff_at")
   ticketTypes        TicketType[]
   ticketGroups       TicketGroup[]
   orders             Order[]
@@ -152,6 +154,17 @@ model Event {
 
   @@index([status, confirmation])
   @@map("events")
+}
+
+model ScanOverride {
+  id         String   @id @default(cuid())
+  ticketId   String   @map("ticket_id")
+  eventId    String   @map("event_id")
+  adminEmail String   @map("admin_email")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([eventId])
+  @@map("scan_overrides")
 }
 
 model TicketType {

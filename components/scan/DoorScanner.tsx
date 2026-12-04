@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { decodeQrFromPixels } from '@/lib/scan/decode-qr'
 import { scanReasonLabel } from '@/lib/scan/reasons'
+import { formatWallTime } from '@/lib/tickets/zoned-time'
 
 type ScanResult =
   | { ok: true; name: string; publicNumber: string; tierName: string }
-  | { ok: false; reason: string }
+  | { ok: false; reason: string; message?: string }
   | null
 
 type CameraState = 'starting' | 'live' | 'need-gesture' | 'denied' | 'insecure' | 'missing' | 'failed'
@@ -32,9 +33,15 @@ function barcodeDetector(): DetectorCtor | null {
 export function DoorScanner({
   title,
   backHref,
+  allowOverride = false,
+  scanCutoffAt = null,
+  timeZone = 'America/Chicago',
 }: {
   title: string
   backHref?: string
+  allowOverride?: boolean
+  scanCutoffAt?: string | null
+  timeZone?: string
 }) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -42,6 +49,7 @@ export function DoorScanner({
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const cooldownRef = useRef(false)
   const fromGesture = useRef(false)
+  const lastToken = useRef('')
   const [result, setResult] = useState<ScanResult>(null)
   const [camera, setCamera] = useState<CameraState>('starting')
   const [submitting, setSubmitting] = useState(false)
@@ -52,16 +60,18 @@ export function DoorScanner({
     timerRef.current = null
   }, [])
 
-  const submitToken = useCallback(async (token: string) => {
+  const submitToken = useCallback(async (token: string, override = false) => {
     const trimmed = token.trim()
     if (!trimmed || cooldownRef.current) return
+    lastToken.current = trimmed
     cooldownRef.current = true
     setSubmitting(true)
+    let holdCooldown = true
     try {
       const res = await fetch('/api/tickets/scan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: trimmed }),
+        body: JSON.stringify({ token: trimmed, override }),
       })
       if (res.status === 401) {
         setResult({ ok: false, reason: 'unauthorized' })
@@ -70,15 +80,20 @@ export function DoorScanner({
       const data = await res.json().catch(() => ({})) as {
         ok?: boolean
         reason?: string
+        message?: string
         ticket?: { name: string; publicNumber: string; tierName: string }
       }
       if (data.ok && data.ticket) setResult({ ok: true, ...data.ticket })
-      else setResult({ ok: false, reason: data.reason ?? 'unknown' })
+      else {
+        if (data.reason === 'scan_closed') holdCooldown = false
+        setResult({ ok: false, reason: data.reason ?? 'unknown', message: data.message })
+      }
     } catch {
       setResult({ ok: false, reason: 'Network error' })
     } finally {
       setSubmitting(false)
-      window.setTimeout(() => { cooldownRef.current = false }, 2500)
+      if (holdCooldown) window.setTimeout(() => { cooldownRef.current = false }, 2500)
+      else cooldownRef.current = false
     }
   }, [])
 
@@ -199,6 +214,7 @@ export function DoorScanner({
         </div>
       </div>
 
+      {scanCutoffAt ? <CutoffBanner cutoffAt={scanCutoffAt} timeZone={timeZone} /> : null}
       <div className="relative h-[55vh] overflow-hidden bg-zinc-950">
         <video
           ref={videoRef}
@@ -272,8 +288,17 @@ export function DoorScanner({
               {result.ok ? 'Admitted' : 'Denied'}
             </p>
             <p className="mt-1 text-sm text-zinc-300">
-              {result.ok ? result.tierName : scanReasonLabel(result.reason)}
+              {result.ok ? result.tierName : (result.message || scanReasonLabel(result.reason))}
             </p>
+            {!result.ok && result.reason === 'scan_closed' && allowOverride ? (
+              <button
+                type="button"
+                onClick={() => void submitToken(lastToken.current, true)}
+                className="mt-4 h-12 w-full bg-white text-sm font-semibold text-black"
+              >
+                Check in anyway
+              </button>
+            ) : null}
             {result.ok && (
               <div className="mt-4 bg-black/30 px-4 py-3">
                 <p className="text-lg font-semibold text-white">{result.name}</p>
@@ -288,4 +313,20 @@ export function DoorScanner({
       )}
     </div>
   )
+}
+
+function CutoffBanner({ cutoffAt, timeZone }: { cutoffAt: string; timeZone: string }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 30_000)
+    return () => window.clearInterval(id)
+  }, [])
+  const minutes = Math.ceil((new Date(cutoffAt).getTime() - now) / 60_000)
+  if (minutes <= 0) {
+    return <p className="bg-red-950 px-4 py-3 text-sm text-red-200">Scanning closed</p>
+  }
+  if (minutes <= 15) {
+    return <p className="bg-amber-950 px-4 py-3 text-sm text-amber-200">Scanning closes in {minutes} min</p>
+  }
+  return <p className="px-4 py-3 text-sm text-zinc-300">Scanning closes at {formatWallTime(new Date(cutoffAt), timeZone)}</p>
 }

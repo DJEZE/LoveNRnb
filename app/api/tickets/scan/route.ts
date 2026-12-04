@@ -2,24 +2,27 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, verifyScannerToken, SESSION_COOKIE, SCANNER_COOKIE } from '@/lib/admin/auth'
 import { decideEntry } from '@/lib/tickets/entry'
 import { getPrisma } from '@/lib/tickets/db'
+import { scanWindowStatus } from '@/lib/tickets/scan-window'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-async function isAuthorized(req: NextRequest): Promise<boolean> {
+async function caller(req: NextRequest): Promise<{ adminEmail: string } | { scanner: true } | null> {
   const adminToken = req.cookies.get(SESSION_COOKIE)?.value ?? ''
-  if (adminToken && await verifySession(adminToken)) return true
+  const admin = adminToken ? await verifySession(adminToken) : null
+  if (admin) return { adminEmail: admin.email }
   const scannerToken = req.cookies.get(SCANNER_COOKIE)?.value ?? ''
-  if (scannerToken && await verifyScannerToken(scannerToken)) return true
-  return false
+  if (scannerToken && await verifyScannerToken(scannerToken)) return { scanner: true }
+  return null
 }
 
 export async function POST(req: NextRequest) {
-  if (!await isAuthorized(req)) {
+  const who = await caller(req)
+  if (!who) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const body = await req.json().catch(() => null) as { token?: string } | null
+  const body = await req.json().catch(() => null) as { token?: string; override?: boolean } | null
   if (!body?.token) {
     return NextResponse.json({ error: 'Missing token' }, { status: 400 })
   }
@@ -30,9 +33,37 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, reason: decision.reason }, { status: 200 })
   }
 
-  await getPrisma().ticket.update({
+  const prisma = getPrisma()
+  const event = await prisma.event.findUnique({
+    where: { id: decision.eventId },
+    include: { venue: { select: { timezone: true } } },
+  })
+  const window = scanWindowStatus(new Date(), {
+    opensAt: event?.scanOpensAt ?? null,
+    cutoffAt: event?.scanCutoffAt ?? null,
+    timeZone: event?.venue.timezone ?? 'America/Chicago',
+  })
+  const adminOverride = body.override === true && 'adminEmail' in who
+  if (!window.open && !adminOverride) {
+    return NextResponse.json({ ok: false, reason: 'scan_closed', message: window.message }, { status: 200 })
+  }
+  if (!window.open && adminOverride) {
+    await prisma.scanOverride.create({
+      data: {
+        ticketId: decision.ticketId,
+        eventId: decision.eventId,
+        adminEmail: who.adminEmail,
+      },
+    })
+  }
+
+  await prisma.ticket.update({
     where: { id: decision.ticketId },
-    data: { status: 'checked_in', checkedInAt: new Date() },
+    data: {
+      status: 'checked_in',
+      checkedInAt: new Date(),
+      checkedInBy: 'adminEmail' in who ? who.adminEmail : null,
+    },
   })
 
   const ticket = await getPrisma().ticket.findUnique({
