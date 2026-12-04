@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
+import { missingVenueFields } from '@/lib/admin/venue'
 import { getPrisma } from '@/lib/tickets/db'
 
 export const runtime = 'nodejs'
@@ -29,18 +30,20 @@ export async function POST(req: NextRequest) {
     internalNotes?: string
   } | null
 
-  if (!body?.name || !body.address || !body.city || !body.state || !body.postalCode || !body.timezone) {
-    return NextResponse.json({ error: 'name, address, city, state, postalCode, timezone are required' }, { status: 400 })
+  if (!body) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
+  const missing = missingVenueFields(body)
+  if (missing.length > 0) {
+    return NextResponse.json({ error: `Missing venue fields: ${missing.join(', ')}` }, { status: 400 })
   }
 
   const venue = await getPrisma().venue.create({
     data: {
-      name: body.name.trim(),
-      address: body.address.trim(),
-      city: body.city.trim(),
-      state: body.state.trim(),
-      postalCode: body.postalCode.trim(),
-      timezone: body.timezone.trim(),
+      name: body.name?.trim() ?? '',
+      address: body.address?.trim() ?? '',
+      city: body.city?.trim() ?? '',
+      state: body.state?.trim() ?? '',
+      postalCode: body.postalCode?.trim() ?? '',
+      timezone: body.timezone?.trim() ?? '',
       internalNotes: body.internalNotes?.trim() ?? null,
     },
   })

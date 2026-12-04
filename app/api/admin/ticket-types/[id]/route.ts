@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
+import { isTicketKind, optionalText } from '@/lib/admin/tickets'
 import { getPrisma } from '@/lib/tickets/db'
 
 export const runtime = 'nodejs'
@@ -18,8 +19,13 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
   const updateData: Record<string, unknown> = {}
   if ('name' in body) updateData.name = String(body.name).trim()
-  if ('description' in body) updateData.description = body.description ? String(body.description).trim() : null
-  if ('kind' in body) updateData.kind = body.kind
+  if ('description' in body) updateData.description = optionalText(body.description)
+  if ('kind' in body) {
+    if (!isTicketKind(body.kind)) {
+      return NextResponse.json({ error: 'kind must be a valid ticket kind' }, { status: 400 })
+    }
+    updateData.kind = body.kind
+  }
   if ('priceCents' in body) updateData.priceCents = Number(body.priceCents)
   if ('inventoryCap' in body) updateData.inventoryCap = Number(body.inventoryCap)
   if ('admits' in body) updateData.admits = Number(body.admits)

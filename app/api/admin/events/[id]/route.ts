@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
+import { optionalText } from '@/lib/admin/tickets'
 import { getPrisma } from '@/lib/tickets/db'
 
 export const runtime = 'nodejs'
@@ -32,10 +33,11 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   if (!body) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
 
   const updateData: Record<string, unknown> = {}
-  const textFields = ['name', 'slug', 'venueId', 'agePolicy', 'description', 'dresscode', 'termsAndConditions', 'flyerUrl', 'heroImageUrl', 'status', 'salesMode', 'confirmation', 'feeMode']
+  const textFields = ['name', 'slug', 'venueId', 'agePolicy', 'dresscode', 'termsAndConditions', 'flyerUrl', 'heroImageUrl', 'status', 'salesMode', 'confirmation', 'feeMode']
   for (const key of textFields) {
     if (key in body) updateData[key] = body[key] ? String(body[key]).trim() : null
   }
+  if ('description' in body) updateData.description = optionalText(body.description) ?? ''
   if ('startsAt' in body && body.startsAt) updateData.startsAt = new Date(String(body.startsAt))
   if ('endsAt' in body) updateData.endsAt = body.endsAt ? new Date(String(body.endsAt)) : null
   if ('doorsAt' in body && body.doorsAt) updateData.doorsAt = new Date(String(body.doorsAt))
