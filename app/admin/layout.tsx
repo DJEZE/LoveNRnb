@@ -4,7 +4,8 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ReactNode } from 'react'
 
-const NAV = [
+const NAV: { href: string; label: string; exact?: boolean }[] = [
+  { href: '/admin', label: 'Home', exact: true },
   { href: '/admin/events', label: 'Events' },
   { href: '/admin/analytics', label: 'Analytics' },
 ]
@@ -28,7 +29,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               key={item.href}
               href={item.href}
               className={`block px-5 py-3 text-sm transition-colors ${
-                pathname.startsWith(item.href)
+                (item.exact ? pathname === item.href : pathname.startsWith(item.href))
                   ? 'bg-zinc-800 text-white'
                   : 'text-zinc-400 hover:text-white hover:bg-zinc-800/50'
               }`}
