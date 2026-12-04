@@ -2,6 +2,7 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
+import { displayNameFromEmail } from '@/lib/admin/display-name'
 import { getPrisma } from '@/lib/tickets/db'
 import { formatCents } from '@/lib/tickets/money'
 
@@ -12,12 +13,7 @@ export default async function AdminHomePage() {
   const adminUser = await verifySession(token)
   if (!adminUser) redirect('/admin/login')
 
-  // Derive display name from email: eze@lovenrnb.com → Eze
-  const displayName = adminUser.email.split('@')[0]
-    .replace(/[._-]/g, ' ')
-    .split(' ')
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(' ')
+  const displayName = displayNameFromEmail(adminUser.email)
 
   const prisma = getPrisma()
   const now = new Date()
@@ -70,7 +66,7 @@ export default async function AdminHomePage() {
       <div className="px-5 pb-10">
         {/* Welcome */}
         <div className="mb-6">
-          <h2 className="text-2xl font-bold text-white mb-0.5">Welcome back, {displayName} .</h2>
+          <h2 className="text-2xl font-bold text-white mb-0.5">Welcome back, {displayName}.</h2>
           <p className="text-zinc-500 text-sm">
             {upcomingCount > 0
               ? `You have ${upcomingCount} upcoming event${upcomingCount > 1 ? 's' : ''}.`

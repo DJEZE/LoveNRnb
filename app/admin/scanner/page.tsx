@@ -90,7 +90,7 @@ export default function ScannerPage() {
       {newToken && (
         <div className="bg-zinc-900 border border-green-800 rounded-2xl p-5 mb-6">
           <p className="text-green-400 text-sm font-semibold mb-1">Token created — copy it now</p>
-          <p className="text-zinc-400 text-xs mb-3">This token won&apos;t be shown again. Send the link below to your door staff.</p>
+          <p className="text-zinc-400 text-xs mb-3">This token is shown only once. Send the link below to your door staff.</p>
           <div className="bg-black rounded-xl px-4 py-3 font-mono text-xs text-zinc-300 break-all mb-3">
             {newToken.token}
           </div>

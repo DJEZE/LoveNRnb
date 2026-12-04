@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
+import { isTicketKind, optionalText } from '@/lib/admin/tickets'
 import { getPrisma } from '@/lib/tickets/db'
 
 export const runtime = 'nodejs'
@@ -18,13 +19,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: `${key} is required` }, { status: 400 })
     }
   }
+  if (!isTicketKind(body.kind)) {
+    return NextResponse.json({ error: 'kind must be a valid ticket kind' }, { status: 400 })
+  }
 
   const ticketType = await getPrisma().ticketType.create({
     data: {
       eventId: String(body.eventId),
       name: String(body.name).trim(),
-      description: body.description ? String(body.description).trim() : null,
-      kind: body.kind as never,
+      description: optionalText(body.description),
+      kind: body.kind,
       priceCents: Number(body.priceCents),
       currency: body.currency ? String(body.currency) : 'usd',
       inventoryCap: Number(body.inventoryCap),

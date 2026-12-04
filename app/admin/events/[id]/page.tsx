@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import { formatCents } from '@/lib/tickets/money'
 import { MultiImageUpload } from '@/components/admin/MultiImageUpload'
+import { DEFAULT_TICKET_KIND, TICKET_KIND_LABELS, TICKET_KINDS, optionalText } from '@/lib/admin/tickets'
 
 type Tier = {
   id: string
@@ -50,10 +51,10 @@ type Event = {
   startsAt: string
   doorsAt: string
   agePolicy: string
-  dresscode: string | null
   heroImageUrl: string | null
   flyerUrl: string | null
   admissionCap: number | null
+  confirmation: string
   venue: { name: string; city: string; state: string } | null
   ticketTypes: Tier[]
 }
@@ -103,15 +104,20 @@ export default function AdminEventPage() {
   ]
 
   return (
-    <div className="p-8">
-      <div className="flex items-center gap-4 mb-6">
+    <div className="p-4 md:p-8">
+      <div className="flex flex-wrap items-center gap-2 mb-4">
         <Link href="/admin/events" className="text-zinc-500 text-sm hover:text-white">← Events</Link>
-        <h1 className="text-xl font-bold text-white flex-1">{event.name}</h1>
+        <h1 className="text-lg md:text-xl font-bold text-white basis-full md:basis-auto md:flex-1">{event.name}</h1>
         <StatusBadge status={event.status} />
+        {event.confirmation !== 'founder_confirmed' && (
+          <span className="px-2 py-0.5 text-xs rounded-full font-medium bg-amber-900/40 text-amber-300 border border-amber-800">
+            Unconfirmed
+          </span>
+        )}
         <PublishButton event={event} onPublished={(updated) => setEvent(updated)} />
       </div>
 
-      <div className="flex gap-0 border-b border-zinc-800 mb-6">
+      <div className="flex gap-0 border-b border-zinc-800 mb-6 overflow-x-auto">
         {TABS.map((t) => (
           <button
             key={t.key}
@@ -195,8 +201,8 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
     name: event.name,
     description: event.description,
     agePolicy: event.agePolicy,
-    dresscode: event.dresscode ?? '',
     admissionCap: event.admissionCap?.toString() ?? '',
+    founderConfirmed: event.confirmation === 'founder_confirmed',
   })
   const [images, setImages] = useState<string[]>(() => parseImages(event))
   const [pending, setPending] = useState(false)
@@ -214,10 +220,10 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
         name: form.name,
         description: form.description,
         agePolicy: form.agePolicy,
-        dresscode: form.dresscode || null,
         heroImageUrl: cover ?? null,
         flyerUrl: extras.length > 0 ? JSON.stringify(extras) : null,
         admissionCap: form.admissionCap ? Number(form.admissionCap) : null,
+        confirmation: form.founderConfirmed ? 'founder_confirmed' : 'unconfirmed',
       }),
     })
     const body = await res.json().catch(() => ({})) as Event & { error?: string }
@@ -241,9 +247,21 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
       </div>
       <div className="grid grid-cols-2 gap-4">
         <Field label="Age policy" value={form.agePolicy} onChange={(v) => setForm({ ...form, agePolicy: v })} required />
-        <Field label="Dress code" value={form.dresscode} onChange={(v) => setForm({ ...form, dresscode: v })} />
       </div>
       <Field label="Admission cap" value={form.admissionCap} onChange={(v) => setForm({ ...form, admissionCap: v })} type="number" />
+      <label className="flex items-start gap-3" htmlFor="founder-confirmed">
+        <input
+          id="founder-confirmed"
+          type="checkbox"
+          checked={form.founderConfirmed}
+          onChange={(e) => setForm({ ...form, founderConfirmed: e.target.checked })}
+          className="mt-1"
+        />
+        <span>
+          <span className="block text-sm text-white">Details confirmed by founder</span>
+          <span className="block text-xs text-zinc-500 mt-1">Unconfirmed events are not listed publicly and cannot be sold, even after you publish.</span>
+        </span>
+      </label>
       <MultiImageUpload images={images} onChange={setImages} />
       {event.venue && (
         <p className="text-xs text-zinc-500">{event.venue.name} · {event.venue.city}, {event.venue.state}</p>
@@ -260,7 +278,7 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
 
 function TicketsTab({ eventId, tiers, onUpdated }: { eventId: string; tiers: Tier[]; onUpdated: (tiers: Tier[]) => void }) {
   const [showNew, setShowNew] = useState(false)
-  const [form, setForm] = useState({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', visibility: 'public', description: '' })
+  const [form, setForm] = useState({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND })
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -279,15 +297,16 @@ function TicketsTab({ eventId, tiers, onUpdated }: { eventId: string; tiers: Tie
         admits: Number(form.admits),
         minPerOrder: Number(form.minPerOrder),
         maxPerOrder: Number(form.maxPerOrder),
+        kind: form.kind,
         visibility: form.visibility,
-        description: form.description || null,
+        description: optionalText(form.description),
       }),
     })
     const body = await res.json().catch(() => ({})) as Tier & { error?: string }
     if (!res.ok) { setError(body.error ?? 'Failed'); setPending(false); return }
     onUpdated([...tiers, body])
     setShowNew(false)
-    setForm({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', visibility: 'public', description: '' })
+    setForm({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND })
     setPending(false)
   }
 
@@ -306,6 +325,19 @@ function TicketsTab({ eventId, tiers, onUpdated }: { eventId: string; tiers: Tie
             <Field label="Name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} required />
             <Field label="Price ($)" value={form.priceCents} onChange={(v) => setForm({ ...form, priceCents: v })} type="number" required />
           </div>
+          <label className="block">
+            <span className="block text-xs text-zinc-400 mb-1 uppercase tracking-wider">Kind *</span>
+            <select
+              aria-label="Ticket kind"
+              value={form.kind}
+              onChange={(e) => setForm({ ...form, kind: e.target.value as typeof form.kind })}
+              className="w-full bg-zinc-800 border border-zinc-700 text-white px-3 py-2.5 text-sm focus:outline-none focus:border-[#CC0000]"
+            >
+              {TICKET_KINDS.map((kind) => (
+                <option key={kind} value={kind}>{TICKET_KIND_LABELS[kind]}</option>
+              ))}
+            </select>
+          </label>
           <div className="grid grid-cols-3 gap-3">
             <Field label="Capacity" value={form.inventoryCap} onChange={(v) => setForm({ ...form, inventoryCap: v })} type="number" required />
             <Field label="Admits" value={form.admits} onChange={(v) => setForm({ ...form, admits: v })} type="number" required />

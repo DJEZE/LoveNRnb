@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "next lint",
     "type-check": "tsc --noEmit",
+    "test": "npm run test:tickets",
     "test:tickets": "node --import tsx --test --test-concurrency=1 tests/tickets/*.test.ts",
     "db:seed-sample": "tsx prisma/seed.ts"
   },

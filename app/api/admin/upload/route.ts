@@ -1,38 +1,60 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { put } from '@vercel/blob'
+import { handleUpload, type HandleUploadBody } from '@vercel/blob/client'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
 
 export const runtime = 'nodejs'
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
-const MAX_BYTES = 10 * 1024 * 1024 // 10 MB
+const MAX_BYTES = 10 * 1024 * 1024
+const PATHNAME = /^events\/[a-zA-Z0-9._-]+\.(jpe?g|png|webp|gif)$/
+
+const STORAGE_ERROR = 'Image storage is not configured. Connect a Vercel Blob store to this project.'
+
+function uploadError(error: unknown): { message: string; status: number } {
+  const message = error instanceof Error ? error.message : 'Upload failed'
+  if (message === 'Unauthorized') return { message: 'Sign in again to upload images.', status: 401 }
+  if (message.includes('BLOB_READ_WRITE_TOKEN') || message.includes('No read-write token') || message.includes('No blob credentials')) {
+    return { message: STORAGE_ERROR, status: 503 }
+  }
+  return { message, status: 400 }
+}
 
 export async function POST(req: NextRequest) {
-  const token = req.cookies.get(SESSION_COOKIE)?.value ?? ''
-  if (!await verifySession(token)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
-  const formData = await req.formData().catch(() => null)
-  if (!formData) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
-
-  const file = formData.get('file')
-  if (!(file instanceof File)) return NextResponse.json({ error: 'No file provided' }, { status: 400 })
-  if (!ALLOWED_TYPES.includes(file.type)) return NextResponse.json({ error: 'Only JPEG, PNG, WebP, or GIF images are accepted' }, { status: 400 })
-  if (file.size > MAX_BYTES) return NextResponse.json({ error: 'File must be under 10 MB' }, { status: 400 })
-
-  const ext = file.name.split('.').pop()?.toLowerCase() ?? 'jpg'
-  const filename = `events/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
-
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
-    return NextResponse.json(
-      { error: 'Image storage not configured. Add a Vercel Blob store to this project in Vercel → Storage → Create Database → Blob.' },
-      { status: 503 },
-    )
+  const body = await req.json().catch(() => null) as HandleUploadBody | null
+  if (!body || (body.type !== 'blob.generate-client-token' && body.type !== 'blob.upload-completed')) {
+    return NextResponse.json({ error: 'Bad request' }, { status: 400 })
   }
 
-  const blob = await put(filename, file, {
-    access: 'public',
-    contentType: file.type,
-  })
+  if (body.type === 'blob.generate-client-token') {
+    const token = req.cookies.get(SESSION_COOKIE)?.value ?? ''
+    if (!await verifySession(token)) {
+      return NextResponse.json({ error: 'Sign in again to upload images.' }, { status: 401 })
+    }
+    if (!process.env.BLOB_READ_WRITE_TOKEN) {
+      return NextResponse.json({ error: STORAGE_ERROR }, { status: 503 })
+    }
+  }
 
-  return NextResponse.json({ url: blob.url })
+  try {
+    const jsonResponse = await handleUpload({
+      body,
+      request: req,
+      onBeforeGenerateToken: async (pathname) => {
+        const token = req.cookies.get(SESSION_COOKIE)?.value ?? ''
+        if (!await verifySession(token)) throw new Error('Unauthorized')
+        if (!PATHNAME.test(pathname)) {
+          throw new Error('Only JPEG, PNG, WebP, or GIF images are accepted')
+        }
+        return {
+          allowedContentTypes: ALLOWED_TYPES,
+          maximumSizeInBytes: MAX_BYTES,
+          addRandomSuffix: true,
+        }
+      },
+    })
+    return NextResponse.json(jsonResponse)
+  } catch (error) {
+    const { message, status } = uploadError(error)
+    return NextResponse.json({ error: message }, { status })
+  }
 }
