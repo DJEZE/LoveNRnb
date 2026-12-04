@@ -1,0 +1,187 @@
+import './env'
+import crypto from 'node:crypto'
+import { after, test } from 'node:test'
+import { getPrisma } from '../../lib/tickets/db'
+import type { EmailSender, OutboundEmail } from '../../lib/tickets/email'
+import type { TicketPayments } from '../../lib/tickets/payments'
+import type { SessionSnapshot } from '../../lib/tickets/stripe-events'
+
+let chain = Promise.resolve()
+
+export function serial(name: string, fn: () => Promise<void>) {
+  test(name, async () => {
+    const run = chain.then(fn, fn)
+    chain = run.then(() => undefined, () => undefined)
+    await run
+  })
+}
+
+after(async () => {
+  await chain
+  await getPrisma().$disconnect()
+})
+
+export async function resetDb() {
+  const url = process.env.DATABASE_URL ?? ''
+  if (!/localhost|127\.0\.0\.1/.test(url)) {
+    throw new Error('Refusing to reset a non-local database.')
+  }
+  await getPrisma().$executeRawUnsafe(`
+    TRUNCATE TABLE
+      ticket_emails,
+      refunds,
+      disputes,
+      tickets,
+      order_items,
+      orders,
+      inventory_holds,
+      ticket_types,
+      webhook_events,
+      events,
+      venues,
+      rate_limit_buckets,
+      ops_counters
+    RESTART IDENTITY CASCADE
+  `)
+}
+
+export async function createTier(input?: {
+  cap?: number
+  priceCents?: number
+  admits?: number
+  maxPerOrder?: number
+  confirmation?: 'unconfirmed' | 'founder_confirmed'
+  status?: 'draft' | 'published'
+  doorsAt?: Date
+  slug?: string
+}) {
+  const prisma = getPrisma()
+  const venue = await prisma.venue.create({
+    data: {
+      name: 'The Example Hall',
+      address: '100 Sample Street',
+      city: 'Houston',
+      state: 'TX',
+      postalCode: '00000',
+      timezone: 'America/Chicago',
+    },
+  })
+  const doorsAt = input?.doorsAt ?? new Date('2099-09-10T02:00:00.000Z')
+  const event = await prisma.event.create({
+    data: {
+      slug: input?.slug ?? `sample-${crypto.randomUUID()}`,
+      name: 'SAMPLE EVENT - not real',
+      status: input?.status ?? 'published',
+      salesMode: 'onsale',
+      venueId: venue.id,
+      startsAt: doorsAt,
+      endsAt: new Date(doorsAt.getTime() + 4 * 60 * 60 * 1000),
+      doorsAt,
+      agePolicy: '18+ event. Sample only.',
+      description: 'Sample Artist and Sample DJ.',
+      confirmation: input?.confirmation ?? 'founder_confirmed',
+      feeMode: 'all_in',
+      isSample: true,
+      publishedAt: new Date(),
+    },
+  })
+  const tier = await prisma.ticketType.create({
+    data: {
+      eventId: event.id,
+      name: 'Sample GA',
+      kind: input?.admits && input.admits > 1 ? 'group_bundle' : 'ga',
+      priceCents: input?.priceCents ?? 2500,
+      inventoryCap: input?.cap ?? 10,
+      admits: input?.admits ?? 1,
+      maxPerOrder: input?.maxPerOrder ?? 8,
+      minPerOrder: 1,
+    },
+  })
+  return { venue, event, tier }
+}
+
+export function fakePayments() {
+  const sessions = new Map<string, { id: string; url: string }>()
+  const refunds: { paymentIntentId: string; idempotencyKey: string }[] = []
+  const refundIds = new Map<string, string>()
+  const payments: TicketPayments = {
+    async createCheckoutSession(input) {
+      const existing = sessions.get(input.idempotencyKey)
+      if (existing) return existing
+      const created = {
+        id: `cs_test_${input.holdId.replace(/[^a-zA-Z0-9]/g, '')}`,
+        url: `https://checkout.stripe.test/${input.holdId}`,
+      }
+      sessions.set(input.idempotencyKey, created)
+      return created
+    },
+    async createMultiCheckoutSession(input) {
+      const existing = sessions.get(input.idempotencyKey)
+      if (existing) return existing
+      const created = {
+        id: `cs_test_multi_${input.idempotencyKey.replace(/[^a-zA-Z0-9]/g, '').slice(0, 20)}`,
+        url: `https://checkout.stripe.test/multi/${input.idempotencyKey}`,
+      }
+      sessions.set(input.idempotencyKey, created)
+      return created
+    },
+    async createRefund(input) {
+      refunds.push(input)
+      const existing = refundIds.get(input.idempotencyKey)
+      if (existing) return { id: existing }
+      const id = `re_${refunds.length}_${input.idempotencyKey.replace(/[^a-zA-Z0-9]/g, '').slice(0, 24)}`
+      refundIds.set(input.idempotencyKey, id)
+      return { id }
+    },
+  }
+  return { payments, sessions, refunds }
+}
+
+export function capturingSender() {
+  const sent: OutboundEmail[] = []
+  let failuresLeft = 0
+  const sender: EmailSender = async (message) => {
+    if (failuresLeft > 0) {
+      failuresLeft -= 1
+      throw new Error('mailbox unavailable')
+    }
+    sent.push(message)
+    return { providerMessageId: `msg_${sent.length}` }
+  }
+  return {
+    sender,
+    sent,
+    failNext(count: number) {
+      failuresLeft = count
+    },
+  }
+}
+
+export function paidSession(hold: {
+  id: string
+  quantity: number
+  unitPriceCents: number
+  stripeCheckoutSessionId: string | null
+}, amount = hold.quantity * hold.unitPriceCents): SessionSnapshot {
+  if (!hold.stripeCheckoutSessionId) throw new Error('Hold has no Checkout session')
+  return {
+    id: hold.stripeCheckoutSessionId,
+    payment_status: 'paid',
+    amount_total: amount,
+    currency: 'usd',
+    payment_intent: `pi_${hold.id}`,
+    metadata: { hold_id: hold.id },
+  }
+}
+
+export async function buyer(index: number, tierId: string, payments: TicketPayments, quantity = 1) {
+  const { createTicketCheckout } = await import('../../lib/tickets/checkout')
+  return createTicketCheckout({
+    ticketTypeId: tierId,
+    quantity,
+    name: `Buyer ${index}`,
+    email: `buyer${index}@example.com`,
+    idempotencyKey: `buyer-${index}-${crypto.randomUUID()}`,
+    rateSubject: `ip-${index}-${crypto.randomUUID()}`,
+  }, { payments })
+}

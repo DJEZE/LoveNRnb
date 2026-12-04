@@ -1,0 +1,412 @@
+// Phase 1 ticketing. Money is integer cents. Times are UTC.
+//
+// Phase 5 (the feed) is not built here. Venue.id and Event.id are cuid
+// strings so a later Post, Media, or Comment row can reference them.
+// A future Artist.id is the same string type; this schema does not store
+// artist records or artist media. hero_image_url is a plain URL, not a
+// blob or a storage-vendor type, so a Media table can take over later.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum EventStatus {
+  draft
+  published
+  registration_only
+  cancelled
+  postponed
+}
+
+enum SalesMode {
+  onsale
+  registration_only
+  off
+}
+
+enum EventConfirmation {
+  unconfirmed
+  founder_confirmed
+}
+
+enum FeeMode {
+  all_in
+  added_at_checkout
+}
+
+enum TicketKind {
+  ga
+  ga_plus
+  vip
+  early_bird
+  door
+  comp
+  staff
+  group_bundle
+  add_on
+}
+
+enum TicketVisibility {
+  public
+  hidden
+  access_code
+}
+
+enum HoldStatus {
+  active
+  converted
+  released
+  expired
+}
+
+enum OrderStatus {
+  pending
+  paid
+  failed
+  refunded
+  partially_refunded
+  disputed
+  cancelled
+}
+
+enum TicketStatus {
+  issued
+  transferred
+  void
+  refunded
+  checked_in
+}
+
+enum EmailKind {
+  tickets
+  apology
+}
+
+enum EmailStatus {
+  pending
+  sending
+  sent
+  failed
+}
+
+model Venue {
+  id            String   @id @default(cuid())
+  name          String
+  address       String
+  city          String
+  state         String
+  postalCode    String   @map("postal_code")
+  timezone      String
+  internalNotes String?  @map("internal_notes")
+  createdAt     DateTime @default(now()) @map("created_at")
+  events        Event[]
+
+  @@map("venues")
+}
+
+model Event {
+  id                 String             @id @default(cuid())
+  slug               String             @unique
+  name               String
+  status             EventStatus
+  salesMode          SalesMode          @map("sales_mode")
+  venueId            String             @map("venue_id")
+  venue              Venue              @relation(fields: [venueId], references: [id])
+  startsAt           DateTime           @map("starts_at")
+  endsAt             DateTime?          @map("ends_at")
+  doorsAt            DateTime           @map("doors_at")
+  agePolicy          String             @map("age_policy")
+  description        String
+  dresscode          String?            @map("dress_code")
+  termsAndConditions String?            @map("terms_and_conditions")
+  admissionCap       Int?               @map("admission_cap")
+  /// Public flyer image URL. Separate from heroImageUrl.
+  flyerUrl           String?            @map("flyer_url")
+  /// Public hero image address. A URL string, not a file blob.
+  heroImageUrl       String?            @map("hero_image_url")
+  confirmation       EventConfirmation
+  feeMode            FeeMode            @default(all_in) @map("fee_mode")
+  isSample           Boolean            @default(false) @map("is_sample")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+  publishedAt        DateTime?          @map("published_at")
+  ticketTypes        TicketType[]
+  orders             Order[]
+  tickets            Ticket[]
+  promoCodes         PromoCode[]
+
+  @@index([status, confirmation])
+  @@map("events")
+}
+
+model TicketType {
+  id                   String           @id @default(cuid())
+  eventId              String           @map("event_id")
+  event                Event            @relation(fields: [eventId], references: [id])
+  name                 String
+  description          String?
+  kind                 TicketKind
+  priceCents           Int              @map("price_cents")
+  currency             String           @default("usd")
+  inventoryCap         Int              @map("inventory_cap")
+  admits               Int
+  soldCount            Int              @default(0) @map("sold_count")
+  saleStartsAt         DateTime?        @map("sale_starts_at")
+  saleEndsAt           DateTime?        @map("sale_ends_at")
+  minPerOrder          Int              @default(1) @map("min_per_order")
+  maxPerOrder          Int              @map("max_per_order")
+  presaleOnly          Boolean          @default(false) @map("presale_only")
+  isActive             Boolean          @default(true) @map("is_active")
+  sortOrder            Int              @default(0) @map("sort_order")
+  visibility           TicketVisibility @default(public)
+  accessCode           String?          @map("access_code")
+  scheduledReleaseAt   DateTime?        @map("scheduled_release_at")
+  releasesAfterTypeId  String?          @map("releases_after_type_id")
+  promoCodeEligible    Boolean          @default(true) @map("promo_code_eligible")
+  holds                InventoryHold[]
+  orderItems           OrderItem[]
+  tickets              Ticket[]
+
+  @@index([eventId])
+  @@map("ticket_types")
+}
+
+model InventoryHold {
+  id                      String     @id @default(cuid())
+  ticketTypeId            String     @map("ticket_type_id")
+  ticketType              TicketType @relation(fields: [ticketTypeId], references: [id])
+  quantity                Int
+  admits                  Int
+  admissions              Int
+  unitPriceCents          Int        @map("unit_price_cents")
+  status                  HoldStatus @default(active)
+  expiresAt               DateTime   @map("expires_at")
+  graceUntil              DateTime   @map("grace_until")
+  expiryReceivedAt        DateTime?  @map("expiry_received_at")
+  stripeCheckoutSessionId String?    @map("stripe_checkout_session_id")
+  checkoutUrl             String?    @map("checkout_url")
+  idempotencyKey          String     @unique @map("idempotency_key")
+  integrationSuffix       String     @map("integration_suffix")
+  buyerEmail              String     @map("buyer_email")
+  buyerName               String     @map("buyer_name")
+  buyerPhone              String?    @map("buyer_phone")
+  createdAt               DateTime   @default(now()) @map("created_at")
+
+  @@index([stripeCheckoutSessionId])
+  @@index([ticketTypeId, status, graceUntil])
+  @@map("inventory_holds")
+}
+
+model Order {
+  id                      String      @id @default(cuid())
+  publicNumber            String      @unique @map("public_number")
+  eventId                 String      @map("event_id")
+  event                   Event       @relation(fields: [eventId], references: [id])
+  buyerUserId             String?     @map("buyer_user_id")
+  email                   String
+  name                    String
+  phone                   String?
+  status                  OrderStatus
+  failureReason           String?     @map("failure_reason")
+  faceCents               Int         @map("face_cents")
+  buyerFeeCents           Int         @default(0) @map("buyer_fee_cents")
+  discountCents           Int         @default(0) @map("discount_cents")
+  taxCents                Int         @default(0) @map("tax_cents")
+  totalCents              Int         @map("total_cents")
+  stripeFeeCents          Int?        @map("stripe_fee_cents")
+  stripeCheckoutSessionId String      @unique @map("stripe_checkout_session_id")
+  stripePaymentIntentId   String?     @unique @map("stripe_payment_intent_id")
+  stripeChargeId          String?     @unique @map("stripe_charge_id")
+  promoCodeId             String?     @map("promo_code_id")
+  holdId                  String?     @unique @map("hold_id")
+  paidAt                  DateTime?   @map("paid_at")
+  createdAt               DateTime    @default(now()) @map("created_at")
+  items                   OrderItem[]
+  tickets                 Ticket[]
+  refunds                 Refund[]
+  disputes                Dispute[]
+  emails                  TicketEmail[]
+
+  @@index([eventId])
+  @@index([email])
+  @@map("orders")
+}
+
+model OrderItem {
+  id             String     @id @default(cuid())
+  orderId        String     @map("order_id")
+  order          Order      @relation(fields: [orderId], references: [id])
+  ticketTypeId   String     @map("ticket_type_id")
+  ticketType     TicketType @relation(fields: [ticketTypeId], references: [id])
+  quantity       Int
+  admits         Int
+  unitPriceCents Int        @map("unit_price_cents")
+  lineTotalCents Int        @map("line_total_cents")
+  tickets        Ticket[]
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+model Ticket {
+  id              String       @id @default(cuid())
+  eventId         String       @map("event_id")
+  event           Event        @relation(fields: [eventId], references: [id])
+  orderId         String       @map("order_id")
+  order           Order        @relation(fields: [orderId], references: [id])
+  orderItemId     String       @map("order_item_id")
+  orderItem       OrderItem    @relation(fields: [orderItemId], references: [id])
+  ticketTypeId    String       @map("ticket_type_id")
+  ticketType      TicketType   @relation(fields: [ticketTypeId], references: [id])
+  ownerEmail      String       @map("owner_email")
+  ownerName       String       @map("owner_name")
+  ownerUserId     String?      @map("owner_user_id")
+  status          TicketStatus @default(issued)
+  tokenVersion    Int          @default(1) @map("token_version")
+  applePassSerial String?      @map("apple_pass_serial")
+  googlePassId    String?      @map("google_pass_id")
+  issuedAt        DateTime     @default(now()) @map("issued_at")
+  voidedAt        DateTime?    @map("voided_at")
+  voidReason      String?      @map("void_reason")
+  checkedInAt     DateTime?    @map("checked_in_at")
+  checkedInBy     String?      @map("checked_in_by")
+
+  @@index([orderId])
+  @@index([eventId, status])
+  @@map("tickets")
+}
+
+model PromoCode {
+  id            String    @id @default(cuid())
+  eventId       String    @map("event_id")
+  event         Event     @relation(fields: [eventId], references: [id])
+  code          String
+  discountType  String    @map("discount_type")
+  discountValue Int       @map("discount_value")
+  maxUses       Int?      @map("max_uses")
+  usedCount     Int       @default(0) @map("used_count")
+  isActive      Boolean   @default(true) @map("is_active")
+  startsAt      DateTime? @map("starts_at")
+  expiresAt     DateTime? @map("expires_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@unique([eventId, code])
+  @@map("promo_codes")
+}
+
+model AdminUser {
+  id           String         @id @default(cuid())
+  email        String         @unique
+  passwordHash String         @map("password_hash")
+  role         String         @default("admin")
+  isActive     Boolean        @default(true) @map("is_active")
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+  sessions     AdminSession[]
+
+  @@map("admin_users")
+}
+
+model AdminSession {
+  id          String    @id @default(cuid())
+  token       String    @unique
+  adminUserId String    @map("admin_user_id")
+  adminUser   AdminUser @relation(fields: [adminUserId], references: [id])
+  expiresAt   DateTime  @map("expires_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([token])
+  @@map("admin_sessions")
+}
+
+model WebhookEvent {
+  id          String    @id @default(cuid())
+  provider    String
+  eventId     String    @unique @map("event_id")
+  eventType   String    @map("event_type")
+  processedAt DateTime? @map("processed_at")
+  error       String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@map("webhook_events")
+}
+
+model Refund {
+  id             String   @id @default(cuid())
+  orderId        String   @map("order_id")
+  order          Order    @relation(fields: [orderId], references: [id])
+  stripeRefundId String   @unique @map("stripe_refund_id")
+  amountCents    Int      @map("amount_cents")
+  ticketIds      String[] @map("ticket_ids")
+  reason         String
+  source         String
+  createdBy      String?  @map("created_by")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([orderId])
+  @@map("refunds")
+}
+
+model Dispute {
+  id                String    @id @default(cuid())
+  orderId           String    @map("order_id")
+  order             Order     @relation(fields: [orderId], references: [id])
+  stripeDisputeId   String    @unique @map("stripe_dispute_id")
+  amountCents       Int       @map("amount_cents")
+  reason            String
+  status            String
+  evidenceDueAt     DateTime? @map("evidence_due_at")
+  outcome           String?
+  ticketIds         String[]  @map("ticket_ids")
+  inventoryReturned Boolean   @default(false) @map("inventory_returned")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  @@index([orderId])
+  @@map("disputes")
+}
+
+model TicketEmail {
+  id                String      @id @default(cuid())
+  orderId           String      @map("order_id")
+  order             Order       @relation(fields: [orderId], references: [id])
+  kind              EmailKind
+  status            EmailStatus @default(pending)
+  attempts          Int         @default(0)
+  lastError         String?     @map("last_error")
+  nextAttemptAt     DateTime    @default(now()) @map("next_attempt_at")
+  sentAt            DateTime?   @map("sent_at")
+  providerMessageId String?     @map("provider_message_id")
+  createdAt         DateTime    @default(now()) @map("created_at")
+  updatedAt         DateTime    @updatedAt @map("updated_at")
+
+  @@index([status, nextAttemptAt])
+  @@index([orderId])
+  @@map("ticket_emails")
+}
+
+model RateLimitBucket {
+  id          String   @id @default(cuid())
+  route       String
+  subject     String
+  windowStart DateTime @map("window_start")
+  count       Int      @default(0)
+
+  @@unique([route, subject, windowStart])
+  @@index([windowStart])
+  @@map("rate_limit_buckets")
+}
+
+model OpsCounter {
+  key       String   @id
+  count     Int      @default(0)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("ops_counters")
+}

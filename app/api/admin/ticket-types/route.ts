@@ -1,0 +1,48 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
+import { getPrisma } from '@/lib/tickets/db'
+
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+
+export async function POST(req: NextRequest) {
+  const token = req.cookies.get(SESSION_COOKIE)?.value ?? ''
+  if (!await verifySession(token)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const body = await req.json().catch(() => null) as Record<string, unknown> | null
+  if (!body) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
+
+  const required = ['eventId', 'name', 'kind', 'priceCents', 'inventoryCap', 'admits', 'maxPerOrder']
+  for (const key of required) {
+    if (body[key] === undefined || body[key] === null || body[key] === '') {
+      return NextResponse.json({ error: `${key} is required` }, { status: 400 })
+    }
+  }
+
+  const ticketType = await getPrisma().ticketType.create({
+    data: {
+      eventId: String(body.eventId),
+      name: String(body.name).trim(),
+      description: body.description ? String(body.description).trim() : null,
+      kind: body.kind as never,
+      priceCents: Number(body.priceCents),
+      currency: body.currency ? String(body.currency) : 'usd',
+      inventoryCap: Number(body.inventoryCap),
+      admits: Number(body.admits),
+      minPerOrder: body.minPerOrder ? Number(body.minPerOrder) : 1,
+      maxPerOrder: Number(body.maxPerOrder),
+      saleStartsAt: body.saleStartsAt ? new Date(String(body.saleStartsAt)) : null,
+      saleEndsAt: body.saleEndsAt ? new Date(String(body.saleEndsAt)) : null,
+      presaleOnly: Boolean(body.presaleOnly),
+      isActive: body.isActive !== false,
+      sortOrder: body.sortOrder ? Number(body.sortOrder) : 0,
+      visibility: (body.visibility as never) ?? 'public',
+      accessCode: body.accessCode ? String(body.accessCode).trim() : null,
+      scheduledReleaseAt: body.scheduledReleaseAt ? new Date(String(body.scheduledReleaseAt)) : null,
+      releasesAfterTypeId: body.releasesAfterTypeId ? String(body.releasesAfterTypeId) : null,
+      promoCodeEligible: body.promoCodeEligible !== false,
+    },
+  })
+
+  return NextResponse.json(ticketType, { status: 201 })
+}

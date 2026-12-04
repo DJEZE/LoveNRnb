@@ -1,0 +1,417 @@
+import type { SessionSnapshot } from './stripe-events'
+import type { EmailSender } from './email'
+import { ensureTicketEmail } from './email'
+import { getPrisma, isCapViolation, isUniqueConflict, type Tx } from './db'
+import { heldAdmissions, lockTicketType, releaseSignaledHolds } from './inventory'
+import type { TicketPayments } from './payments'
+import { completeOversellRefund } from './refunds'
+
+type FulfillKind = 'unpaid' | 'ignored' | 'issued' | 'oversell'
+
+async function nextPublicNumber(tx: Tx, sample: boolean): Promise<string> {
+  const rows = await tx.$queryRaw<{ n: string }[]>`
+    SELECT nextval('order_public_number_seq')::text AS n
+  `
+  return `${sample ? 'SAMPLE' : 'LNR'}-${rows[0].n}`
+}
+
+async function findHold(session: SessionSnapshot) {
+  const prisma = getPrisma()
+  const bySession = await prisma.inventoryHold.findFirst({
+    where: { stripeCheckoutSessionId: session.id },
+  })
+  if (bySession) return bySession
+  const holdId = session.metadata.hold_id
+  if (!holdId) return null
+  return prisma.inventoryHold.findUnique({ where: { id: holdId } })
+}
+
+export async function expireCheckoutSession(session: SessionSnapshot): Promise<void> {
+  const hold = await findHold(session)
+  if (!hold) {
+    console.log(JSON.stringify({
+      level: 'info',
+      msg: 'ticket_hold_expiry_unknown',
+      sessionId: session.id,
+    }))
+    return
+  }
+  const prisma = getPrisma()
+  await prisma.$transaction(async (tx) => {
+    await lockTicketType(tx, hold.ticketTypeId)
+    if (!hold.stripeCheckoutSessionId) {
+      const clash = await tx.inventoryHold.findFirst({ where: { stripeCheckoutSessionId: session.id } })
+      if (!clash) {
+        await tx.inventoryHold.update({
+          where: { id: hold.id },
+          data: { stripeCheckoutSessionId: session.id },
+        })
+      }
+    }
+    await tx.inventoryHold.updateMany({
+      where: { id: hold.id, status: 'active', expiryReceivedAt: null },
+      data: { expiryReceivedAt: new Date() },
+    })
+    await releaseSignaledHolds(tx, hold.ticketTypeId)
+  })
+}
+
+export async function fulfillPaidSession(
+  session: SessionSnapshot,
+  deps: { payments: TicketPayments; sender: EmailSender },
+): Promise<{ kind: FulfillKind; orderId?: string }> {
+  if (session.payment_status !== 'paid') return { kind: 'unpaid' }
+  const hold = await findHold(session)
+  if (!hold) {
+    if (!session.metadata.hold_id) return { kind: 'ignored' }
+    throw new Error(`Paid checkout ${session.id} names hold ${session.metadata.hold_id}, which does not exist`)
+  }
+  if (!session.payment_intent) {
+    throw new Error(`Paid checkout ${session.id} has no payment intent`)
+  }
+  const expected = hold.quantity * hold.unitPriceCents
+  if (session.amount_total !== expected || (session.currency ?? '').toLowerCase() !== 'usd') {
+    throw new Error(
+      `Checkout ${session.id} amount ${session.amount_total} ${session.currency} does not match the held price ${expected} usd`,
+    )
+  }
+
+  const prisma = getPrisma()
+  let result: { kind: 'issued' | 'oversell'; orderId: string }
+  try {
+    result = await prisma.$transaction(async (tx) => {
+      const existing = await tx.order.findUnique({ where: { stripeCheckoutSessionId: session.id } })
+      if (existing) {
+        return {
+          kind: existing.failureReason === 'sold_out_at_payment' ? 'oversell' as const : 'issued' as const,
+          orderId: existing.id,
+        }
+      }
+      await lockTicketType(tx, hold.ticketTypeId)
+      await releaseSignaledHolds(tx, hold.ticketTypeId)
+      const tier = await tx.ticketType.findUniqueOrThrow({
+        where: { id: hold.ticketTypeId },
+        include: { event: true },
+      })
+      const others = await heldAdmissions(tx, tier.id, hold.id)
+      const freshHold = await tx.inventoryHold.findUniqueOrThrow({ where: { id: hold.id } })
+      // `others` excludes this hold, so an active hold still has its seats available.
+      const remaining = tier.inventoryCap - tier.soldCount - others
+      const face = hold.quantity * hold.unitPriceCents
+      if (remaining < hold.admissions) {
+        const order = await tx.order.create({
+          data: {
+            publicNumber: await nextPublicNumber(tx, tier.event.isSample),
+            eventId: tier.eventId,
+            email: hold.buyerEmail,
+            name: hold.buyerName,
+            phone: hold.buyerPhone,
+            status: 'cancelled',
+            failureReason: 'sold_out_at_payment',
+            faceCents: face,
+            buyerFeeCents: 0,
+            discountCents: 0,
+            taxCents: 0,
+            totalCents: face,
+            stripeCheckoutSessionId: session.id,
+            stripePaymentIntentId: session.payment_intent,
+            holdId: hold.id,
+            paidAt: new Date(),
+          },
+        })
+        if (freshHold.status === 'active') {
+          await tx.inventoryHold.update({ where: { id: hold.id }, data: { status: 'released' } })
+        }
+        return { kind: 'oversell' as const, orderId: order.id }
+      }
+
+      await tx.$executeRaw`
+        UPDATE ticket_types
+        SET sold_count = sold_count + ${hold.admissions}
+        WHERE id = ${tier.id}
+      `
+      const order = await tx.order.create({
+        data: {
+          publicNumber: await nextPublicNumber(tx, tier.event.isSample),
+          eventId: tier.eventId,
+          email: hold.buyerEmail,
+          name: hold.buyerName,
+          phone: hold.buyerPhone,
+          status: 'paid',
+          faceCents: face,
+          buyerFeeCents: 0,
+          discountCents: 0,
+          taxCents: 0,
+          totalCents: face,
+          stripeCheckoutSessionId: session.id,
+          stripePaymentIntentId: session.payment_intent,
+          holdId: hold.id,
+          paidAt: new Date(),
+        },
+      })
+      const item = await tx.orderItem.create({
+        data: {
+          orderId: order.id,
+          ticketTypeId: tier.id,
+          quantity: hold.quantity,
+          admits: hold.admits,
+          unitPriceCents: hold.unitPriceCents,
+          lineTotalCents: face,
+        },
+      })
+      const count = hold.quantity * hold.admits
+      if (count > 0) {
+        await tx.ticket.createMany({
+          data: Array.from({ length: count }, () => ({
+            eventId: tier.eventId,
+            orderId: order.id,
+            orderItemId: item.id,
+            ticketTypeId: tier.id,
+            ownerEmail: hold.buyerEmail,
+            ownerName: hold.buyerName,
+            status: 'issued' as const,
+            tokenVersion: 1,
+          })),
+        })
+      }
+      await tx.ticketEmail.create({
+        data: {
+          orderId: order.id,
+          kind: 'tickets',
+          status: 'pending',
+          nextAttemptAt: new Date(),
+        },
+      })
+      await tx.inventoryHold.update({
+        where: { id: hold.id },
+        data: {
+          status: 'converted',
+          stripeCheckoutSessionId: freshHold.stripeCheckoutSessionId ?? session.id,
+        },
+      })
+      return { kind: 'issued' as const, orderId: order.id }
+    }, { timeout: 20_000, maxWait: 10_000 })
+  } catch (error) {
+    if (isUniqueConflict(error)) {
+      const existing = await prisma.order.findUnique({ where: { stripeCheckoutSessionId: session.id } })
+      if (!existing) throw error
+      result = {
+        kind: existing.failureReason === 'sold_out_at_payment' ? 'oversell' : 'issued',
+        orderId: existing.id,
+      }
+    } else if (isCapViolation(error)) {
+      result = await recordOversellAfterCap(session, hold.id)
+    } else {
+      throw error
+    }
+  }
+
+  if (result.kind === 'oversell') {
+    await completeOversellRefund(result.orderId, deps.payments, deps.sender)
+  } else {
+    await ensureTicketEmail(result.orderId, 'tickets', deps.sender)
+  }
+  return result
+}
+
+export async function fulfillMultiTierSession(
+  session: SessionSnapshot,
+  deps: { payments: TicketPayments; sender: EmailSender },
+): Promise<{ kind: FulfillKind; orderId?: string }> {
+  if (session.payment_status !== 'paid') return { kind: 'unpaid' }
+  const holdIds = (session.metadata.hold_ids ?? '').split(',').map((s) => s.trim()).filter(Boolean)
+  if (holdIds.length === 0) return { kind: 'ignored' }
+  if (!session.payment_intent) {
+    throw new Error(`Paid multi-tier checkout ${session.id} has no payment intent`)
+  }
+
+  const prisma = getPrisma()
+  const holds = await prisma.inventoryHold.findMany({
+    where: { id: { in: holdIds } },
+    include: { ticketType: { include: { event: true } } },
+  })
+  if (holds.length === 0) {
+    throw new Error(`Paid multi-tier checkout ${session.id} names holds ${holdIds.join(',')} which do not exist`)
+  }
+
+  const expectedTotal = holds.reduce((sum, h) => sum + h.quantity * h.unitPriceCents, 0)
+  if (session.amount_total !== expectedTotal || (session.currency ?? '').toLowerCase() !== 'usd') {
+    throw new Error(
+      `Checkout ${session.id} amount ${session.amount_total} ${session.currency} does not match expected ${expectedTotal} usd`,
+    )
+  }
+
+  const event = holds[0].ticketType.event
+  let result: { kind: 'issued' | 'oversell'; orderId: string }
+
+  try {
+    result = await prisma.$transaction(async (tx) => {
+      const existing = await tx.order.findUnique({ where: { stripeCheckoutSessionId: session.id } })
+      if (existing) {
+        return {
+          kind: existing.failureReason === 'sold_out_at_payment' ? 'oversell' as const : 'issued' as const,
+          orderId: existing.id,
+        }
+      }
+
+      // Lock all ticket types in a consistent order to avoid deadlocks
+      const tierIds = Array.from(new Set(holds.map((h) => h.ticketTypeId))).sort()
+      for (const tierId of tierIds) {
+        await lockTicketType(tx, tierId)
+        await releaseSignaledHolds(tx, tierId)
+      }
+
+      // Check capacity for every hold
+      for (const hold of holds) {
+        const tier = await tx.ticketType.findUniqueOrThrow({ where: { id: hold.ticketTypeId } })
+        const others = await heldAdmissions(tx, tier.id, hold.id)
+        const remaining = tier.inventoryCap - tier.soldCount - others
+        if (remaining < hold.admissions) {
+          const order = await tx.order.create({
+            data: {
+              publicNumber: await nextPublicNumber(tx, event.isSample),
+              eventId: event.id,
+              email: holds[0].buyerEmail,
+              name: holds[0].buyerName,
+              phone: holds[0].buyerPhone,
+              status: 'cancelled',
+              failureReason: 'sold_out_at_payment',
+              faceCents: expectedTotal,
+              buyerFeeCents: 0,
+              discountCents: 0,
+              taxCents: 0,
+              totalCents: expectedTotal,
+              stripeCheckoutSessionId: session.id,
+              stripePaymentIntentId: session.payment_intent,
+              holdId: null,
+              paidAt: new Date(),
+            },
+          })
+          for (const h of holds) {
+            if (h.status === 'active') {
+              await tx.inventoryHold.update({ where: { id: h.id }, data: { status: 'released' } })
+            }
+          }
+          return { kind: 'oversell' as const, orderId: order.id }
+        }
+      }
+
+      // All tiers have capacity — issue tickets
+      for (const hold of holds) {
+        await tx.$executeRaw`
+          UPDATE ticket_types SET sold_count = sold_count + ${hold.admissions} WHERE id = ${hold.ticketTypeId}
+        `
+      }
+
+      const order = await tx.order.create({
+        data: {
+          publicNumber: await nextPublicNumber(tx, event.isSample),
+          eventId: event.id,
+          email: holds[0].buyerEmail,
+          name: holds[0].buyerName,
+          phone: holds[0].buyerPhone,
+          status: 'paid',
+          faceCents: expectedTotal,
+          buyerFeeCents: 0,
+          discountCents: 0,
+          taxCents: 0,
+          totalCents: expectedTotal,
+          stripeCheckoutSessionId: session.id,
+          stripePaymentIntentId: session.payment_intent,
+          holdId: null,
+          paidAt: new Date(),
+        },
+      })
+
+      for (const hold of holds) {
+        const face = hold.quantity * hold.unitPriceCents
+        const item = await tx.orderItem.create({
+          data: {
+            orderId: order.id,
+            ticketTypeId: hold.ticketTypeId,
+            quantity: hold.quantity,
+            admits: hold.admits,
+            unitPriceCents: hold.unitPriceCents,
+            lineTotalCents: face,
+          },
+        })
+        const count = hold.quantity * hold.admits
+        if (count > 0) {
+          await tx.ticket.createMany({
+            data: Array.from({ length: count }, () => ({
+              eventId: event.id,
+              orderId: order.id,
+              orderItemId: item.id,
+              ticketTypeId: hold.ticketTypeId,
+              ownerEmail: holds[0].buyerEmail,
+              ownerName: holds[0].buyerName,
+              status: 'issued' as const,
+              tokenVersion: 1,
+            })),
+          })
+        }
+        await tx.inventoryHold.update({
+          where: { id: hold.id },
+          data: { status: 'converted', stripeCheckoutSessionId: session.id },
+        })
+      }
+
+      await tx.ticketEmail.create({
+        data: { orderId: order.id, kind: 'tickets', status: 'pending', nextAttemptAt: new Date() },
+      })
+      return { kind: 'issued' as const, orderId: order.id }
+    }, { timeout: 20_000, maxWait: 10_000 })
+  } catch (error) {
+    if (isUniqueConflict(error)) {
+      const existing = await prisma.order.findUnique({ where: { stripeCheckoutSessionId: session.id } })
+      if (!existing) throw error
+      result = {
+        kind: existing.failureReason === 'sold_out_at_payment' ? 'oversell' : 'issued',
+        orderId: existing.id,
+      }
+    } else {
+      throw error
+    }
+  }
+
+  if (result.kind === 'oversell') {
+    await completeOversellRefund(result.orderId, deps.payments, deps.sender)
+  } else {
+    await ensureTicketEmail(result.orderId, 'tickets', deps.sender)
+  }
+  return result
+}
+
+async function recordOversellAfterCap(session: SessionSnapshot, holdId: string) {
+  const prisma = getPrisma()
+  const existing = await prisma.order.findUnique({ where: { stripeCheckoutSessionId: session.id } })
+  if (existing) {
+    return {
+      kind: existing.failureReason === 'sold_out_at_payment' ? 'oversell' as const : 'issued' as const,
+      orderId: existing.id,
+    }
+  }
+  const hold = await prisma.inventoryHold.findUniqueOrThrow({ where: { id: holdId }, include: { ticketType: { include: { event: true } } } })
+  const face = hold.quantity * hold.unitPriceCents
+  const order = await prisma.order.create({
+    data: {
+      publicNumber: await prisma.$transaction((tx) => nextPublicNumber(tx, hold.ticketType.event.isSample)),
+      eventId: hold.ticketType.eventId,
+      email: hold.buyerEmail,
+      name: hold.buyerName,
+      phone: hold.buyerPhone,
+      status: 'cancelled',
+      failureReason: 'sold_out_at_payment',
+      faceCents: face,
+      buyerFeeCents: 0,
+      discountCents: 0,
+      taxCents: 0,
+      totalCents: face,
+      stripeCheckoutSessionId: session.id,
+      stripePaymentIntentId: session.payment_intent,
+      holdId: hold.id,
+      paidAt: new Date(),
+    },
+  })
+  return { kind: 'oversell' as const, orderId: order.id }
+}

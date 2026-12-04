@@ -1,10 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
-import { validateCartItems } from '@/lib/shop'
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY ?? '', {
-  apiVersion: '2024-06-20',
-})
+import { getStripe, validateCartItems } from '@/lib/shop'
 
 interface CartItemPayload {
   priceId: string
@@ -20,6 +16,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    const stripe = getStripe()
     const { items, discountCode } = await req.json() as {
       items: CartItemPayload[]
       discountCode?: string
