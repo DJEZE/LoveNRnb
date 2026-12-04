@@ -4,6 +4,7 @@ import { BadgeCheck } from 'lucide-react'
 import { Footer } from '@/components/Footer'
 import { AboutBlock } from '@/components/event/AboutBlock'
 import { EventLineup } from '@/components/event/EventLineup'
+import { EventSpotifySong } from '@/components/event/EventSpotifySong'
 import { AddToCalendarButton } from '@/components/event/AddToCalendarButton'
 import { EventActions } from '@/components/event/EventActions'
 import { EventTopBar } from '@/components/event/EventTopBar'
@@ -134,6 +135,8 @@ export default async function EventPage({
             <div className="mt-8 border-t border-white/10 pt-8">
               <AboutBlock text={event.description} />
             </div>
+
+            <EventSpotifySong trackUrl={event.spotifyTrackUrl} />
 
             <EventLineup performers={event.lineup} />
 

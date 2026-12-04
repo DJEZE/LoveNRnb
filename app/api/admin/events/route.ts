@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
 import { optionalText } from '@/lib/admin/tickets'
 import { formatAgePolicy, parseAgeMinimum } from '@/lib/tickets/age'
+import { parseSpotifyTrackUrl } from '@/lib/spotify'
 import { getPrisma } from '@/lib/tickets/db'
 
 export const runtime = 'nodejs'
@@ -47,6 +48,8 @@ export async function POST(req: NextRequest) {
   }
   const age = parseAgeMinimum(body.ageMinimum ?? body.agePolicy)
   if (!age) return NextResponse.json({ error: 'Age must be 18+ or 21+.' }, { status: 400 })
+  const spotify = parseSpotifyTrackUrl('spotifyTrackUrl' in body ? body.spotifyTrackUrl : null)
+  if (!spotify.ok) return NextResponse.json({ error: spotify.error }, { status: 400 })
 
   const event = await getPrisma().event.create({
     data: {
@@ -64,6 +67,7 @@ export async function POST(req: NextRequest) {
       admissionCap: body.admissionCap ? Number(body.admissionCap) : null,
       flyerUrl: body.flyerUrl ? String(body.flyerUrl).trim() : null,
       heroImageUrl: body.heroImageUrl ? String(body.heroImageUrl).trim() : null,
+      spotifyTrackUrl: spotify.url,
       status: body.status as never,
       salesMode: body.salesMode as never,
       confirmation: 'unconfirmed',

@@ -138,6 +138,8 @@ model Event {
   flyerUrl           String?            @map("flyer_url")
   /// Public hero image address. A URL string, not a file blob.
   heroImageUrl       String?            @map("hero_image_url")
+  /// Canonical Spotify track (https://open.spotify.com/track/<id>). Empty when the event has no song.
+  spotifyTrackUrl    String?            @map("spotify_track_url")
   confirmation       EventConfirmation
   feeMode            FeeMode            @default(all_in) @map("fee_mode")
   isSample           Boolean            @default(false) @map("is_sample")
