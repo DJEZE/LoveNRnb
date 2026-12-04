@@ -5,7 +5,22 @@ import { useRouter } from 'next/navigation'
 import { MultiImageUpload } from '@/components/admin/MultiImageUpload'
 import { DEFAULT_TICKET_KIND, TICKET_KIND_LABELS, TICKET_KINDS, type TicketKindName } from '@/lib/admin/tickets'
 import { AgeChoice } from '@/components/admin/AgeChoice'
+import { AddressSuggest } from '@/components/admin/AddressSuggest'
+import type { PlaceAddress } from '@/lib/places'
 import { formatAgePolicy, type AgeMinimum } from '@/lib/tickets/age'
+
+function timezoneForState(state: string): string | null {
+  const code = state.trim().toUpperCase()
+  const eastern = ['CT', 'DE', 'DC', 'FL', 'GA', 'ME', 'MD', 'MA', 'NH', 'NJ', 'NY', 'NC', 'OH', 'PA', 'RI', 'SC', 'VT', 'VA', 'WV']
+  const central = ['AL', 'AR', 'IL', 'IA', 'KS', 'KY', 'LA', 'MN', 'MS', 'MO', 'OK', 'TN', 'TX', 'WI']
+  const mountain = ['AZ', 'CO', 'ID', 'MT', 'NM', 'UT', 'WY']
+  const pacific = ['CA', 'NV', 'OR', 'WA']
+  if (eastern.includes(code)) return 'America/New_York'
+  if (central.includes(code)) return 'America/Chicago'
+  if (mountain.includes(code)) return 'America/Denver'
+  if (pacific.includes(code)) return 'America/Los_Angeles'
+  return null
+}
 
 type DraftGroup = { id: string; name: string }
 type Tier = { id: string; name: string; price: string; cap: string; kind: TicketKindName; groupId: string }
@@ -314,15 +329,18 @@ export default function NewEventPage() {
             </label>
             <label className="block px-4 py-3" htmlFor="venue-address">
               <span className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 mb-1">Street address *</span>
-              <input
-                id="venue-address"
-                type="text"
-                required
+              <AddressSuggest
                 value={venueAddress}
-                onChange={(e) => setVenueAddress(e.target.value)}
-                placeholder="100 Sample Street"
-                autoComplete="street-address"
-                className="w-full bg-transparent text-white text-sm focus:outline-none placeholder-zinc-600"
+                onChange={setVenueAddress}
+                onPick={(place: PlaceAddress) => {
+                  if (place.address) setVenueAddress(place.address)
+                  if (place.city) setVenueCity(place.city)
+                  if (place.state) setVenueState(place.state)
+                  if (place.postalCode) setVenuePostalCode(place.postalCode)
+                  if (place.name) setVenueName((current) => current.trim() ? current : place.name)
+                  const zone = timezoneForState(place.state)
+                  if (zone) setVenueTimezone(zone)
+                }}
               />
             </label>
             <div className="px-4 py-3.5">
