@@ -93,9 +93,24 @@ serial('venue address and ZIP are required, blank tier descriptions are kept, an
     feeMode: 'all_in',
   }))
   assert.equal(eventRes.status, 201)
-  const event = await eventRes.json() as { id: string; confirmation: string; description: string }
+  const event = await eventRes.json() as { id: string; confirmation: string; description: string; ageMinimum: number; agePolicy: string }
   assert.equal(event.confirmation, 'unconfirmed')
   assert.equal(event.description, '')
+  assert.equal(event.ageMinimum, 18)
+  assert.equal(event.agePolicy, '18+')
+
+  const badAge = await postEvent(authed('http://localhost/api/admin/events', cookie, {
+    venueId: venue.id,
+    name: 'All ages night',
+    slug: 'all-ages-night',
+    agePolicy: 'all ages',
+    startsAt: '2099-09-10T02:00:00.000Z',
+    doorsAt: '2099-09-10T02:00:00.000Z',
+    status: 'draft',
+    salesMode: 'onsale',
+    feeMode: 'all_in',
+  }))
+  assert.equal(badAge.status, 400)
 
   const noKind = await postTier(authed('http://localhost/api/admin/ticket-types', cookie, {
     eventId: event.id,

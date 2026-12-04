@@ -6,6 +6,8 @@ import Link from 'next/link'
 import { formatCents } from '@/lib/tickets/money'
 import { MultiImageUpload } from '@/components/admin/MultiImageUpload'
 import { DEFAULT_TICKET_KIND, TICKET_KIND_LABELS, TICKET_KINDS, optionalText } from '@/lib/admin/tickets'
+import { AgeChoice } from '@/components/admin/AgeChoice'
+import { ageMinimumFromStored, type AgeMinimum } from '@/lib/tickets/age'
 
 type Tier = {
   id: string
@@ -60,6 +62,7 @@ type Event = {
   startsAt: string
   doorsAt: string
   agePolicy: string
+  ageMinimum?: number
   heroImageUrl: string | null
   flyerUrl: string | null
   admissionCap: number | null
@@ -269,9 +272,9 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
   const [form, setForm] = useState({
     name: event.name,
     description: event.description,
-    agePolicy: event.agePolicy,
     admissionCap: event.admissionCap?.toString() ?? '',
   })
+  const [age, setAge] = useState<AgeMinimum>(ageMinimumFromStored(event.ageMinimum ?? event.agePolicy))
   const [images, setImages] = useState<string[]>(() => parseImages(event))
   const [pending, setPending] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
@@ -287,7 +290,7 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
       body: JSON.stringify({
         name: form.name,
         description: form.description,
-        agePolicy: form.agePolicy,
+        ageMinimum: age,
         heroImageUrl: cover ?? null,
         flyerUrl: extras.length > 0 ? JSON.stringify(extras) : null,
         admissionCap: form.admissionCap ? Number(form.admissionCap) : null,
@@ -312,9 +315,7 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
           className="w-full bg-zinc-900 border border-zinc-700 text-white px-3 py-2.5 text-sm focus:outline-none focus:border-[#CC0000] resize-none"
         />
       </div>
-      <div className="grid grid-cols-2 gap-4">
-        <Field label="Age policy" value={form.agePolicy} onChange={(v) => setForm({ ...form, agePolicy: v })} required />
-      </div>
+      <AgeChoice value={age} onChange={setAge} />
       <Field label="Admission cap" value={form.admissionCap} onChange={(v) => setForm({ ...form, admissionCap: v })} type="number" />
       <MultiImageUpload images={images} onChange={setImages} />
       {event.venue && (

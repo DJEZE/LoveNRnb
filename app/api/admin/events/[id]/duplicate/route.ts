@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
 import { getPrisma } from '@/lib/tickets/db'
+import { ageMinimumFromStored, formatAgePolicy, parseAgeMinimum } from '@/lib/tickets/age'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -31,7 +32,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       startsAt: source.startsAt,
       endsAt: source.endsAt,
       doorsAt: source.doorsAt,
-      agePolicy: source.agePolicy,
+      agePolicy: formatAgePolicy(parseAgeMinimum(source.ageMinimum) ?? ageMinimumFromStored(source.agePolicy)),
+      ageMinimum: parseAgeMinimum(source.ageMinimum) ?? ageMinimumFromStored(source.agePolicy),
       description: source.description,
       dresscode: source.dresscode,
       termsAndConditions: source.termsAndConditions,

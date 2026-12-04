@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
 import { optionalText } from '@/lib/admin/tickets'
+import { formatAgePolicy, parseAgeMinimum } from '@/lib/tickets/age'
 import { getPrisma } from '@/lib/tickets/db'
 
 export const runtime = 'nodejs'
@@ -34,7 +35,13 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   if (!body) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
 
   const updateData: Record<string, unknown> = {}
-  const textFields = ['name', 'slug', 'venueId', 'agePolicy', 'dresscode', 'termsAndConditions', 'flyerUrl', 'heroImageUrl', 'status', 'salesMode', 'feeMode']
+  const textFields = ['name', 'slug', 'venueId', 'dresscode', 'termsAndConditions', 'flyerUrl', 'heroImageUrl', 'status', 'salesMode', 'feeMode']
+  if ('ageMinimum' in body || 'agePolicy' in body) {
+    const age = parseAgeMinimum('ageMinimum' in body ? body.ageMinimum : body.agePolicy)
+    if (!age) return NextResponse.json({ error: 'Age must be 18+ or 21+.' }, { status: 400 })
+    updateData.ageMinimum = age
+    updateData.agePolicy = formatAgePolicy(age)
+  }
   for (const key of textFields) {
     if (key in body) updateData[key] = body[key] ? String(body[key]).trim() : null
   }
