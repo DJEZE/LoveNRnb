@@ -127,6 +127,12 @@ export default function AdminEventPage() {
       <div className="flex flex-wrap items-center gap-2 mb-4">
         <Link href="/admin/events" className="text-zinc-500 text-sm hover:text-white">← Events</Link>
         <h1 className="text-lg md:text-xl font-bold text-white basis-full md:basis-auto md:flex-1">{event.name}</h1>
+        <Link
+          href={`/admin/events/${id}/orders`}
+          className="inline-flex min-h-11 items-center bg-white px-3 text-sm font-semibold text-black"
+        >
+          Door orders
+        </Link>
         <StatusBadge status={event.status} />
         {event.status === 'published' && event.confirmation !== 'founder_confirmed' && (
           <span className="px-2 py-0.5 text-xs rounded-full font-medium bg-amber-900/40 text-amber-300 border border-amber-800">
