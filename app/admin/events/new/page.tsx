@@ -3,6 +3,64 @@
 import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 
+function ImageUpload({ value, onChange }: { value: string; onChange: (url: string) => void }) {
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState<string | null>(null)
+
+  async function handleFile(file: File) {
+    setUploading(true)
+    setUploadError(null)
+    const fd = new FormData()
+    fd.append('file', file)
+    try {
+      const res = await fetch('/api/admin/upload', { method: 'POST', body: fd })
+      const body = await res.json().catch(() => ({})) as { url?: string; error?: string }
+      if (res.ok && body.url) { onChange(body.url) }
+      else { setUploadError(body.error ?? 'Upload failed') }
+    } catch {
+      setUploadError('Upload failed')
+    }
+    setUploading(false)
+  }
+
+  return (
+    <div>
+      <span className="block text-xs text-zinc-400 mb-1 uppercase tracking-wider">Hero / Flyer Image</span>
+      <label className={`block border-2 border-dashed transition-colors cursor-pointer ${uploading ? 'border-zinc-600 opacity-60' : 'border-zinc-700 hover:border-[#CC0000]'}`}>
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          className="sr-only"
+          disabled={uploading}
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f) }}
+        />
+        {value ? (
+          <div className="relative">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={value} alt="" className="w-full h-40 object-cover object-center" />
+            <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity">
+              <span className="text-white text-xs uppercase tracking-wider">Replace image</span>
+            </div>
+          </div>
+        ) : (
+          <div className="h-32 flex flex-col items-center justify-center gap-2 text-zinc-500">
+            <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+            <span className="text-xs">{uploading ? 'Uploading…' : 'Click to upload flyer'}</span>
+          </div>
+        )}
+      </label>
+      {uploadError && <p className="text-red-400 text-xs mt-1">{uploadError}</p>}
+      {value && (
+        <button type="button" onClick={() => onChange('')} className="mt-1 text-xs text-zinc-500 hover:text-red-400 transition-colors">
+          Remove image
+        </button>
+      )}
+    </div>
+  )
+}
+
 export default function NewEventPage() {
   const router = useRouter()
   const [pending, setPending] = useState(false)
@@ -120,10 +178,8 @@ export default function NewEventPage() {
           <Field label="Age policy" field="agePolicy" required />
           <Field label="Dress code" field="dresscode" />
         </div>
-        <div className="grid grid-cols-2 gap-4">
-          <Field label="Admission cap" field="admissionCap" type="number" />
-          <Field label="Flyer / hero image URL" field="heroImageUrl" />
-        </div>
+        <Field label="Admission cap" field="admissionCap" type="number" />
+        <ImageUpload value={form.heroImageUrl} onChange={(url) => set('heroImageUrl', url)} />
 
         <p className="text-xs text-zinc-500 uppercase tracking-wider pt-2">Venue</p>
         <Field label="Venue name" field="venueName" required />
