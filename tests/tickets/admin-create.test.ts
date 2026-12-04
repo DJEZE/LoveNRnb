@@ -135,6 +135,11 @@ serial('venue address and ZIP are required, blank tier descriptions are kept, an
   }))
   assert.equal(badKind.status, 400)
 
+  assert.equal((await listPublicEvents()).some((row) => row.slug === 'phone-night'), false)
+  const hiddenBuy = await buyer(1, tier.id, fakePayments().payments)
+  assert.equal(hiddenBuy.ok, false)
+  if (!hiddenBuy.ok) assert.equal(hiddenBuy.status, 404)
+
   const published = await postPublish(
     authed(`http://localhost/api/admin/events/${event.id}/publish`, cookie, { action: 'publish' }),
     { params: { id: event.id } },
@@ -142,14 +147,7 @@ serial('venue address and ZIP are required, blank tier descriptions are kept, an
   assert.equal(published.status, 200)
   const publishedBody = await published.json() as { status: string; confirmation: string }
   assert.equal(publishedBody.status, 'published')
-  assert.equal(publishedBody.confirmation, 'unconfirmed')
-  assert.equal((await listPublicEvents()).some((row) => row.slug === 'phone-night'), false)
-
-  const hiddenBuy = await buyer(1, tier.id, fakePayments().payments)
-  assert.equal(hiddenBuy.ok, false)
-  if (!hiddenBuy.ok) assert.equal(hiddenBuy.status, 404)
-
-  await prisma.event.update({ where: { id: event.id }, data: { confirmation: 'founder_confirmed' } })
+  assert.equal(publishedBody.confirmation, 'founder_confirmed')
   assert.equal((await listPublicEvents()).some((row) => row.slug === 'phone-night'), true)
 
   await prisma.adminSession.deleteMany()

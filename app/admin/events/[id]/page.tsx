@@ -120,9 +120,9 @@ export default function AdminEventPage() {
         <Link href="/admin/events" className="text-zinc-500 text-sm hover:text-white">← Events</Link>
         <h1 className="text-lg md:text-xl font-bold text-white basis-full md:basis-auto md:flex-1">{event.name}</h1>
         <StatusBadge status={event.status} />
-        {event.confirmation !== 'founder_confirmed' && (
+        {event.status === 'published' && event.confirmation !== 'founder_confirmed' && (
           <span className="px-2 py-0.5 text-xs rounded-full font-medium bg-amber-900/40 text-amber-300 border border-amber-800">
-            Unconfirmed
+            Not on the public page
           </span>
         )}
         <PublishButton event={event} onPublished={(updated) => setEvent(updated)} />
@@ -176,33 +176,39 @@ function StatusBadge({ status }: { status: string }) {
 
 function PublishButton({ event, onPublished }: { event: Event; onPublished: (e: Event) => void }) {
   const [pending, setPending] = useState(false)
-  const isPublished = event.status === 'published'
+  const [err, setErr] = useState<string | null>(null)
+  const live = event.status === 'published' && event.confirmation === 'founder_confirmed'
 
   async function toggle() {
     setPending(true)
-    const action = isPublished ? 'unpublish' : 'publish'
+    setErr(null)
+    const action = live ? 'unpublish' : 'publish'
     const res = await fetch(`/api/admin/events/${event.id}/publish`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ action }),
     })
-    const body = await res.json().catch(() => ({})) as Event
+    const body = await res.json().catch(() => ({})) as Event & { error?: string }
     if (res.ok) onPublished(body)
+    else setErr(body.error ?? 'Could not publish')
     setPending(false)
   }
 
   return (
-    <button
-      onClick={toggle}
-      disabled={pending}
-      className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors disabled:opacity-40 ${
-        isPublished
-          ? 'border border-zinc-600 text-zinc-400 hover:text-white hover:border-white'
-          : 'bg-[#CC0000] text-white hover:bg-red-700'
-      }`}
-    >
-      {pending ? '…' : isPublished ? 'Unpublish' : 'Publish'}
-    </button>
+    <div className="flex flex-col items-start gap-1">
+      <button
+        onClick={toggle}
+        disabled={pending}
+        className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors disabled:opacity-40 ${
+          live
+            ? 'border border-zinc-600 text-zinc-400 hover:text-white hover:border-white'
+            : 'bg-[#CC0000] text-white hover:bg-red-700'
+        }`}
+      >
+        {pending ? '…' : live ? 'Unpublish' : 'Publish'}
+      </button>
+      {err && <p className="max-w-xs text-xs text-red-400">{err}</p>}
+    </div>
   )
 }
 
@@ -265,7 +271,6 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
     description: event.description,
     agePolicy: event.agePolicy,
     admissionCap: event.admissionCap?.toString() ?? '',
-    founderConfirmed: event.confirmation === 'founder_confirmed',
   })
   const [images, setImages] = useState<string[]>(() => parseImages(event))
   const [pending, setPending] = useState(false)
@@ -286,7 +291,6 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
         heroImageUrl: cover ?? null,
         flyerUrl: extras.length > 0 ? JSON.stringify(extras) : null,
         admissionCap: form.admissionCap ? Number(form.admissionCap) : null,
-        confirmation: form.founderConfirmed ? 'founder_confirmed' : 'unconfirmed',
       }),
     })
     const body = await res.json().catch(() => ({})) as Event & { error?: string }
@@ -312,20 +316,6 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
         <Field label="Age policy" value={form.agePolicy} onChange={(v) => setForm({ ...form, agePolicy: v })} required />
       </div>
       <Field label="Admission cap" value={form.admissionCap} onChange={(v) => setForm({ ...form, admissionCap: v })} type="number" />
-      <label className="flex items-start gap-3" htmlFor="founder-confirmed">
-        <input
-          id="founder-confirmed"
-          type="checkbox"
-          autoComplete="off"
-          checked={form.founderConfirmed}
-          onChange={(e) => setForm({ ...form, founderConfirmed: e.target.checked })}
-          className="mt-1"
-        />
-        <span>
-          <span className="block text-sm text-white">Details confirmed by founder</span>
-          <span className="block text-xs text-zinc-500 mt-1">Unconfirmed events are not listed publicly and cannot be sold, even after you publish.</span>
-        </span>
-      </label>
       <MultiImageUpload images={images} onChange={setImages} />
       {event.venue && (
         <p className="text-xs text-zinc-500">{event.venue.name} · {event.venue.city}, {event.venue.state}</p>

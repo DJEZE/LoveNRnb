@@ -34,7 +34,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   if (!body) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
 
   const updateData: Record<string, unknown> = {}
-  const textFields = ['name', 'slug', 'venueId', 'agePolicy', 'dresscode', 'termsAndConditions', 'flyerUrl', 'heroImageUrl', 'status', 'salesMode', 'confirmation', 'feeMode']
+  const textFields = ['name', 'slug', 'venueId', 'agePolicy', 'dresscode', 'termsAndConditions', 'flyerUrl', 'heroImageUrl', 'status', 'salesMode', 'feeMode']
   for (const key of textFields) {
     if (key in body) updateData[key] = body[key] ? String(body[key]).trim() : null
   }
