@@ -711,6 +711,9 @@ function CheckInTab({ eventId }: { eventId: string }) {
 
   return (
     <div className="max-w-sm">
+      <Link href="/admin/scan" className="mb-4 flex h-14 items-center justify-center bg-white text-base font-semibold text-black">
+        Open scanner
+      </Link>
       <p className="text-zinc-400 text-sm mb-4">Paste or scan a ticket token to check in.</p>
       <form onSubmit={scan} className="flex gap-2 mb-4">
         <input
