@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
 import { optionalText } from '@/lib/admin/tickets'
-import { removeTicketGroup } from '@/lib/admin/ticket-groups'
+import { removeTicketGroup, renameTicketGroup } from '@/lib/admin/ticket-groups'
 import { getPrisma } from '@/lib/tickets/db'
 
 export const runtime = 'nodejs'
@@ -17,18 +17,26 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   const body = await req.json().catch(() => null) as Record<string, unknown> | null
   if (!body) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
 
-  const data: { name?: string; description?: string | null; sortOrder?: number; isHidden?: boolean } = {}
   if ('name' in body) {
-    const name = String(body.name ?? '').trim()
-    if (!name) return NextResponse.json({ error: 'Name is required' }, { status: 400 })
-    data.name = name
+    const eventId = typeof body.eventId === 'string' ? body.eventId : ''
+    const renamed = await renameTicketGroup(params.id, eventId, body.name)
+    if (!renamed.ok) return NextResponse.json({ error: renamed.error }, { status: renamed.status })
+    const extras = groupFields(body)
+    if (Object.keys(extras).length === 0) return NextResponse.json(renamed.group)
+    const group = await getPrisma().ticketGroup.update({ where: { id: params.id }, data: extras })
+    return NextResponse.json(group)
   }
+
+  const group = await getPrisma().ticketGroup.update({ where: { id: params.id }, data: groupFields(body) })
+  return NextResponse.json(group)
+}
+
+function groupFields(body: Record<string, unknown>) {
+  const data: { description?: string | null; sortOrder?: number; isHidden?: boolean } = {}
   if ('description' in body) data.description = optionalText(body.description)
   if ('sortOrder' in body) data.sortOrder = Number(body.sortOrder)
   if ('isHidden' in body) data.isHidden = Boolean(body.isHidden)
-
-  const group = await getPrisma().ticketGroup.update({ where: { id: params.id }, data })
-  return NextResponse.json(group)
+  return data
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {

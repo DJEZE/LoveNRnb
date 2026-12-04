@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { BadgeCheck } from 'lucide-react'
 import { Footer } from '@/components/Footer'
-import { AboutBlock } from '@/components/event/AboutBlock'
+import { EventAbout } from '@/components/event/AboutBlock'
 import { EventLineup } from '@/components/event/EventLineup'
 import { EventSpotifySong } from '@/components/event/EventSpotifySong'
 import { AddToCalendarButton } from '@/components/event/AddToCalendarButton'
@@ -62,6 +62,7 @@ export default async function EventPage({
   if (!event) notFound()
 
   const tagline = eventTagline(event.description)
+  const shortDescription = event.description.trim()
   const schedule = formatEventSchedule(event.startsAt, event.endsAt, event.venue.timezone)
   const address = publicAddress(event.venue, { hideAddress: eventHidesAddress(event) })
   const images = [event.heroImageUrl, ...event.extraImages].filter((url): url is string => Boolean(url))
@@ -95,6 +96,7 @@ export default async function EventPage({
     url: pageUrl,
   })
   const when = `${schedule.date} · ${schedule.time}`
+  const aboutMeta = `${schedule.date} | ${event.venue.city || event.venue.name}`
   const poster = images[0] ?? null
 
   return (
@@ -124,19 +126,17 @@ export default async function EventPage({
             <h1 className="mt-5 font-display text-4xl font-black leading-[0.95] tracking-tight lg:hidden">
               {event.name}
             </h1>
-            <p className="mt-4 font-body text-sm text-white">{event.venue.name}</p>
-            <p className="mt-1 font-body text-sm text-white/70 lg:hidden">{when}</p>
             {event.doorsAt !== event.startsAt ? (
-              <p className="mt-1 font-body text-xs text-white/45">Doors {event.doorsLabel}</p>
+              <p className="mt-4 font-body text-xs text-white/45">Doors {event.doorsLabel}</p>
             ) : null}
-            <p className="mt-1 font-body text-xs uppercase tracking-[0.14em] text-white/40">{event.agePolicy}</p>
-            {tagline ? <p className="mt-4 font-body text-base text-white/80">{tagline}</p> : null}
-
-            <div className="mt-8 border-t border-white/10 pt-8">
-              <AboutBlock text={event.description} />
-            </div>
-
-            <EventSpotifySong trackUrl={event.spotifyTrackUrl} />
+            <p className={`${event.doorsAt !== event.startsAt ? 'mt-1' : 'mt-4'} font-body text-xs uppercase tracking-[0.14em] text-white/40`}>{event.agePolicy}</p>
+            <p className="mt-3 font-body text-sm text-white">{event.venue.name}</p>
+            <p className="mt-1 font-body text-sm text-white/70 lg:hidden">{when}</p>
+            {shortDescription ? (
+              <div className="mt-4 rounded-2xl bg-zinc-900 px-4 py-3.5">
+                <p className="whitespace-pre-line break-words font-body text-sm leading-relaxed text-white/85">{shortDescription}</p>
+              </div>
+            ) : null}
 
             <EventLineup performers={event.lineup} />
 
@@ -196,6 +196,9 @@ export default async function EventPage({
                 </div>
               </div>
             </section>
+
+            <EventAbout title={event.name} meta={aboutMeta} longDescription={event.longDescription} />
+            <EventSpotifySong trackUrl={event.spotifyTrackUrl} />
           </article>
 
           <aside className="hidden lg:block">

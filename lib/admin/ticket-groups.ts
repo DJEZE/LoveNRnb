@@ -1,4 +1,34 @@
+import type { TicketGroup } from '@prisma/client'
 import { getPrisma } from '@/lib/tickets/db'
+
+export const TICKET_GROUP_NAME_MAX = 60
+
+/**
+ * Updates the group name only. Ticket types, orders, and issued tickets are left alone.
+ * The group must belong to the given event.
+ */
+export async function renameTicketGroup(
+  id: string,
+  eventId: string,
+  rawName: unknown,
+): Promise<{ ok: true; group: TicketGroup } | { ok: false; status: number; error: string }> {
+  if (typeof rawName !== 'string') return { ok: false, status: 400, error: 'Name is required' }
+  const name = rawName.trim()
+  if (!name) return { ok: false, status: 400, error: 'Name is required' }
+  if (name.length > TICKET_GROUP_NAME_MAX) {
+    return { ok: false, status: 400, error: 'Name must be 60 characters or fewer' }
+  }
+  if (!eventId) return { ok: false, status: 400, error: 'eventId is required' }
+
+  const prisma = getPrisma()
+  const updated = await prisma.ticketGroup.updateMany({
+    where: { id, eventId },
+    data: { name },
+  })
+  if (updated.count !== 1) return { ok: false, status: 404, error: 'Group not found' }
+  const group = await prisma.ticketGroup.findUniqueOrThrow({ where: { id } })
+  return { ok: true, group }
+}
 
 export async function removeTicketGroup(
   id: string,

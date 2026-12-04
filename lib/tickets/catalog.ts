@@ -46,6 +46,7 @@ export type PublicEvent = {
   slug: string
   name: string
   description: string
+  longDescription: string | null
   agePolicy: string
   heroImageUrl: string | null
   extraImages: string[]   // parsed from flyerUrl JSON array
@@ -160,6 +161,7 @@ function toPublicEvent(
     slug: string
     name: string
     description: string
+    longDescription: string | null
     agePolicy: string
     heroImageUrl: string | null
     flyerUrl: string | null
@@ -209,6 +211,7 @@ function toPublicEvent(
     slug: event.slug,
     name: event.name,
     description: event.description,
+    longDescription: event.longDescription ?? null,
     agePolicy: event.agePolicy,
     heroImageUrl: event.heroImageUrl,
     extraImages,

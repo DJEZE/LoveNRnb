@@ -131,6 +131,8 @@ model Event {
   agePolicy          String             @map("age_policy")
   ageMinimum         Int                @default(21) @map("age_minimum")
   description        String
+  /// Optional public full description. Line breaks are kept. Null hides the about section.
+  longDescription    String?            @map("long_description") @db.Text
   dresscode          String?            @map("dress_code")
   termsAndConditions String?            @map("terms_and_conditions")
   admissionCap       Int?               @map("admission_cap")
