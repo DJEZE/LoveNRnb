@@ -40,6 +40,13 @@ enum FeeMode {
   added_at_checkout
 }
 
+enum BuyerGender {
+  FEMALE
+  MALE
+  NON_BINARY
+  PREFER_NOT_TO_SAY
+}
+
 enum TicketKind {
   ga
   ga_plus
@@ -231,6 +238,10 @@ model Order {
   email                   String
   name                    String
   phone                   String?
+  buyerFirstName          String?       @map("buyer_first_name")
+  buyerLastName           String?       @map("buyer_last_name")
+  buyerPhone              String?       @map("buyer_phone")
+  buyerGender             BuyerGender?  @map("buyer_gender")
   status                  OrderStatus
   failureReason           String?     @map("failure_reason")
   faceCents               Int         @map("face_cents")

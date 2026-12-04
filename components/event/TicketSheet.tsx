@@ -167,9 +167,11 @@ export function TicketSheet({
   const [open, setOpen] = useState(false)
   const [extra, setExtra] = useState<PublicTier[]>([])
   const [quantities, setQuantities] = useState<Record<string, number>>({})
-  const [name, setName] = useState('')
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
+  const [gender, setGender] = useState('')
   const [agreed, setAgreed] = useState(false)
   const [method, setMethod] = useState<PayMethod>('card')
   const [code, setCode] = useState('')
@@ -255,7 +257,7 @@ export function TicketSheet({
     if (event.key !== 'Tab') return
     const root = dialogRef.current
     if (!root) return
-    const items = Array.from(root.querySelectorAll<HTMLElement>('button, [href], input, textarea'))
+    const items = Array.from(root.querySelectorAll<HTMLElement>('button, [href], input, textarea, select'))
       .filter((el) => !el.hasAttribute('disabled'))
     if (items.length === 0) return
     const first = items[0]
@@ -321,9 +323,11 @@ export function TicketSheet({
         },
         body: JSON.stringify({
           items,
-          name,
+          firstName,
+          lastName,
           email,
-          phone: phone.trim() ? phone.trim() : null,
+          phone,
+          gender: gender || null,
         }),
       })
       const data = await res.json().catch(() => ({})) as { error?: string; url?: string }
@@ -420,13 +424,23 @@ export function TicketSheet({
 
             {totalItems > 0 ? (
               <form onSubmit={onCheckout} className="mt-4 border-t border-white/10 pt-4">
-                <div className="grid gap-2">
+                <div className="grid gap-2 sm:grid-cols-2">
                   <input
                     required
-                    autoComplete="name"
-                    placeholder="Full name"
-                    value={name}
-                    onChange={(event) => setName(event.target.value)}
+                    autoComplete="given-name"
+                    placeholder="First name"
+                    aria-label="First name"
+                    value={firstName}
+                    onChange={(event) => setFirstName(event.target.value)}
+                    className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30"
+                  />
+                  <input
+                    required
+                    autoComplete="family-name"
+                    placeholder="Last name"
+                    aria-label="Last name"
+                    value={lastName}
+                    onChange={(event) => setLastName(event.target.value)}
                     className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30"
                   />
                   <input
@@ -434,18 +448,33 @@ export function TicketSheet({
                     type="email"
                     autoComplete="email"
                     placeholder="Email"
+                    aria-label="Email"
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
-                    className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30"
+                    className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30 sm:col-span-2"
                   />
                   <input
+                    required
                     type="tel"
                     autoComplete="tel"
-                    placeholder="Phone, optional"
+                    placeholder="Phone"
+                    aria-label="Phone"
                     value={phone}
                     onChange={(event) => setPhone(event.target.value)}
-                    className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30"
+                    className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30 sm:col-span-2"
                   />
+                  <select
+                    value={gender}
+                    onChange={(event) => setGender(event.target.value)}
+                    aria-label="Gender"
+                    className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white sm:col-span-2"
+                  >
+                    <option value="">Gender (optional)</option>
+                    <option value="FEMALE">Female</option>
+                    <option value="MALE">Male</option>
+                    <option value="NON_BINARY">Non-binary</option>
+                    <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
+                  </select>
                 </div>
 
                 <div className="mt-4">
