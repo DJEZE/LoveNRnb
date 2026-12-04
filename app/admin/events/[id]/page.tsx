@@ -376,6 +376,152 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
   )
 }
 
+const GROUP_NAME_MAX = 60
+
+function PencilIcon() {
+  return (
+    <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+    </svg>
+  )
+}
+
+function GroupNameEditor({
+  group,
+  eventId,
+  onSaved,
+}: {
+  group: TicketGroupRow
+  eventId: string
+  onSaved: () => Promise<void>
+}) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(group.name)
+  const [seenName, setSeenName] = useState(group.name)
+  const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  const errorId = `group-name-error-${group.id}`
+
+  if (!editing && group.name !== seenName) {
+    setSeenName(group.name)
+    setDraft(group.name)
+  }
+
+  function begin() {
+    setDraft(group.name)
+    setMessage(null)
+    setEditing(true)
+  }
+
+  function cancel() {
+    if (saving) return
+    setDraft(group.name)
+    setMessage(null)
+    setEditing(false)
+  }
+
+  async function save() {
+    const name = draft.trim()
+    if (!name) {
+      setMessage('Name is required')
+      return
+    }
+    if (name.length > GROUP_NAME_MAX) {
+      setMessage('Name must be 60 characters or fewer')
+      return
+    }
+    if (name === group.name) {
+      setMessage(null)
+      setEditing(false)
+      return
+    }
+    setSaving(true)
+    setMessage(null)
+    try {
+      const res = await fetch(`/api/admin/ticket-groups/${group.id}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name, eventId }),
+      })
+      const body = await res.json().catch(() => ({})) as { error?: string }
+      if (!res.ok) {
+        setMessage(body.error ?? 'Could not rename the group')
+        return
+      }
+      await onSaved()
+      setEditing(false)
+    } catch {
+      setMessage('Could not rename the group')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (editing) {
+    return (
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          void save()
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            cancel()
+          }
+        }}
+        className="space-y-2"
+      >
+        <label className="block">
+          <span className="sr-only">Group name</span>
+          {/* 16px text keeps iOS from zooming the field on focus. */}
+          <input
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onFocus={(event) => event.currentTarget.select()}
+            maxLength={GROUP_NAME_MAX}
+            autoFocus
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            enterKeyHint="done"
+            aria-invalid={message ? true : undefined}
+            aria-describedby={message ? errorId : undefined}
+            className="min-h-11 w-full border border-zinc-600 bg-black px-3 text-base text-white focus:border-[#CC0000] focus:outline-none"
+          />
+        </label>
+        {message ? <p id={errorId} className="text-sm text-red-400">{message}</p> : null}
+        <div className="flex gap-2">
+          <button type="submit" disabled={saving} className="min-h-11 flex-1 bg-[#CC0000] text-sm font-medium text-white disabled:opacity-40">
+            {saving ? 'Saving…' : 'Save'}
+          </button>
+          <button type="button" onClick={cancel} disabled={saving} className="min-h-11 border border-zinc-600 px-4 text-sm text-white disabled:opacity-40">
+            Cancel
+          </button>
+        </div>
+      </form>
+    )
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={begin}
+      aria-label={group.isHidden ? `Rename ${group.name}, currently hidden` : `Rename ${group.name}`}
+      className="flex min-h-11 w-full items-center gap-2 text-left"
+    >
+      <span className="min-w-0 flex-1 truncate text-sm text-white">
+        {group.name}
+        {group.isHidden ? <span className="text-zinc-500"> · hidden</span> : null}
+      </span>
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center border border-zinc-700 text-zinc-200">
+        <PencilIcon />
+      </span>
+    </button>
+  )
+}
+
 function TicketsTab({
   eventId,
   tiers,
@@ -519,24 +665,24 @@ function TicketsTab({
             onChange={(e) => setGroupName(e.target.value)}
             placeholder="Group name"
             aria-label="New group name"
-            className="flex-1 bg-zinc-900 border border-zinc-700 text-white px-3 py-2.5 text-sm focus:outline-none focus:border-[#CC0000]"
+            className="min-h-11 flex-1 bg-zinc-900 border border-zinc-700 text-white px-3 py-2.5 text-base focus:outline-none focus:border-[#CC0000]"
           />
-          <button type="button" onClick={() => void addGroup()} disabled={pending || !groupName.trim()} className="bg-white text-black px-3 py-2 text-xs uppercase tracking-wider disabled:opacity-40">
+          <button type="button" onClick={() => void addGroup()} disabled={pending || !groupName.trim()} className="min-h-11 bg-white text-black px-3 py-2 text-xs uppercase tracking-wider disabled:opacity-40">
             Add group
           </button>
         </div>
         {orderedGroups.map((group, index) => (
           <div key={group.id} className="border border-zinc-800 bg-zinc-900 px-3 py-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-sm text-white flex-1">{group.name}{group.isHidden ? ' · hidden' : ''}</p>
-              <button type="button" aria-label={`Move ${group.name} up`} onClick={() => void moveGroup(index, -1)} className="text-xs text-zinc-400 px-2 py-1 border border-zinc-700">Up</button>
-              <button type="button" aria-label={`Move ${group.name} down`} onClick={() => void moveGroup(index, 1)} className="text-xs text-zinc-400 px-2 py-1 border border-zinc-700">Down</button>
-              <button type="button" onClick={() => void patchGroup(group.id, { isHidden: !group.isHidden })} className="text-xs text-zinc-400 px-2 py-1 border border-zinc-700">
+            <GroupNameEditor group={group} eventId={eventId} onSaved={onReload} />
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" aria-label={`Move ${group.name} up`} onClick={() => void moveGroup(index, -1)} className="min-h-11 border border-zinc-700 px-3 text-sm text-zinc-300">Up</button>
+              <button type="button" aria-label={`Move ${group.name} down`} onClick={() => void moveGroup(index, 1)} className="min-h-11 border border-zinc-700 px-3 text-sm text-zinc-300">Down</button>
+              <button type="button" aria-label={group.isHidden ? `Show ${group.name}` : `Hide ${group.name}`} onClick={() => void patchGroup(group.id, { isHidden: !group.isHidden })} className="min-h-11 border border-zinc-700 px-3 text-sm text-zinc-300">
                 {group.isHidden ? 'Show' : 'Hide'}
               </button>
-              <button type="button" onClick={() => void deleteGroup(group)} className="text-xs text-red-300 px-2 py-1 border border-zinc-700">Delete</button>
+              <button type="button" aria-label={`Delete ${group.name}`} onClick={() => void deleteGroup(group)} className="min-h-11 border border-zinc-700 px-3 text-sm text-red-300">Delete</button>
             </div>
-            <button type="button" onClick={() => { setForm((current) => ({ ...current, groupId: group.id })); setShowNew(true) }} className="mt-2 text-xs uppercase tracking-wider text-[#CC0000]">
+            <button type="button" aria-label={`Add a ticket to ${group.name}`} onClick={() => { setForm((current) => ({ ...current, groupId: group.id })); setShowNew(true) }} className="mt-1 inline-flex min-h-11 items-center text-sm uppercase tracking-wider text-[#CC0000]">
               Add ticket
             </button>
           </div>

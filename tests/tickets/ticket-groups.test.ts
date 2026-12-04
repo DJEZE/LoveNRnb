@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { NextRequest } from 'next/server'
 import { test } from 'node:test'
 import { POST as postComps } from '../../app/api/admin/comps/route'
+import { PATCH as patchTicketGroup } from '../../app/api/admin/ticket-groups/[id]/route'
 import { POST as postQuote } from '../../app/api/tickets/quote/route'
 import { removeTicketGroup } from '../../lib/admin/ticket-groups'
 import { createSession, hashPassword, SESSION_COOKIE } from '../../lib/admin/auth'
@@ -180,4 +181,176 @@ serial('an admin comp still consumes admits times quantity and leaves public inv
   assert.equal(sold.soldCount, 2)
   assert.equal(publicGa.soldCount, 0)
   assert.equal(await prisma.ticket.count({ where: { ticketTypeId: comp.id } }), 2)
+})
+
+function renameRequest(id: string, cookie: string | null, body: unknown) {
+  const headers: Record<string, string> = { 'content-type': 'application/json' }
+  if (cookie) headers.cookie = `${SESSION_COOKIE}=${cookie}`
+  return patchTicketGroup(new NextRequest(`http://localhost/api/admin/ticket-groups/${id}`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify(body),
+  }), { params: { id } })
+}
+
+async function adminCookie() {
+  const prisma = getPrisma()
+  const email = 'rename-groups@lovenrnb.test'
+  let admin = await prisma.adminUser.findUnique({ where: { email } })
+  if (!admin) {
+    admin = await prisma.adminUser.create({
+      data: { email, passwordHash: await hashPassword('local-test-password'), role: 'admin' },
+    })
+  }
+  return createSession(admin.id)
+}
+
+async function snapshotSales(eventId: string) {
+  const prisma = getPrisma()
+  const [types, orders, items, tickets] = await Promise.all([
+    prisma.ticketType.findMany({ where: { eventId }, orderBy: { id: 'asc' } }),
+    prisma.order.findMany({ where: { eventId }, orderBy: { id: 'asc' } }),
+    prisma.orderItem.findMany({ where: { ticketType: { eventId } }, orderBy: { id: 'asc' } }),
+    prisma.ticket.findMany({ where: { eventId }, orderBy: { id: 'asc' } }),
+  ])
+  return { types, orders, items, tickets }
+}
+
+serial('an admin can rename a ticket group without changing tickets or orders', async () => {
+  await resetDb()
+  const prisma = getPrisma()
+  const { event, vip } = await seedGroupedEvent()
+  const vipTier = await prisma.ticketType.findFirstOrThrow({ where: { eventId: event.id, name: 'Sample VIP' } })
+  const order = await prisma.order.create({
+    data: {
+      publicNumber: 'RNB-RENAME-1',
+      eventId: event.id,
+      email: 'buyer@example.com',
+      name: 'Buyer',
+      status: 'paid',
+      faceCents: 7500,
+      totalCents: 7500,
+      stripeCheckoutSessionId: 'cs_test_rename_group',
+      paidAt: new Date('2099-01-01T00:00:00.000Z'),
+    },
+  })
+  const item = await prisma.orderItem.create({
+    data: {
+      orderId: order.id,
+      ticketTypeId: vipTier.id,
+      quantity: 1,
+      admits: 1,
+      unitPriceCents: 7500,
+      lineTotalCents: 7500,
+    },
+  })
+  await prisma.ticket.create({
+    data: {
+      eventId: event.id,
+      orderId: order.id,
+      orderItemId: item.id,
+      ticketTypeId: vipTier.id,
+      ownerEmail: 'buyer@example.com',
+      ownerName: 'Buyer',
+      status: 'issued',
+    },
+  })
+  const before = await snapshotSales(event.id)
+  const othersBefore = await prisma.ticketGroup.findMany({
+    where: { eventId: event.id, id: { not: vip.id } },
+    orderBy: { id: 'asc' },
+  })
+  const cookie = await adminCookie()
+
+  const renamed = await renameRequest(vip.id, cookie, { eventId: event.id, name: '  Balcony  ' })
+  assert.equal(renamed.status, 200)
+  assert.equal(((await renamed.json()) as { name: string }).name, 'Balcony')
+
+  const row = await prisma.ticketGroup.findUniqueOrThrow({ where: { id: vip.id } })
+  assert.equal(row.name, 'Balcony')
+  assert.equal(row.eventId, event.id)
+  assert.equal(row.description, vip.description)
+  assert.equal(row.sortOrder, vip.sortOrder)
+  assert.equal(row.isHidden, vip.isHidden)
+  assert.equal(row.createdAt.getTime(), vip.createdAt.getTime())
+  assert.deepEqual(
+    await prisma.ticketGroup.findMany({ where: { eventId: event.id, id: { not: vip.id } }, orderBy: { id: 'asc' } }),
+    othersBefore,
+  )
+  assert.deepEqual(await snapshotSales(event.id), before)
+
+  const page = await getPublicEventBySlug(event.slug)
+  assert.deepEqual(page?.groups.map((group) => group.name), ['Balcony'])
+
+  const hidden = await renameRequest(vip.id, cookie, { isHidden: true })
+  assert.equal(hidden.status, 200)
+  const afterHide = await prisma.ticketGroup.findUniqueOrThrow({ where: { id: vip.id } })
+  assert.equal(afterHide.name, 'Balcony')
+  assert.equal(afterHide.isHidden, true)
+  assert.deepEqual(await snapshotSales(event.id), before)
+})
+
+serial('a blank group name is rejected', async () => {
+  await resetDb()
+  const { event, vip } = await seedGroupedEvent()
+  const cookie = await adminCookie()
+  for (const name of ['', '   ']) {
+    const res = await renameRequest(vip.id, cookie, { eventId: event.id, name })
+    assert.equal(res.status, 400)
+    assert.equal(((await res.json()) as { error: string }).error, 'Name is required')
+  }
+  const row = await getPrisma().ticketGroup.findUniqueOrThrow({ where: { id: vip.id } })
+  assert.equal(row.name, 'VIP')
+})
+
+serial('a group name longer than 60 characters is rejected', async () => {
+  await resetDb()
+  const { event, vip } = await seedGroupedEvent()
+  const cookie = await adminCookie()
+  const accepted = await renameRequest(vip.id, cookie, { eventId: event.id, name: 'y'.repeat(60) })
+  assert.equal(accepted.status, 200)
+  const tooLong = await renameRequest(vip.id, cookie, { eventId: event.id, name: ` ${'y'.repeat(61)} ` })
+  assert.equal(tooLong.status, 400)
+  assert.match(((await tooLong.json()) as { error: string }).error, /60/)
+  const row = await getPrisma().ticketGroup.findUniqueOrThrow({ where: { id: vip.id } })
+  assert.equal(row.name, 'y'.repeat(60))
+})
+
+serial('a group cannot be renamed from a different event', async () => {
+  await resetDb()
+  const prisma = getPrisma()
+  const { event, vip } = await seedGroupedEvent()
+  const before = await snapshotSales(event.id)
+  const other = await prisma.event.create({
+    data: {
+      slug: 'other-sample',
+      name: 'Other sample',
+      status: 'draft',
+      salesMode: 'off',
+      venueId: event.venueId,
+      startsAt: new Date('2099-10-10T02:00:00.000Z'),
+      endsAt: new Date('2099-10-10T06:00:00.000Z'),
+      doorsAt: new Date('2099-10-10T02:00:00.000Z'),
+      agePolicy: '18+',
+      description: 'Other',
+      confirmation: 'unconfirmed',
+      feeMode: 'all_in',
+    },
+  })
+  const cookie = await adminCookie()
+  const res = await renameRequest(vip.id, cookie, { eventId: other.id, name: 'Stolen' })
+  assert.equal(res.status, 404)
+  const row = await prisma.ticketGroup.findUniqueOrThrow({ where: { id: vip.id } })
+  assert.equal(row.name, 'VIP')
+  assert.equal(row.eventId, event.id)
+  assert.deepEqual(await snapshotSales(event.id), before)
+})
+
+serial('renaming a group requires an admin session', async () => {
+  await resetDb()
+  const { event, vip } = await seedGroupedEvent()
+  const res = await renameRequest(vip.id, null, { eventId: event.id, name: 'Balcony' })
+  assert.equal(res.status, 401)
+  const row = await getPrisma().ticketGroup.findUniqueOrThrow({ where: { id: vip.id } })
+  assert.equal(row.name, 'VIP')
 })
