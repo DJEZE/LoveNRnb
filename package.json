@@ -11,7 +11,8 @@
     "type-check": "tsc --noEmit",
     "test": "npm run test:tickets",
     "test:tickets": "node --import tsx --test --test-concurrency=1 tests/tickets/*.test.ts",
-    "db:seed-sample": "tsx prisma/seed.ts"
+    "db:seed-sample": "tsx prisma/seed.ts",
+    "preview:ticket-email": "tsx scripts/preview-ticket-email.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
