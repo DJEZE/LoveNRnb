@@ -41,9 +41,7 @@ export async function createTicketCheckout(
   input: CheckoutInput,
   deps?: { payments?: TicketPayments; now?: Date },
 ): Promise<CheckoutResult> {
-  if (!deps?.payments) {
-    assertTestStripeKey(requireEnv('STRIPE_SECRET_KEY'))
-  }
+  assertTestStripeKey(requireEnv('STRIPE_SECRET_KEY'))
   const rate = await consumeRateLimit({
     route: 'POST /api/tickets/checkout',
     subject: input.rateSubject,

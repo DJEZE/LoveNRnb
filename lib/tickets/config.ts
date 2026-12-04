@@ -15,11 +15,24 @@ export function requireEnv(name: string): string {
   return value
 }
 
+export function ticketKeyIsLive(key: string): boolean {
+  return key.startsWith('sk_live_') || key.startsWith('rk_live_')
+}
+
 export function assertTestStripeKey(key: string): void {
-  if (key.startsWith('sk_live_') || key.startsWith('rk_live_')) {
-    throw new ConfigError(
-      'Ticket checkout refuses a live Stripe key. Use a test key (sk_test_ or rk_test_). Nothing in this flow charges a live card.',
-    )
+  if (ticketKeyIsLive(key)) {
+    if (process.env.TICKETS_ALLOW_LIVE_STRIPE !== 'yes') {
+      throw new ConfigError(
+        'Ticket checkout refuses a live Stripe key. Use a test key (sk_test_ or rk_test_). Nothing in this flow charges a live card.',
+      )
+    }
+    const secret = process.env.STRIPE_TICKETS_WEBHOOK_SECRET?.trim() ?? ''
+    if (!secret.startsWith('whsec_')) {
+      throw new ConfigError(
+        'Live ticket checkout requires STRIPE_TICKETS_WEBHOOK_SECRET to be set and start with whsec_.',
+      )
+    }
+    return
   }
   if (!key.startsWith('sk_test_') && !key.startsWith('rk_test_')) {
     throw new ConfigError(
