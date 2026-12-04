@@ -5,6 +5,7 @@ import { getPrisma, isCapViolation, isUniqueConflict, type Tx } from './db'
 import { heldAdmissions, lockTicketType, releaseSignaledHolds } from './inventory'
 import type { TicketPayments } from './payments'
 import { completeOversellRefund } from './refunds'
+import { syncBuyerToLaylo } from './laylo'
 
 type FulfillKind = 'unpaid' | 'ignored' | 'issued' | 'oversell'
 
@@ -210,6 +211,7 @@ export async function fulfillPaidSession(
     await completeOversellRefund(result.orderId, deps.payments, deps.sender)
   } else {
     await ensureTicketEmail(result.orderId, 'tickets', deps.sender)
+    void syncBuyerToLaylo({ email: hold.buyerEmail, name: hold.buyerName, phone: hold.buyerPhone })
   }
   return result
 }
@@ -378,6 +380,7 @@ export async function fulfillMultiTierSession(
     await completeOversellRefund(result.orderId, deps.payments, deps.sender)
   } else {
     await ensureTicketEmail(result.orderId, 'tickets', deps.sender)
+    void syncBuyerToLaylo({ email: holds[0].buyerEmail, name: holds[0].buyerName, phone: holds[0].buyerPhone })
   }
   return result
 }
