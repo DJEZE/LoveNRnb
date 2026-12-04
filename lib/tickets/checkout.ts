@@ -1,3 +1,4 @@
+import { buyerFeeQuote } from './buyer-fee'
 import { assertTestStripeKey, holdWindow, randomSuffix, requireEnv, siteOrigin } from './config'
 import { getPrisma, isUniqueConflict } from './db'
 import { heldAdmissions, lockTicketType, releaseSignaledHolds } from './inventory'
@@ -214,6 +215,7 @@ async function openStripeSession(hold: HoldRecord, payments: TicketPayments): Pr
       unitAmountCents: hold.unitPriceCents,
       quantity: hold.quantity,
       currency: tier.currency,
+      feeCents: buyerFeeQuote(hold.quantity * hold.unitPriceCents, hold.quantity).feeCents,
       successUrl: `${origin}/buy/success?session_id={CHECKOUT_SESSION_ID}`,
       cancelUrl: `${origin}/buy/${tier.event.slug}?canceled=1`,
       sample: tier.event.isSample,

@@ -5,6 +5,7 @@ import { getPrisma, isCapViolation, isUniqueConflict, type Tx } from './db'
 import { heldAdmissions, lockTicketType, releaseSignaledHolds } from './inventory'
 import type { TicketPayments } from './payments'
 import { completeOversellRefund } from './refunds'
+import { buyerFeeQuote } from './buyer-fee'
 import { syncBuyerToLaylo } from './laylo'
 
 type FulfillKind = 'unpaid' | 'ignored' | 'issued' | 'oversell'
@@ -70,10 +71,11 @@ export async function fulfillPaidSession(
   if (!session.payment_intent) {
     throw new Error(`Paid checkout ${session.id} has no payment intent`)
   }
-  const expected = hold.quantity * hold.unitPriceCents
-  if (session.amount_total !== expected || (session.currency ?? '').toLowerCase() !== 'usd') {
+  const face = hold.quantity * hold.unitPriceCents
+  const quote = buyerFeeQuote(face, hold.quantity)
+  if (session.amount_total !== quote.totalCents || (session.currency ?? '').toLowerCase() !== 'usd') {
     throw new Error(
-      `Checkout ${session.id} amount ${session.amount_total} ${session.currency} does not match the held price ${expected} usd`,
+      `Checkout ${session.id} amount ${session.amount_total} ${session.currency} does not match the held price ${quote.totalCents} usd`,
     )
   }
 
@@ -98,7 +100,6 @@ export async function fulfillPaidSession(
       const freshHold = await tx.inventoryHold.findUniqueOrThrow({ where: { id: hold.id } })
       // `others` excludes this hold, so an active hold still has its seats available.
       const remaining = tier.inventoryCap - tier.soldCount - others
-      const face = hold.quantity * hold.unitPriceCents
       if (remaining < hold.admissions) {
         const order = await tx.order.create({
           data: {
@@ -110,10 +111,10 @@ export async function fulfillPaidSession(
             status: 'cancelled',
             failureReason: 'sold_out_at_payment',
             faceCents: face,
-            buyerFeeCents: 0,
+            buyerFeeCents: quote.feeCents,
             discountCents: 0,
             taxCents: 0,
-            totalCents: face,
+            totalCents: quote.totalCents,
             stripeCheckoutSessionId: session.id,
             stripePaymentIntentId: session.payment_intent,
             holdId: hold.id,
@@ -140,10 +141,10 @@ export async function fulfillPaidSession(
           phone: hold.buyerPhone,
           status: 'paid',
           faceCents: face,
-          buyerFeeCents: 0,
+          buyerFeeCents: quote.feeCents,
           discountCents: 0,
           taxCents: 0,
-          totalCents: face,
+          totalCents: quote.totalCents,
           stripeCheckoutSessionId: session.id,
           stripePaymentIntentId: session.payment_intent,
           holdId: hold.id,
@@ -236,10 +237,12 @@ export async function fulfillMultiTierSession(
     throw new Error(`Paid multi-tier checkout ${session.id} names holds ${holdIds.join(',')} which do not exist`)
   }
 
-  const expectedTotal = holds.reduce((sum, h) => sum + h.quantity * h.unitPriceCents, 0)
-  if (session.amount_total !== expectedTotal || (session.currency ?? '').toLowerCase() !== 'usd') {
+  const faceTotal = holds.reduce((sum, hold) => sum + hold.quantity * hold.unitPriceCents, 0)
+  const ticketCount = holds.reduce((sum, hold) => sum + hold.quantity, 0)
+  const quote = buyerFeeQuote(faceTotal, ticketCount)
+  if (session.amount_total !== quote.totalCents || (session.currency ?? '').toLowerCase() !== 'usd') {
     throw new Error(
-      `Checkout ${session.id} amount ${session.amount_total} ${session.currency} does not match expected ${expectedTotal} usd`,
+      `Checkout ${session.id} amount ${session.amount_total} ${session.currency} does not match expected ${quote.totalCents} usd`,
     )
   }
 
@@ -278,11 +281,11 @@ export async function fulfillMultiTierSession(
               phone: holds[0].buyerPhone,
               status: 'cancelled',
               failureReason: 'sold_out_at_payment',
-              faceCents: expectedTotal,
-              buyerFeeCents: 0,
+              faceCents: faceTotal,
+              buyerFeeCents: quote.feeCents,
               discountCents: 0,
               taxCents: 0,
-              totalCents: expectedTotal,
+              totalCents: quote.totalCents,
               stripeCheckoutSessionId: session.id,
               stripePaymentIntentId: session.payment_intent,
               holdId: null,
@@ -313,11 +316,11 @@ export async function fulfillMultiTierSession(
           name: holds[0].buyerName,
           phone: holds[0].buyerPhone,
           status: 'paid',
-          faceCents: expectedTotal,
-          buyerFeeCents: 0,
+          faceCents: faceTotal,
+          buyerFeeCents: quote.feeCents,
           discountCents: 0,
           taxCents: 0,
-          totalCents: expectedTotal,
+          totalCents: quote.totalCents,
           stripeCheckoutSessionId: session.id,
           stripePaymentIntentId: session.payment_intent,
           holdId: null,
@@ -396,6 +399,7 @@ async function recordOversellAfterCap(session: SessionSnapshot, holdId: string) 
   }
   const hold = await prisma.inventoryHold.findUniqueOrThrow({ where: { id: holdId }, include: { ticketType: { include: { event: true } } } })
   const face = hold.quantity * hold.unitPriceCents
+  const quote = buyerFeeQuote(face, hold.quantity)
   const order = await prisma.order.create({
     data: {
       publicNumber: await prisma.$transaction((tx) => nextPublicNumber(tx, hold.ticketType.event.isSample)),
@@ -406,10 +410,10 @@ async function recordOversellAfterCap(session: SessionSnapshot, holdId: string) 
       status: 'cancelled',
       failureReason: 'sold_out_at_payment',
       faceCents: face,
-      buyerFeeCents: 0,
+      buyerFeeCents: quote.feeCents,
       discountCents: 0,
       taxCents: 0,
-      totalCents: face,
+      totalCents: quote.totalCents,
       stripeCheckoutSessionId: session.id,
       stripePaymentIntentId: session.payment_intent,
       holdId: hold.id,

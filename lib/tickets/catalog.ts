@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import { formatWhen } from './money'
 import { getPrisma } from './db'
 import { lockTicketType, releaseSignaledHolds } from './inventory'
@@ -11,6 +12,7 @@ export type PublicTier = {
   id: string
   name: string
   description: string | null
+  kind: string
   priceCents: number
   currency: string
   admits: number
@@ -54,6 +56,7 @@ type TierRow = {
   id: string
   name: string
   description: string | null
+  kind: string
   priceCents: number
   currency: string
   admits: number
@@ -100,6 +103,7 @@ function base(tier: TierRow, remaining: number) {
     id: tier.id,
     name: tier.name,
     description: tier.description ?? null,
+    kind: tier.kind,
     priceCents: tier.priceCents,
     currency: tier.currency,
     admits: tier.admits,
@@ -213,4 +217,38 @@ export async function getPublicEventBySlug(slug: string, now = new Date()): Prom
   })
   const heldByTier = new Map(holds.map((row) => [row.ticketTypeId, row._sum.admissions ?? 0]))
   return toPublicEvent(event, heldByTier, now)
+}
+
+function accessCodesMatch(stored: string, given: string): boolean {
+  const left = Buffer.from(stored.trim().toLowerCase())
+  const right = Buffer.from(given.trim().toLowerCase())
+  if (left.length === 0 || left.length !== right.length) return false
+  return crypto.timingSafeEqual(left, right)
+}
+
+/** Tiers with visibility access_code whose code matches. Hidden tiers stay hidden. */
+export async function unlockAccessTiers(slug: string, code: string, now = new Date()): Promise<PublicTier[]> {
+  const given = code.trim()
+  if (!given || given.length > 64) return []
+  const prisma = getPrisma()
+  const event = await prisma.event.findFirst({
+    where: { slug, ...publicEventWhere },
+    include: { venue: true, ticketTypes: true },
+  })
+  if (!event) return []
+  const matched = event.ticketTypes.filter((tier) => (
+    tier.visibility === 'access_code' && !!tier.accessCode && accessCodesMatch(tier.accessCode, given)
+  ))
+  if (matched.length === 0) return []
+  const holds = await prisma.inventoryHold.groupBy({
+    by: ['ticketTypeId'],
+    where: { status: 'active', ticketTypeId: { in: matched.map((tier) => tier.id) } },
+    _sum: { admissions: true },
+  })
+  const heldByTier = new Map(holds.map((row) => [row.ticketTypeId, row._sum.admissions ?? 0]))
+  return matched
+    .slice()
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((tier) => presentTier(tier, heldByTier.get(tier.id) ?? 0, event.venue.timezone, now))
+    .filter((tier): tier is PublicTier => tier !== null)
 }

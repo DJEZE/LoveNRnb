@@ -122,7 +122,7 @@ async function main() {
     },
   })
 
-  console.log('Seeded SAMPLE EVENT - not real at /buy/sample-example-hall')
+  console.log('Seeded SAMPLE EVENT - not real at /e/sample-example-hall')
 }
 
 main()

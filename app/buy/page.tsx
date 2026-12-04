@@ -32,7 +32,7 @@ export default async function BuyIndexPage() {
                     {event.isSample && <SampleBanner />}
                     <div className="p-6">
                       <h2 className="font-display uppercase text-3xl mb-2">
-                        <Link href={`/buy/${event.slug}`} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+                        <Link href={`/e/${event.slug}`} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
                           {event.name}
                         </Link>
                       </h2>
