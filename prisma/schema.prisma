@@ -131,6 +131,8 @@ model Event {
   agePolicy          String             @map("age_policy")
   ageMinimum         Int                @default(21) @map("age_minimum")
   description        String
+  /// Optional public full description. Line breaks are kept. Null hides the about section.
+  longDescription    String?            @map("long_description") @db.Text
   dresscode          String?            @map("dress_code")
   termsAndConditions String?            @map("terms_and_conditions")
   admissionCap       Int?               @map("admission_cap")
@@ -138,6 +140,8 @@ model Event {
   flyerUrl           String?            @map("flyer_url")
   /// Public hero image address. A URL string, not a file blob.
   heroImageUrl       String?            @map("hero_image_url")
+  /// Canonical Spotify track (https://open.spotify.com/track/<id>). Empty when the event has no song.
+  spotifyTrackUrl    String?            @map("spotify_track_url")
   confirmation       EventConfirmation
   feeMode            FeeMode            @default(all_in) @map("fee_mode")
   isSample           Boolean            @default(false) @map("is_sample")
@@ -195,6 +199,8 @@ model TicketType {
   inventoryCap         Int              @map("inventory_cap")
   admits               Int
   bundleSize           Int              @default(1) @map("bundle_size")
+  /// One QR code for the table. The buyer fee still counts six guests.
+  isTable              Boolean          @default(false) @map("is_table")
   soldCount            Int              @default(0) @map("sold_count")
   saleStartsAt         DateTime?        @map("sale_starts_at")
   saleEndsAt           DateTime?        @map("sale_ends_at")
@@ -247,6 +253,7 @@ model InventoryHold {
   graceUntil              DateTime   @map("grace_until")
   expiryReceivedAt        DateTime?  @map("expiry_received_at")
   stripeCheckoutSessionId String?    @map("stripe_checkout_session_id")
+  stripePaymentIntentId   String?    @map("stripe_payment_intent_id")
   checkoutUrl             String?    @map("checkout_url")
   idempotencyKey          String     @unique @map("idempotency_key")
   integrationSuffix       String     @map("integration_suffix")
@@ -256,6 +263,7 @@ model InventoryHold {
   createdAt               DateTime   @default(now()) @map("created_at")
 
   @@index([stripeCheckoutSessionId])
+  @@index([stripePaymentIntentId])
   @@index([ticketTypeId, status, graceUntil])
   @@map("inventory_holds")
 }
@@ -281,7 +289,7 @@ model Order {
   taxCents                Int         @default(0) @map("tax_cents")
   totalCents              Int         @map("total_cents")
   stripeFeeCents          Int?        @map("stripe_fee_cents")
-  stripeCheckoutSessionId String      @unique @map("stripe_checkout_session_id")
+  stripeCheckoutSessionId String?     @unique @map("stripe_checkout_session_id")
   stripePaymentIntentId   String?     @unique @map("stripe_payment_intent_id")
   stripeChargeId          String?     @unique @map("stripe_charge_id")
   promoCodeId             String?     @map("promo_code_id")

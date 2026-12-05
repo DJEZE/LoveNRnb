@@ -4,6 +4,8 @@ import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { formatCents } from '@/lib/tickets/money'
 import type { PublicTier } from '@/lib/tickets/catalog'
+import { GENDER_REQUIRED_ERROR, requireCheckoutGender } from '@/lib/tickets/buyer'
+import { GenderField } from '@/components/tickets/GenderField'
 
 type Selection = Record<string, number>
 
@@ -48,13 +50,17 @@ export function TicketDrawer({
     e.preventDefault()
     const items = selectedItems()
     if (items.length === 0) return
+    if (!requireCheckoutGender(gender).ok) {
+      setError(GENDER_REQUIRED_ERROR)
+      return
+    }
     if (!idempotencyKey.current) idempotencyKey.current = crypto.randomUUID()
     setPending(true)
     setError(null)
     try {
       const isMulti = items.length > 1 || (items.length === 1 && onSaleTiers.length > 1)
       const url = isMulti ? '/api/tickets/checkout-multi' : '/api/tickets/checkout'
-      const contact = { firstName, lastName, email, phone, gender: gender || null }
+      const contact = { firstName, lastName, email, phone, gender }
       const body = isMulti
         ? JSON.stringify({ items, ...contact })
         : JSON.stringify({ ticketTypeId: items[0].ticketTypeId, quantity: items[0].quantity, ...contact })
@@ -232,18 +238,7 @@ export function TicketDrawer({
                       onChange={(e) => setPhone(e.target.value)}
                       className="w-full bg-zinc-900 border border-zinc-800 rounded-xl text-white px-4 py-3 text-sm placeholder:text-zinc-600 focus:outline-none focus:border-zinc-600"
                     />
-                    <select
-                      value={gender}
-                      onChange={(e) => setGender(e.target.value)}
-                      aria-label="Gender"
-                      className="w-full bg-zinc-900 border border-zinc-800 rounded-xl text-white px-4 py-3 text-sm focus:outline-none focus:border-zinc-600"
-                    >
-                      <option value="">Gender (optional)</option>
-                      <option value="FEMALE">Female</option>
-                      <option value="MALE">Male</option>
-                      <option value="NON_BINARY">Non-binary</option>
-                      <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
-                    </select>
+                    <GenderField value={gender} onChange={setGender} />
                   </div>
                 </div>
 
@@ -276,7 +271,7 @@ export function TicketDrawer({
                   {error && <p className="text-red-400 text-sm mb-3">{error}</p>}
                   <button
                     type="submit"
-                    disabled={pending || !agreedToTerms}
+                    disabled={pending || !agreedToTerms || !requireCheckoutGender(gender).ok}
                     className="w-full bg-red-500 hover:bg-red-400 disabled:opacity-40 text-white font-semibold py-4 rounded-full text-base transition-colors"
                   >
                     {pending ? 'Opening checkout…' : `Checkout · ${formatCents(totalCents)}`}

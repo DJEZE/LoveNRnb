@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
-import { optionalText } from '@/lib/admin/tickets'
+import { longDescriptionError, optionalText, shortDescriptionError } from '@/lib/admin/tickets'
 import { formatAgePolicy, parseAgeMinimum } from '@/lib/tickets/age'
+import { parseSpotifyTrackUrl } from '@/lib/spotify'
 import { zonedLocalToUtc } from '@/lib/tickets/zoned-time'
 import { getPrisma } from '@/lib/tickets/db'
 
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     include: {
       venue: true,
       ticketTypes: { orderBy: { sortOrder: 'asc' } },
-      ticketGroups: { orderBy: { sortOrder: 'asc' } },
+      ticketGroups: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] },
       performers: { orderBy: { sortOrder: 'asc' } },
       _count: { select: { orders: true, tickets: true } },
     },
@@ -85,7 +86,23 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   for (const key of textFields) {
     if (key in body) updateData[key] = body[key] ? String(body[key]).trim() : null
   }
-  if ('description' in body) updateData.description = optionalText(body.description) ?? ''
+  if ('description' in body) {
+    const description = optionalText(body.description) ?? ''
+    const shortError = shortDescriptionError(description)
+    if (shortError) return NextResponse.json({ error: shortError }, { status: 400 })
+    updateData.description = description
+  }
+  if ('longDescription' in body) {
+    const longDescription = optionalText(body.longDescription)
+    const longError = longDescriptionError(longDescription ?? '')
+    if (longError) return NextResponse.json({ error: longError }, { status: 400 })
+    updateData.longDescription = longDescription
+  }
+  if ('spotifyTrackUrl' in body) {
+    const spotify = parseSpotifyTrackUrl(body.spotifyTrackUrl)
+    if (!spotify.ok) return NextResponse.json({ error: spotify.error }, { status: 400 })
+    updateData.spotifyTrackUrl = spotify.url
+  }
   if ('startsAt' in body && body.startsAt) updateData.startsAt = new Date(String(body.startsAt))
   if ('endsAt' in body) updateData.endsAt = body.endsAt ? new Date(String(body.endsAt)) : null
   if ('doorsAt' in body && body.doorsAt) updateData.doorsAt = new Date(String(body.doorsAt))

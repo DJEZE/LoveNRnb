@@ -3,11 +3,15 @@
 import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { MultiImageUpload } from '@/components/admin/MultiImageUpload'
-import { DEFAULT_TICKET_KIND, TICKET_KIND_LABELS, TICKET_KINDS, type TicketKindName } from '@/lib/admin/tickets'
+import { DEFAULT_TICKET_KIND, TICKET_KIND_LABELS, TICKET_KINDS, longDescriptionError, shortDescriptionError, type TicketKindName } from '@/lib/admin/tickets'
+import { EventDescriptionFields } from '@/components/admin/EventDescriptionFields'
 import { AgeChoice } from '@/components/admin/AgeChoice'
 import { AddressSuggest } from '@/components/admin/AddressSuggest'
 import type { PlaceAddress } from '@/lib/places'
 import { formatAgePolicy, type AgeMinimum } from '@/lib/tickets/age'
+import { ReorderableGroupList } from '@/components/admin/ReorderableGroupList'
+import { SpotifyTrackField } from '@/components/admin/SpotifyTrackField'
+import { parseSpotifyTrackUrl } from '@/lib/spotify'
 
 function timezoneForState(state: string): string | null {
   const code = state.trim().toUpperCase()
@@ -33,7 +37,9 @@ export default function NewEventPage() {
   const [images, setImages] = useState<string[]>([])
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
-  const [showDesc, setShowDesc] = useState(false)
+  const [longDescription, setLongDescription] = useState('')
+  const [spotifyTrackUrl, setSpotifyTrackUrl] = useState('')
+  const [spotifyError, setSpotifyError] = useState<string | null>(null)
   const [startsDate, setStartsDate] = useState('')
   const [startsTime, setStartsTime] = useState('')
   const [endsDate, setEndsDate] = useState('')
@@ -86,6 +92,14 @@ export default function NewEventPage() {
       setError('Each ticket tier needs a name and a price.')
       return
     }
+    const copyError = shortDescriptionError(description) ?? longDescriptionError(longDescription)
+    if (copyError) { setError(copyError); return }
+    const spotify = parseSpotifyTrackUrl(spotifyTrackUrl)
+    if (!spotify.ok) {
+      setSpotifyError(spotify.error)
+      setError(spotify.error)
+      return
+    }
 
     setPending(true)
     setError(null)
@@ -110,6 +124,7 @@ export default function NewEventPage() {
           name: name.trim(),
           slug: slugify(name),
           description: description.trim(),
+          longDescription: longDescription.trim(),
           ageMinimum: age,
           agePolicy: formatAgePolicy(age),
           startsAt: startsAt.toISOString(),
@@ -117,6 +132,7 @@ export default function NewEventPage() {
           endsAt: endsAt?.toISOString() ?? null,
           heroImageUrl: images[0] ?? null,
           flyerUrl: images.length > 1 ? JSON.stringify(images.slice(1)) : null,
+          spotifyTrackUrl: spotify.url,
           status: 'draft',
           salesMode: 'onsale',
           confirmation: 'unconfirmed',
@@ -237,28 +253,23 @@ export default function NewEventPage() {
           className="w-full bg-transparent text-zinc-400 placeholder-zinc-600 text-3xl font-bold leading-tight focus:outline-none focus:text-white mb-5"
         />
 
-        {/* Short summary / description */}
-        {!showDesc ? (
-          <button
-            type="button"
-            onClick={() => setShowDesc(true)}
-            className="inline-flex items-center gap-2 bg-zinc-900 border border-zinc-800 text-white text-sm font-medium px-4 py-2.5 rounded-xl mb-6 hover:bg-zinc-800 transition-colors"
-          >
-            <span className="text-zinc-400 text-lg leading-none">+</span>
-            Short Summary
-          </button>
-        ) : (
-          <div className="mb-6">
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Describe your event…"
-              rows={3}
-              autoFocus
-              className="w-full bg-zinc-900 border border-zinc-800 text-white px-4 py-3 text-sm rounded-xl focus:outline-none focus:border-zinc-600 resize-none placeholder-zinc-600"
-            />
-          </div>
-        )}
+        <EventDescriptionFields
+          description={description}
+          longDescription={longDescription}
+          onDescriptionChange={setDescription}
+          onLongDescriptionChange={setLongDescription}
+          variant="create"
+        />
+
+        <SpotifyTrackField
+          variant="create"
+          value={spotifyTrackUrl}
+          error={spotifyError}
+          onChange={(next) => {
+            setSpotifyTrackUrl(next)
+            if (parseSpotifyTrackUrl(next).ok) setSpotifyError(null)
+          }}
+        />
 
         <div className="border-t border-zinc-900 mb-6" />
 
@@ -395,6 +406,7 @@ export default function NewEventPage() {
 
           <div className="mb-4 space-y-2">
             <p className="text-sm text-white font-medium">Ticket groups</p>
+            <p className="text-xs text-zinc-500">This order is how groups show on the event page. Inside a group, the cheapest ticket is listed first.</p>
             <div className="flex gap-2">
               <input
                 value={groupName}
@@ -416,9 +428,12 @@ export default function NewEventPage() {
                 Add group
               </button>
             </div>
-            {groups.map((group) => (
-              <p key={group.id} className="text-xs text-zinc-400">{group.name}</p>
-            ))}
+            <ReorderableGroupList
+              groups={groups}
+              label={(group) => group.name}
+              onReorder={setGroups}
+              renderGroup={(group) => <p className="flex min-h-11 items-center text-sm text-white">{group.name}</p>}
+            />
           </div>
           <div className="space-y-2 mb-3">
             {tiers.map((tier, idx) => (

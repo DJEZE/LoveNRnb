@@ -41,8 +41,14 @@ next-env.d.ts
 *.swp
 *.swo
 
+# Generated email previews
+tmp/
+
 # AI tooling
 .agents/
 .claude/
 .cursor/
 .devin/
+
+certificates
+
