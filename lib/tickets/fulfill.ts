@@ -1,4 +1,4 @@
-import type { SessionSnapshot } from './stripe-events'
+import type { PaymentIntentSnapshot, SessionSnapshot } from './stripe-events'
 import type { EmailSender } from './email'
 import { ensureTicketEmail } from './email'
 import { getPrisma, isCapViolation, isUniqueConflict, type Tx } from './db'
@@ -61,12 +61,30 @@ async function nextPublicNumber(tx: Tx, sample: boolean): Promise<string> {
   return `${sample ? 'SAMPLE' : 'LNR'}-${rows[0].n}`
 }
 
+function checkoutSessionId(session: SessionSnapshot): string | null {
+  const id = session.id.trim()
+  return id.length > 0 ? id : null
+}
+
+async function findExistingOrder(db: Pick<PrismaClient, 'order'> | Tx, session: SessionSnapshot) {
+  if (session.payment_intent) {
+    const byPayment = await db.order.findUnique({ where: { stripePaymentIntentId: session.payment_intent } })
+    if (byPayment) return byPayment
+  }
+  const sessionId = checkoutSessionId(session)
+  if (!sessionId) return null
+  return db.order.findUnique({ where: { stripeCheckoutSessionId: sessionId } })
+}
+
 async function findHold(session: SessionSnapshot) {
   const prisma = getPrisma()
-  const bySession = await prisma.inventoryHold.findFirst({
-    where: { stripeCheckoutSessionId: session.id },
-  })
-  if (bySession) return bySession
+  const sessionId = checkoutSessionId(session)
+  if (sessionId) {
+    const bySession = await prisma.inventoryHold.findFirst({
+      where: { stripeCheckoutSessionId: sessionId },
+    })
+    if (bySession) return bySession
+  }
   const holdId = session.metadata.hold_id
   if (!holdId) return null
   return prisma.inventoryHold.findUnique({ where: { id: holdId } })
@@ -128,7 +146,7 @@ export async function fulfillPaidSession(
   let result: { kind: 'issued' | 'oversell'; orderId: string }
   try {
     result = await prisma.$transaction(async (tx) => {
-      const existing = await tx.order.findUnique({ where: { stripeCheckoutSessionId: session.id } })
+      const existing = await findExistingOrder(tx, session)
       if (existing) {
         await ensureBuyer(tx, existing.id, buyer)
         return {
@@ -165,7 +183,7 @@ export async function fulfillPaidSession(
             discountCents: 0,
             taxCents: 0,
             totalCents: quote.totalCents,
-            stripeCheckoutSessionId: session.id,
+            stripeCheckoutSessionId: checkoutSessionId(session),
             stripePaymentIntentId: session.payment_intent,
             holdId: hold.id,
             paidAt: new Date(),
@@ -199,7 +217,7 @@ export async function fulfillPaidSession(
           discountCents: 0,
           taxCents: 0,
           totalCents: quote.totalCents,
-          stripeCheckoutSessionId: session.id,
+          stripeCheckoutSessionId: checkoutSessionId(session),
           stripePaymentIntentId: session.payment_intent,
           holdId: hold.id,
           paidAt: new Date(),
@@ -242,14 +260,14 @@ export async function fulfillPaidSession(
         where: { id: hold.id },
         data: {
           status: 'converted',
-          stripeCheckoutSessionId: freshHold.stripeCheckoutSessionId ?? session.id,
+          stripeCheckoutSessionId: freshHold.stripeCheckoutSessionId ?? checkoutSessionId(session),
         },
       })
       return { kind: 'issued' as const, orderId: order.id }
     }, { timeout: 20_000, maxWait: 10_000 })
   } catch (error) {
     if (isUniqueConflict(error)) {
-      const existing = await prisma.order.findUnique({ where: { stripeCheckoutSessionId: session.id } })
+      const existing = await findExistingOrder(prisma, session)
       if (!existing) throw error
       await ensureBuyer(prisma, existing.id, buyer)
       result = {
@@ -307,7 +325,7 @@ export async function fulfillMultiTierSession(
 
   try {
     result = await prisma.$transaction(async (tx) => {
-      const existing = await tx.order.findUnique({ where: { stripeCheckoutSessionId: session.id } })
+      const existing = await findExistingOrder(tx, session)
       if (existing) {
         await ensureBuyer(tx, existing.id, buyer)
         return {
@@ -341,7 +359,7 @@ export async function fulfillMultiTierSession(
               discountCents: 0,
               taxCents: 0,
               totalCents: quote.totalCents,
-              stripeCheckoutSessionId: session.id,
+              stripeCheckoutSessionId: checkoutSessionId(session),
               stripePaymentIntentId: session.payment_intent,
               holdId: null,
               paidAt: new Date(),
@@ -374,7 +392,7 @@ export async function fulfillMultiTierSession(
           discountCents: 0,
           taxCents: 0,
           totalCents: quote.totalCents,
-          stripeCheckoutSessionId: session.id,
+          stripeCheckoutSessionId: checkoutSessionId(session),
           stripePaymentIntentId: session.payment_intent,
           holdId: null,
           paidAt: new Date(),
@@ -410,7 +428,10 @@ export async function fulfillMultiTierSession(
         }
         await tx.inventoryHold.update({
           where: { id: hold.id },
-          data: { status: 'converted', stripeCheckoutSessionId: session.id },
+          data: {
+            status: 'converted',
+            ...(checkoutSessionId(session) ? { stripeCheckoutSessionId: checkoutSessionId(session) } : {}),
+          },
         })
       }
 
@@ -421,7 +442,7 @@ export async function fulfillMultiTierSession(
     }, { timeout: 20_000, maxWait: 10_000 })
   } catch (error) {
     if (isUniqueConflict(error)) {
-      const existing = await prisma.order.findUnique({ where: { stripeCheckoutSessionId: session.id } })
+      const existing = await findExistingOrder(prisma, session)
       if (!existing) throw error
       await ensureBuyer(prisma, existing.id, buyer)
       result = {
@@ -446,7 +467,7 @@ async function recordOversellAfterCap(session: SessionSnapshot, holdId: string) 
   const prisma = getPrisma()
   const hold = await prisma.inventoryHold.findUniqueOrThrow({ where: { id: holdId }, include: { ticketType: { include: { event: true } } } })
   const buyer = storedBuyer(session, hold)
-  const existing = await prisma.order.findUnique({ where: { stripeCheckoutSessionId: session.id } })
+  const existing = await findExistingOrder(prisma, session)
   if (existing) {
     await ensureBuyer(prisma, existing.id, buyer)
     return {
@@ -468,11 +489,76 @@ async function recordOversellAfterCap(session: SessionSnapshot, holdId: string) 
       discountCents: 0,
       taxCents: 0,
       totalCents: quote.totalCents,
-      stripeCheckoutSessionId: session.id,
+      stripeCheckoutSessionId: checkoutSessionId(session),
       stripePaymentIntentId: session.payment_intent,
       holdId: hold.id,
       paidAt: new Date(),
     },
   })
   return { kind: 'oversell' as const, orderId: order.id }
+}
+
+async function sessionForPaymentIntent(paymentIntent: PaymentIntentSnapshot): Promise<SessionSnapshot | null> {
+  const holdIds = (paymentIntent.metadata.hold_ids || paymentIntent.metadata.hold_id || '')
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
+  if (holdIds.length === 0) return null
+  const holds = await getPrisma().inventoryHold.findMany({ where: { id: { in: holdIds } } })
+  const sessionIds = Array.from(new Set(holds.map((hold) => hold.stripeCheckoutSessionId).filter((id): id is string => Boolean(id))))
+  const name = [paymentIntent.metadata.buyer_first_name, paymentIntent.metadata.buyer_last_name].filter(Boolean).join(' ')
+  return {
+    id: sessionIds.length === 1 ? sessionIds[0] : '',
+    payment_status: 'paid',
+    amount_total: paymentIntent.amount,
+    currency: paymentIntent.currency,
+    payment_intent: paymentIntent.id,
+    metadata: paymentIntent.metadata,
+    customerName: name || null,
+  }
+}
+
+/** Same ticket issue as checkout.session.completed. A second event for the same PaymentIntent does not issue again. */
+export async function fulfillPaymentIntentSucceeded(
+  paymentIntent: PaymentIntentSnapshot,
+  deps: { payments: TicketPayments; sender: EmailSender },
+): Promise<{ kind: FulfillKind; orderId?: string }> {
+  if (paymentIntent.status !== 'succeeded') return { kind: 'unpaid' }
+  const session = await sessionForPaymentIntent(paymentIntent)
+  if (!session) return { kind: 'ignored' }
+  if (session.metadata.hold_ids) return fulfillMultiTierSession(session, deps)
+  if (session.metadata.hold_id) return fulfillPaidSession(session, deps)
+  return { kind: 'ignored' }
+}
+
+/** Frees embedded holds after a failed or canceled PaymentIntent. Hosted Checkout keeps its own expiry. */
+export async function releasePaymentIntentHolds(paymentIntent: PaymentIntentSnapshot): Promise<void> {
+  const prisma = getPrisma()
+  if (paymentIntent.id) {
+    const order = await prisma.order.findUnique({ where: { stripePaymentIntentId: paymentIntent.id } })
+    if (order && order.status !== 'cancelled') return
+  }
+  const holdIds = (paymentIntent.metadata.hold_ids || paymentIntent.metadata.hold_id || '')
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
+  const holds = await prisma.inventoryHold.findMany({
+    where: {
+      OR: [
+        { stripePaymentIntentId: paymentIntent.id },
+        ...(holdIds.length > 0 ? [{ id: { in: holdIds } }] : []),
+      ],
+    },
+  })
+  const tierIds = Array.from(new Set(holds.map((hold) => hold.ticketTypeId))).sort()
+  await prisma.$transaction(async (tx) => {
+    for (const tierId of tierIds) await lockTicketType(tx, tierId)
+    for (const hold of holds) {
+      if (hold.stripeCheckoutSessionId) continue
+      await tx.inventoryHold.updateMany({
+        where: { id: hold.id, status: 'active', stripeCheckoutSessionId: null },
+        data: { status: 'released' },
+      })
+    }
+  })
 }

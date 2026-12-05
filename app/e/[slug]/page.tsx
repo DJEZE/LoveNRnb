@@ -226,6 +226,7 @@ export default async function EventPage({
         groups={event.groups}
         label={offer.label}
         enabled={offer.enabled}
+        embeddedCheckout={offer.enabled}
       />
     </div>
   )

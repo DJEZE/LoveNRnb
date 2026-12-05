@@ -1,19 +1,17 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { FormEvent, KeyboardEvent } from 'react'
+import type { KeyboardEvent } from 'react'
 import type { PublicTier } from '@/lib/tickets/catalog'
 import { publicSheetSections } from '@/lib/tickets/sheet-groups'
 import { formatCents } from '@/lib/tickets/money'
 import { tierSaleLabel, tierSaleState } from '@/lib/tickets/offer'
 
-const PAY_METHODS = [
-  { id: 'card', label: 'Card' },
-  { id: 'bank', label: 'Bank' },
-  { id: 'google_pay', label: 'Google Pay' },
-] as const
-
-type PayMethod = (typeof PAY_METHODS)[number]['id']
+const EmbeddedCheckout = dynamic(
+  () => import('./EmbeddedCheckout').then((mod) => mod.EmbeddedCheckout),
+  { ssr: false, loading: () => <p className="mt-4 font-body text-sm text-white/50">Loading payment…</p> },
+)
 
 type FeeQuote = {
   subtotalCents: number
@@ -157,32 +155,28 @@ export function TicketSheet({
   groups,
   label,
   enabled,
+  embeddedCheckout = false,
 }: {
   slug: string
   tiers: PublicTier[]
   groups: { id: string; name: string; tiers: PublicTier[] }[]
   label: string
   enabled: boolean
+  /** Public, purchasable events only. Draft previews leave this off. */
+  embeddedCheckout?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [extra, setExtra] = useState<PublicTier[]>([])
   const [quantities, setQuantities] = useState<Record<string, number>>({})
-  const [firstName, setFirstName] = useState('')
-  const [lastName, setLastName] = useState('')
-  const [email, setEmail] = useState('')
-  const [phone, setPhone] = useState('')
-  const [gender, setGender] = useState('')
   const [agreed, setAgreed] = useState(false)
-  const [method, setMethod] = useState<PayMethod>('card')
   const [code, setCode] = useState('')
   const [unlockError, setUnlockError] = useState<string | null>(null)
   const [unlocking, setUnlocking] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [pending, setPending] = useState(false)
   const [quote, setQuote] = useState<FeeQuote | null>(null)
   const [quoting, setQuoting] = useState(false)
-  const idempotencyKey = useRef<string | null>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
+  const publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim() ?? ''
 
   const tiers = useMemo(() => {
     const seen = new Set(publicTiers.map((tier) => tier.id))
@@ -249,7 +243,6 @@ export function TicketSheet({
 
   function setQty(id: string, qty: number) {
     setQuantities((current) => ({ ...current, [id]: qty }))
-    idempotencyKey.current = null
     setError(null)
   }
 
@@ -304,45 +297,10 @@ export function TicketSheet({
     }
   }
 
-  async function onCheckout(event: FormEvent) {
-    event.preventDefault()
-    const items = selected.map((tier) => ({
-      ticketTypeId: tier.id,
-      quantity: quantities[tier.id] ?? 0,
-    }))
-    if (items.length === 0 || !agreed) return
-    if (!idempotencyKey.current) idempotencyKey.current = crypto.randomUUID()
-    setPending(true)
-    setError(null)
-    try {
-      const res = await fetch('/api/tickets/checkout-multi', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'idempotency-key': idempotencyKey.current,
-        },
-        body: JSON.stringify({
-          items,
-          firstName,
-          lastName,
-          email,
-          phone,
-          gender: gender || null,
-        }),
-      })
-      const data = await res.json().catch(() => ({})) as { error?: string; url?: string }
-      if (!res.ok || !data.url) {
-        if (res.status !== 429) idempotencyKey.current = null
-        setError(data.error ?? 'Checkout failed')
-        setPending(false)
-        return
-      }
-      window.location.assign(data.url)
-    } catch {
-      setError('Could not reach checkout. Try again.')
-      setPending(false)
-    }
-  }
+  const checkoutItems = selected.map((tier) => ({
+    ticketTypeId: tier.id,
+    quantity: quantities[tier.id] ?? 0,
+  }))
 
   return (
     <>
@@ -423,61 +381,8 @@ export function TicketSheet({
               </div>
 
             {totalItems > 0 ? (
-              <form onSubmit={onCheckout} className="mt-4 border-t border-white/10 pt-4">
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <input
-                    required
-                    autoComplete="given-name"
-                    placeholder="First name"
-                    aria-label="First name"
-                    value={firstName}
-                    onChange={(event) => setFirstName(event.target.value)}
-                    className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30"
-                  />
-                  <input
-                    required
-                    autoComplete="family-name"
-                    placeholder="Last name"
-                    aria-label="Last name"
-                    value={lastName}
-                    onChange={(event) => setLastName(event.target.value)}
-                    className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30"
-                  />
-                  <input
-                    required
-                    type="email"
-                    autoComplete="email"
-                    placeholder="Email"
-                    aria-label="Email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30 sm:col-span-2"
-                  />
-                  <input
-                    required
-                    type="tel"
-                    autoComplete="tel"
-                    placeholder="Phone"
-                    aria-label="Phone"
-                    value={phone}
-                    onChange={(event) => setPhone(event.target.value)}
-                    className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30 sm:col-span-2"
-                  />
-                  <select
-                    value={gender}
-                    onChange={(event) => setGender(event.target.value)}
-                    aria-label="Gender"
-                    className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white sm:col-span-2"
-                  >
-                    <option value="">Gender (optional)</option>
-                    <option value="FEMALE">Female</option>
-                    <option value="MALE">Male</option>
-                    <option value="NON_BINARY">Non-binary</option>
-                    <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
-                  </select>
-                </div>
-
-                <div className="mt-4">
+              <div className="mt-4 border-t border-white/10 pt-4">
+                <div>
                   <p className="font-body text-xs uppercase tracking-[0.16em] text-white/50">Order summary</p>
                   <ul className="mt-2 space-y-1">
                     {selected.map((tier) => {
@@ -500,37 +405,12 @@ export function TicketSheet({
                   </div>
                 </div>
 
-                <fieldset className="mt-4">
-                  <legend className="font-body text-xs uppercase tracking-[0.16em] text-white/50">Pay with</legend>
-                  <div className="mt-2 grid grid-cols-3 gap-2">
-                    {PAY_METHODS.map((item) => (
-                      <label
-                        key={item.id}
-                        className={`flex h-10 cursor-pointer items-center justify-center border font-body text-xs ${
-                          method === item.id ? 'border-white bg-white text-black' : 'border-white/20 text-white'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="pay-method"
-                          value={item.id}
-                          checked={method === item.id}
-                          onChange={() => setMethod(item.id)}
-                          className="sr-only"
-                        />
-                        {item.label}
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-
                 <label className="mt-4 flex items-start gap-3">
                   <input
                     type="checkbox"
                     checked={agreed}
                     onChange={(event) => setAgreed(event.target.checked)}
                     className="mt-0.5 h-4 w-4 accent-gold"
-                    required
                   />
                   <span className="font-body text-xs leading-relaxed text-white/60">
                     I agree to the{' '}
@@ -541,15 +421,24 @@ export function TicketSheet({
                   </span>
                 </label>
 
-                {error ? <p className="mt-3 font-body text-sm text-gold">{error}</p> : null}
-                <button
-                  type="submit"
-                  disabled={pending || !agreed || !quoteReady}
-                  className="mt-4 h-12 w-full bg-gold font-body text-sm font-semibold uppercase tracking-[0.16em] text-white disabled:opacity-40"
-                >
-                  {pending ? 'Opening checkout…' : quoting ? 'Pricing…' : 'Checkout'}
-                </button>
-              </form>
+                {error ? <p className="mt-3 font-body text-sm text-gold" role="alert">{error}</p> : null}
+                {quoting ? <p className="mt-3 font-body text-sm text-white/50">Pricing…</p> : null}
+
+                {embeddedCheckout && quoteReady && quote && quote.totalCents >= 50 ? (
+                  publishableKey ? (
+                    <EmbeddedCheckout
+                      publishableKey={publishableKey}
+                      amountCents={quote.totalCents}
+                      currency={quote.currency}
+                      items={checkoutItems}
+                      agreed={agreed}
+                      onNeedAgreement={() => setError('Agree to the terms to pay.')}
+                    />
+                  ) : (
+                    <p className="mt-4 font-body text-sm text-gold" role="alert">Card payment is not configured on this page yet.</p>
+                  )
+                ) : null}
+              </div>
             ) : null}
             </div>
           </div>
