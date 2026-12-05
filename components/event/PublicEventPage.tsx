@@ -15,11 +15,9 @@ import { ImageCarousel } from '@/components/tickets/ImageCarousel'
 import type { PublicEvent } from '@/lib/tickets/catalog'
 import type { EventView } from '@/lib/tickets/preview'
 import { eventHidesAddress, eventTagline, formatEventSchedule, publicAddress } from '@/lib/tickets/event-display'
+import { eventHeroImages } from '@/lib/tickets/event-images'
 import { buildEventIcs } from '@/lib/tickets/ics'
-import { buyerFeeQuote } from '@/lib/tickets/buyer-fee'
-import { ticketsInBundle } from '@/lib/tickets/bundle'
-import { lowestAllIn } from '@/lib/tickets/money'
-import { buyOffer } from '@/lib/tickets/offer'
+import { buyOffer, publicFromCents } from '@/lib/tickets/offer'
 
 const HOST_NAME = 'LoveNRnB'
 const HOST_EMAIL = 'info@lovenrnb.com'
@@ -53,10 +51,8 @@ export function PublicEventPage({
   const shortDescription = event.description.trim()
   const schedule = formatEventSchedule(event.startsAt, event.endsAt, event.venue.timezone)
   const address = publicAddress(event.venue, { hideAddress: eventHidesAddress(event) })
-  const images = [event.heroImageUrl, ...event.extraImages].filter((url): url is string => Boolean(url))
-  const face = lowestAllIn(event.tiers)
-  const priced = event.tiers.find((tier) => tier.visibility === 'public' && tier.onSale && tier.selectable > 0 && tier.priceCents === face?.allInCents)
-  const fromCents = face ? buyerFeeQuote(face.allInCents, ticketsInBundle(priced ?? { admits: 1, bundleSize: 1 })).totalCents : null
+  const images = eventHeroImages(event.heroImageUrl, event.extraImages)
+  const fromCents = publicFromCents(event.tiers)
   const offer = buyOffer({ salesMode: event.salesMode, tiers: event.tiers, fromCents })
   const publicTiers = event.tiers.filter((tier) => tier.visibility === 'public')
   const locationLine = address ?? event.venue.name
@@ -85,7 +81,6 @@ export function PublicEventPage({
   })
   const when = `${schedule.date} · ${schedule.time}`
   const aboutMeta = `${schedule.date} | ${event.venue.city || event.venue.name}`
-  const poster = images[0] ?? null
 
   return (
     <div className="min-h-screen bg-black text-white">
@@ -96,7 +91,7 @@ export function PublicEventPage({
       ) : null}
       {event.isSample ? <SampleBanner /> : null}
       <EventTopBar belowBanner={draftPreview} />
-      <main className="mx-auto w-full max-w-6xl px-5 pb-8 pt-6 lg:px-8">
+      <main className={`mx-auto w-full max-w-6xl px-5 pb-8 lg:px-8 ${images.length > 0 ? 'pt-0 lg:pt-6' : 'pt-6'}`}>
         {canceled ? (
           <p className="mb-6 border border-white/15 px-4 py-3 font-body text-sm text-white/70">
             No charge was made. Held seats return to the pool in about 30 minutes.
@@ -105,6 +100,11 @@ export function PublicEventPage({
 
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-14">
           <article className="min-w-0">
+            {images.length > 0 ? (
+              <div className="relative -mx-5 mb-6 lg:hidden">
+                <EventHero images={images} slug={event.slug} eventName={event.name} tagline={tagline} />
+              </div>
+            ) : null}
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2">
                 <p className="truncate font-body text-sm text-white">{HOST_NAME}</p>
@@ -113,7 +113,9 @@ export function PublicEventPage({
                   <span className="sr-only">Verified host</span>
                 </span>
               </div>
-              <EventActions slug={event.slug} eventName={event.name} tagline={tagline} />
+              {images.length === 0 ? (
+                <EventActions slug={event.slug} eventName={event.name} tagline={tagline} />
+              ) : null}
             </div>
 
             <h1 className="mt-5 font-display text-4xl font-black leading-[0.95] tracking-tight lg:hidden">
@@ -132,17 +134,6 @@ export function PublicEventPage({
             ) : null}
 
             <EventLineup performers={event.lineup} />
-
-            <section className="mt-8 border-t border-white/10 pt-8">
-              <h2 className="mb-3 font-body text-xs uppercase tracking-[0.22em] text-white/50">Gallery</h2>
-              {images.length > 0 ? (
-                <ImageCarousel images={images} variant="gallery" alt={event.name} />
-              ) : (
-                <div className="flex h-48 items-end border border-white/10 bg-surface p-4">
-                  <p className="font-body text-sm text-white/40">Photos from this night will land here.</p>
-                </div>
-              )}
-            </section>
 
             <section className="mt-8 border-t border-white/10 pt-8">
               <h2 className="mb-3 font-body text-xs uppercase tracking-[0.22em] text-white/50">Location</h2>
@@ -189,9 +180,8 @@ export function PublicEventPage({
 
           <aside className="hidden lg:block">
             <div className="sticky top-20">
-              {poster ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={poster} alt="" className="aspect-[4/5] w-full object-cover" />
+              {images.length > 0 ? (
+                <EventHero images={images} slug={event.slug} eventName={event.name} tagline={tagline} frame="poster" />
               ) : (
                 <div className="flex aspect-[4/5] items-end border border-white/10 bg-surface p-5">
                   <p className="font-display text-4xl font-black uppercase leading-none">LoveNRnB</p>
@@ -214,6 +204,27 @@ export function PublicEventPage({
         enabled={offer.enabled && !draftPreview}
         embeddedCheckout={offer.enabled && !draftPreview}
       />
+    </div>
+  )
+}
+
+function EventHero({
+  images,
+  slug,
+  eventName,
+  tagline,
+  frame = 'hero',
+}: {
+  images: string[]
+  slug: string
+  eventName: string
+  tagline: string
+  frame?: 'hero' | 'poster'
+}) {
+  return (
+    <div className="relative">
+      <ImageCarousel images={images} variant="hero" alt={eventName} frame={frame} />
+      <EventActions overlay slug={slug} eventName={eventName} tagline={tagline} />
     </div>
   )
 }

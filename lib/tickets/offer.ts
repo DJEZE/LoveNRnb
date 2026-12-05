@@ -1,8 +1,38 @@
-import { formatCents, type PricedTier } from './money'
+import { buyerFeeQuote } from './buyer-fee'
+import { ticketsInBundle } from './bundle'
+import { allInBreakdown, formatCents, type PricedTier } from './money'
+import { publicVisible } from './visibility'
 
 export type OfferTier = PricedTier & {
   reason: string | null
   requiresAccessCode: boolean
+  kind?: string
+}
+
+export type FromPriceTier = PricedTier & {
+  kind?: string
+  admits?: number | null
+  bundleSize?: number | null
+}
+
+/**
+ * Lowest per-person all-in among on-sale public tiers, bundles included.
+ * For a tier that issues N tickets, that is buyerFeeQuote(face, N) / N,
+ * rounded to the nearest cent. Comp, door, staff, hidden, and sold-out tiers are skipped.
+ * buyerFeeQuote is the checkout fee (Stripe plus $2 per ticket issued).
+ */
+export function publicFromCents(tiers: readonly FromPriceTier[]): number | null {
+  let best: number | null = null
+  for (const tier of tiers) {
+    if (tier.kind !== undefined && !publicVisible(tier.kind)) continue
+    if (tier.visibility !== 'public' || !tier.onSale || tier.selectable <= 0) continue
+    const people = ticketsInBundle(tier)
+    const face = allInBreakdown(tier.priceCents).allInCents
+    const total = buyerFeeQuote(face, people).totalCents
+    const perPerson = Math.round(total / people)
+    if (best === null || perPerson < best) best = perPerson
+  }
+  return best
 }
 
 export function buyOffer(input: {
@@ -15,7 +45,10 @@ export function buyOffer(input: {
     return { label, enabled: false }
   }
   if (input.fromCents !== null) {
-    const currency = input.tiers.find((tier) => tier.visibility === 'public' && tier.onSale)?.currency ?? 'usd'
+    const currency = input.tiers.find((tier) => {
+      if (tier.kind !== undefined && !publicVisible(tier.kind)) return false
+      return tier.visibility === 'public' && tier.onSale && tier.selectable > 0
+    })?.currency ?? 'usd'
     return {
       label: `Buy tickets from ${formatCents(input.fromCents, currency)}`,
       enabled: true,
