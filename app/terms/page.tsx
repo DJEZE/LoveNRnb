@@ -62,8 +62,13 @@ export default function TermsPage() {
             </section>
 
             <section>
-              <h2 className="text-white font-semibold text-base mb-2">9. Contact</h2>
-              <p>Questions? Email <a href="mailto:info@lovenrnb.com" className="text-white underline">info@lovenrnb.com</a>.</p>
+              <h2 className="text-white font-semibold text-base mb-2">9. Media Release</h2>
+              <p>By attending any LoveNRnB event, you grant Fifty Hospitality LLC and its affiliates the right to capture and use your image, voice, and likeness in any media — especially for use on social media platforms — for promotional, commercial, or archival purposes. Your entry to the event confirms your consent to this media release without expectation of compensation or approval.</p>
+            </section>
+
+            <section>
+              <h2 className="text-white font-semibold text-base mb-2">10. Contact</h2>
+              <p>Questions? Email <a href="mailto:eze@lovenrnb.com" className="text-white underline">eze@lovenrnb.com</a>.</p>
             </section>
 
           </div>
