@@ -76,6 +76,33 @@ test('every ticket group starts collapsed, including general admission', () => {
   assert.deepEqual(initialCollapsedGroups([]), {})
 })
 
+test('a table quote counts six guests while the stepper stays one ticket', () => {
+  const table = {
+    id: 'table',
+    priceCents: 15000,
+    bundleSize: 1,
+    admits: 1,
+    isTable: true,
+    minPerOrder: 1,
+    maxPerOrder: 4,
+    selectable: 4,
+  }
+  const one = selectionLines([table], { table: 1 })
+  assert.equal(one[0]?.tickets, 1)
+  assert.equal(one[0]?.bundleQuantity, 1)
+  assert.equal(one[0]?.feeUnits, 6)
+  const oneTotals = selectionTotals(one)
+  assert.equal(quoteMatchesIssuedTickets(buyerFeeQuote(15000, 6), oneTotals, false), true)
+  assert.equal(oneTotals.issuedTickets, 1)
+  assert.equal(quoteMatchesIssuedTickets({ subtotalCents: 15000, ticketCount: 1 }, oneTotals, false), false)
+
+  const two = selectionLines([table], { table: 2 })
+  assert.equal(two[0]?.tickets, 2)
+  assert.equal(two[0]?.bundleQuantity, 2)
+  assert.equal(two[0]?.feeUnits, 12)
+  assert.equal(quoteMatchesIssuedTickets(buyerFeeQuote(30000, 12), selectionTotals(two), false), true)
+})
+
 test('a closed group header uses the cheapest per-person all-in', () => {
   const onSale = { visibility: 'public' as const, onSale: true, selectable: 4, currency: 'usd' }
   const general = { ...onSale, priceCents: 2000, admits: 1, bundleSize: 1, kind: 'ga' }
@@ -85,6 +112,8 @@ test('a closed group header uses the cheapest per-person all-in', () => {
   assert.equal(groupFromLabel([general]), 'from $22.97')
   assert.equal(groupFromLabel([bogo, couples]), 'from $17.67')
   assert.equal(groupFromLabel([soldOut]), null)
+  const table = { ...onSale, priceCents: 15000, admits: 1, bundleSize: 1, isTable: true, kind: 'vip' }
+  assert.equal(groupFromLabel([table]), 'from $167.15')
 })
 
 test('typed checkout fields win over the wallet sheet', () => {

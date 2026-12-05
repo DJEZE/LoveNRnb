@@ -1,10 +1,11 @@
-import { ticketsInBundle, ticketsToBundleQuantity } from './bundle'
+import { feeTicketCount, feeUnitsPerPurchase, ticketsInBundle, ticketsToBundleQuantity } from './bundle'
 
 export type SheetTier = {
   id: string
   priceCents: number
   bundleSize?: number | null
   admits?: number | null
+  isTable?: boolean | null
   minPerOrder: number
   maxPerOrder: number
   selectable: number
@@ -40,6 +41,8 @@ export type SheetLine = {
   /** Whole bundles. This is the quantity the quote and checkout APIs accept. */
   bundleQuantity: number
   faceCents: number
+  /** $2 units. Bundles use tickets issued. A table uses six guests per table. */
+  feeUnits: number
 }
 
 export function selectionLines(tiers: SheetTier[], ticketsById: Record<string, number>): SheetLine[] {
@@ -54,23 +57,25 @@ export function selectionLines(tiers: SheetTier[], ticketsById: Record<string, n
       tickets,
       bundleQuantity,
       faceCents: tier.priceCents * bundleQuantity,
+      feeUnits: feeTicketCount(bundleQuantity, feeUnitsPerPurchase(tier)),
     })
   }
   return lines
 }
 
-export function selectionTotals(lines: SheetLine[]): { faceCents: number; issuedTickets: number } {
+export function selectionTotals(lines: SheetLine[]): { faceCents: number; issuedTickets: number; feeUnits: number } {
   return {
     faceCents: lines.reduce((sum, line) => sum + line.faceCents, 0),
     issuedTickets: lines.reduce((sum, line) => sum + line.tickets, 0),
+    feeUnits: lines.reduce((sum, line) => sum + line.feeUnits, 0),
   }
 }
 
 /**
- * The quote's ticketCount is tickets issued (bundle quantity times pack size).
- * The sheet used to accept the quote only when that matched the stepper, and the
- * stepper counted bundles. A 2-pack quote (ticketCount 2) never matched a stepper
- * of 1, so the fee and total stayed blank and payment never opened.
+ * The quote's ticketCount is fee units.
+ * A bundle's fee units are the tickets issued, so a 2-pack quote (ticketCount 2)
+ * matches a stepper of 2, not a purchase count of 1.
+ * A table issues one ticket and the quote counts six guests.
  */
 /** Sticky ticket button. Nothing selected yet reads "Select tickets". */
 export function ticketButtonLabel(tickets: number, totalLabel: string | null, quoting: boolean): string {
@@ -93,14 +98,15 @@ export function continueBlockReason(input: {
 
 export function quoteMatchesIssuedTickets(
   quote: { subtotalCents: number; ticketCount: number } | null,
-  totals: { faceCents: number; issuedTickets: number },
+  totals: { faceCents: number; issuedTickets: number; feeUnits?: number },
   quoting: boolean,
 ): boolean {
+  const units = totals.feeUnits ?? totals.issuedTickets
   return Boolean(
     quote
     && !quoting
     && totals.issuedTickets > 0
     && quote.subtotalCents === totals.faceCents
-    && quote.ticketCount === totals.issuedTickets,
+    && quote.ticketCount === units,
   )
 }

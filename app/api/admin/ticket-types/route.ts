@@ -39,6 +39,7 @@ export async function POST(req: NextRequest) {
       inventoryCap: Number(body.inventoryCap),
       admits: bundleSize,
       bundleSize,
+      isTable: body.isTable === true,
       minPerOrder: body.minPerOrder ? Number(body.minPerOrder) : 1,
       maxPerOrder: Number(body.maxPerOrder),
       saleStartsAt: body.saleStartsAt ? new Date(String(body.saleStartsAt)) : null,

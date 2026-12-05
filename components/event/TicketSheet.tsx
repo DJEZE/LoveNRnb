@@ -7,7 +7,7 @@ import { ArrowLeft, ChevronDown, ChevronUp, ShoppingCart } from 'lucide-react'
 import type { PublicTier } from '@/lib/tickets/catalog'
 import { buyerFeeQuote } from '@/lib/tickets/buyer-fee'
 import { parsePublicCheckout } from '@/lib/tickets/buyer'
-import { ticketsInBundle } from '@/lib/tickets/bundle'
+import { feeUnitsPerPurchase, ticketsInBundle } from '@/lib/tickets/bundle'
 import { groupFromLabel, initialCollapsedGroups, publicSheetSections } from '@/lib/tickets/sheet-groups'
 import { continueBlockReason, quoteMatchesIssuedTickets, selectionLines, selectionTotals, stepBundleTickets, ticketButtonLabel } from '@/lib/tickets/sheet-quantity'
 import { formatCents } from '@/lib/tickets/money'
@@ -57,7 +57,7 @@ function TierCard({
   const maxTickets = maxPurchases * size
   const canAdd = (state === 'available' || state === 'limited') && maxPurchases > 0
   const limits = { minPurchases: tier.minPerOrder, maxPurchases }
-  const pack = buyerFeeQuote(tier.priceCents, size)
+  const pack = buyerFeeQuote(tier.priceCents, feeUnitsPerPurchase(tier))
 
   function add() {
     if (!canAdd) return

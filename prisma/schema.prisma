@@ -199,6 +199,8 @@ model TicketType {
   inventoryCap         Int              @map("inventory_cap")
   admits               Int
   bundleSize           Int              @default(1) @map("bundle_size")
+  /// One QR code for the table. The buyer fee still counts six guests.
+  isTable              Boolean          @default(false) @map("is_table")
   soldCount            Int              @default(0) @map("sold_count")
   saleStartsAt         DateTime?        @map("sale_starts_at")
   saleEndsAt           DateTime?        @map("sale_ends_at")

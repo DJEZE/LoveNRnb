@@ -132,4 +132,10 @@ test('the from price is the lowest per-person all-in, including a two-ticket bun
   assert.equal(publicFromCents(mixed), perPerson)
   assert.equal(buyOffer({ salesMode: 'onsale', tiers: mixed, fromCents: perPerson }).label, 'Buy tickets from $17.67')
   assert.equal(publicFromCents([]), null)
+
+  const table = { priceCents: 15000, currency: 'usd', onSale: true, selectable: 4, visibility: 'public', kind: 'vip', admits: 1, bundleSize: 1, isTable: true, reason: null, requiresAccessCode: false }
+  const tableQuote = buyerFeeQuote(15000, 6)
+  assert.equal(tableQuote.totalCents, 16715)
+  assert.equal(publicFromCents([table]), tableQuote.totalCents)
+  assert.equal(publicFromCents([table, general]), single.totalCents)
 })
