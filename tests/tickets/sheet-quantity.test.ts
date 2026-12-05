@@ -3,7 +3,7 @@ import test from 'node:test'
 import { buyerForPayment } from '../../lib/tickets/buyer'
 import { buyerFeeQuote } from '../../lib/tickets/buyer-fee'
 import { ticketsToBundleQuantity } from '../../lib/tickets/bundle'
-import { initiallyOpenSectionId } from '../../lib/tickets/sheet-groups'
+import { groupFromLabel, initialCollapsedGroups } from '../../lib/tickets/sheet-groups'
 import {
   continueBlockReason,
   quoteMatchesIssuedTickets,
@@ -58,17 +58,25 @@ test('continue waits for a ticket, the terms, and a finished quote', () => {
   assert.equal(continueBlockReason({ tickets: 2, agreed: true, quoteReady: true }), null)
 })
 
-test('general admission starts open and every other group starts closed', () => {
-  assert.equal(initiallyOpenSectionId([
-    { id: 'ga', label: 'General Admission' },
-    { id: 'offers', label: 'Special Offers' },
-    { id: 'vip', label: 'VIP Tables' },
-  ]), 'ga')
-  assert.equal(initiallyOpenSectionId([
-    { id: 'offers', label: 'Special Offers' },
-    { id: 'vip', label: 'VIP Tables' },
-  ]), 'offers')
-  assert.equal(initiallyOpenSectionId([]), null)
+test('every ticket group starts collapsed, including general admission', () => {
+  const collapsed = initialCollapsedGroups([
+    { id: 'ga' },
+    { id: 'offers' },
+    { id: 'vip' },
+  ])
+  assert.deepEqual(collapsed, { ga: true, offers: true, vip: true })
+  assert.deepEqual(initialCollapsedGroups([]), {})
+})
+
+test('a closed group header uses the cheapest per-person all-in', () => {
+  const onSale = { visibility: 'public' as const, onSale: true, selectable: 4, currency: 'usd' }
+  const general = { ...onSale, priceCents: 2000, admits: 1, bundleSize: 1, kind: 'ga' }
+  const bogo = { ...onSale, priceCents: 3000, admits: 2, bundleSize: 2, kind: 'group_bundle' }
+  const couples = { ...onSale, priceCents: 3500, admits: 2, bundleSize: 2, kind: 'group_bundle' }
+  const soldOut = { ...bogo, onSale: false, selectable: 0 }
+  assert.equal(groupFromLabel([general]), 'from $22.97')
+  assert.equal(groupFromLabel([bogo, couples]), 'from $17.67')
+  assert.equal(groupFromLabel([soldOut]), null)
 })
 
 test('typed checkout fields win over the wallet sheet', () => {

@@ -8,7 +8,7 @@ import type { PublicTier } from '@/lib/tickets/catalog'
 import { buyerFeeQuote } from '@/lib/tickets/buyer-fee'
 import { parsePublicCheckout } from '@/lib/tickets/buyer'
 import { ticketsInBundle } from '@/lib/tickets/bundle'
-import { initiallyOpenSectionId, publicSheetSections } from '@/lib/tickets/sheet-groups'
+import { groupFromLabel, initialCollapsedGroups, publicSheetSections } from '@/lib/tickets/sheet-groups'
 import { continueBlockReason, quoteMatchesIssuedTickets, selectionLines, selectionTotals, stepBundleTickets } from '@/lib/tickets/sheet-quantity'
 import { formatCents } from '@/lib/tickets/money'
 import { tierSaleLabel, tierSaleState } from '@/lib/tickets/offer'
@@ -137,14 +137,7 @@ function TierGroups({
   onChange: (id: string, qty: number) => void
 }) {
   const sections = publicSheetSections({ groups, tiers })
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
-    const openId = initiallyOpenSectionId(sections)
-    const initial: Record<string, boolean> = {}
-    for (const section of sections) {
-      if (section.id !== openId) initial[section.id] = true
-    }
-    return initial
-  })
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => initialCollapsedGroups(sections))
 
   if (sections.length === 0) {
     return <p className="py-6 font-body text-sm text-white/50">No public tickets are on sale.</p>
@@ -153,20 +146,24 @@ function TierGroups({
   return (
     <div className="space-y-3">
       {sections.map((group) => {
-        const open = collapsed[group.id] !== true
+        const open = collapsed[group.id] === false
+        const fromLabel = groupFromLabel(group.tiers, group.tiers[0]?.currency ?? 'usd')
         return (
           <section key={group.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
             <button
               type="button"
               aria-expanded={open}
               onClick={() => setCollapsed((current) => ({ ...current, [group.id]: open }))}
-              className="flex w-full items-center justify-between gap-3 text-left"
+              className="flex w-full items-center gap-3 text-left"
             >
-              <span className="font-body text-sm text-white">
+              <span className="min-w-0 font-body text-sm text-white">
                 {group.label}
                 <span className="ml-2 text-white/45">{group.tiers.length}</span>
               </span>
-              {open ? <ChevronUp size={18} className="text-white/50" aria-hidden /> : <ChevronDown size={18} className="text-white/50" aria-hidden />}
+              {fromLabel ? (
+                <span className="ml-auto shrink-0 font-body text-xs text-white/50" data-testid={`group-from-${group.id}`}>{fromLabel}</span>
+              ) : <span className="ml-auto" />}
+              {open ? <ChevronUp size={18} className="shrink-0 text-white/50" aria-hidden /> : <ChevronDown size={18} className="shrink-0 text-white/50" aria-hidden />}
             </button>
             {open ? (
               <div className="mt-3 space-y-2">

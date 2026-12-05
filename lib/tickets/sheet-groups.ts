@@ -1,3 +1,5 @@
+import { formatCents } from './money'
+import { publicFromCents, type FromPriceTier } from './offer'
 import { sortTiersCheapestFirst } from './tier-order'
 
 export function publicSheetSections<T extends { id: string; priceCents?: number; sortOrder?: number }>(input: {
@@ -17,9 +19,16 @@ export function publicSheetSections<T extends { id: string; priceCents?: number;
   return sections
 }
 
-/** General Admission starts open. With no GA group, the first section in sort order does. */
-export function initiallyOpenSectionId(sections: { id: string; label: string }[]): string | null {
-  if (sections.length === 0) return null
-  const ga = sections.find((section) => /general\s*admission/i.test(section.label))
-  return (ga ?? sections[0]).id
+/** Every group starts closed, including General Admission. True means collapsed. */
+export function initialCollapsedGroups(sections: { id: string }[]): Record<string, boolean> {
+  const collapsed: Record<string, boolean> = {}
+  for (const section of sections) collapsed[section.id] = true
+  return collapsed
+}
+
+/** Cheapest per-person all-in in this group, same rule as the buy pill. */
+export function groupFromLabel(tiers: readonly FromPriceTier[], currency = 'usd'): string | null {
+  const cents = publicFromCents(tiers)
+  if (cents === null) return null
+  return `from ${formatCents(cents, currency)}`
 }
