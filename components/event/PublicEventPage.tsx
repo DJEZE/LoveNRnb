@@ -136,6 +136,24 @@ export function PublicEventPage({
             <EventLineup performers={event.lineup} />
 
             <section className="mt-8 border-t border-white/10 pt-8">
+              <h2 className="mb-3 font-body text-xs uppercase tracking-[0.22em] text-white/50">Hosted by</h2>
+              <div className="border border-white/10 p-4">
+                <p className="font-body text-white">{HOST_NAME}</p>
+                <p className="mt-1 font-body text-xs text-white/45">Verified host</p>
+                <div className="mt-4">
+                  <a
+                    href={`mailto:${HOST_EMAIL}?subject=${encodeURIComponent(event.name)}`}
+                    className="inline-flex h-10 items-center border border-white/20 px-4 font-body text-xs font-semibold uppercase tracking-[0.16em] text-white"
+                  >
+                    Contact
+                  </a>
+                </div>
+              </div>
+            </section>
+
+            <EventAbout title={event.name} meta={aboutMeta} longDescription={event.longDescription} />
+
+            <section className="mt-8 border-t border-white/10 pt-8">
               <h2 className="mb-3 font-body text-xs uppercase tracking-[0.22em] text-white/50">Location</h2>
               {embedUrl ? (
                 <iframe
@@ -158,23 +176,6 @@ export function PublicEventPage({
               </div>
             </section>
 
-            <section className="mt-8 border-t border-white/10 pt-8">
-              <h2 className="mb-3 font-body text-xs uppercase tracking-[0.22em] text-white/50">Hosted by</h2>
-              <div className="border border-white/10 p-4">
-                <p className="font-body text-white">{HOST_NAME}</p>
-                <p className="mt-1 font-body text-xs text-white/45">Verified host</p>
-                <div className="mt-4">
-                  <a
-                    href={`mailto:${HOST_EMAIL}?subject=${encodeURIComponent(event.name)}`}
-                    className="inline-flex h-10 items-center border border-white/20 px-4 font-body text-xs font-semibold uppercase tracking-[0.16em] text-white"
-                  >
-                    Contact
-                  </a>
-                </div>
-              </div>
-            </section>
-
-            <EventAbout title={event.name} meta={aboutMeta} longDescription={event.longDescription} />
             <EventSpotifySong trackUrl={event.spotifyTrackUrl} />
           </article>
 
