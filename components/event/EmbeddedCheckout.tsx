@@ -5,17 +5,10 @@ import { createPortal } from 'react-dom'
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js'
 import { loadStripe, type PaymentRequest, type Stripe, type StripeExpressCheckoutElementConfirmEvent } from '@stripe/stripe-js'
 import { ChevronDown } from 'lucide-react'
-import { buyerForPayment } from '@/lib/tickets/buyer'
-import {
-  checkoutBillingDetails,
-  checkoutErrorTarget,
-  paymentAttemptKind,
-  paymentContactGate,
-  type CheckoutField,
-  type CheckoutFieldErrors,
-} from '@/lib/tickets/checkout-fields'
+import { buyerForPayment, GENDER_REQUIRED_ERROR, requireCheckoutGender } from '@/lib/tickets/buyer'
 import { formatCents } from '@/lib/tickets/money'
-import { CARD_PAYMENT_OPTIONS, MORE_PAYMENT_METHODS, uaFamily, WALLET_PAYER_REQUEST, walletCheckingLabel } from '@/lib/tickets/wallet-ui'
+import { CARD_PAYMENT_OPTIONS, uaFamily, walletCheckingLabel } from '@/lib/tickets/wallet-ui'
+import { trackAddPaymentInfo, trackPurchase } from '@/lib/meta/pixel'
 
 const stripeCache = new Map<string, Promise<Stripe | null>>()
 
@@ -37,6 +30,13 @@ type Buyer = {
   gender: string | null
 }
 
+const MORE_METHODS = [
+  { id: 'cashapp', label: 'Cash App Pay' },
+  { id: 'klarna', label: 'Klarna' },
+  { id: 'afterpay_clearpay', label: 'Afterpay' },
+  { id: 'amazon_pay', label: 'Amazon Pay' },
+] as const
+
 export function EmbeddedCheckout({
   publishableKey,
   amountCents,
@@ -46,8 +46,10 @@ export function EmbeddedCheckout({
   agreed,
   payDock,
   onNeedAgreement,
-  onContactInvalid,
+  onMode,
   onBuyer,
+  eventId,
+  eventName,
 }: {
   publishableKey: string
   amountCents: number
@@ -57,8 +59,10 @@ export function EmbeddedCheckout({
   agreed: boolean
   payDock: HTMLElement | null
   onNeedAgreement: () => void
-  onContactInvalid: (errors: CheckoutFieldErrors, field: CheckoutField) => void
+  onMode: (mode: 'wallet' | 'card' | 'more') => void
   onBuyer?: (buyer: Buyer) => void
+  eventId?: string
+  eventName?: string
 }) {
   const stripePromise = useMemo(() => stripeFor(publishableKey), [publishableKey])
   const options = useMemo(() => ({
@@ -88,8 +92,10 @@ export function EmbeddedCheckout({
         agreed={agreed}
         payDock={payDock}
         onNeedAgreement={onNeedAgreement}
-        onContactInvalid={onContactInvalid}
+        onMode={onMode}
         onBuyer={onBuyer}
+        eventId={eventId}
+        eventName={eventName}
       />
     </Elements>
   )
@@ -103,8 +109,10 @@ function CheckoutFields({
   agreed,
   payDock,
   onNeedAgreement,
-  onContactInvalid,
+  onMode,
   onBuyer,
+  eventId,
+  eventName,
 }: {
   amountCents: number
   currency: string
@@ -113,8 +121,10 @@ function CheckoutFields({
   agreed: boolean
   payDock: HTMLElement | null
   onNeedAgreement: () => void
-  onContactInvalid: (errors: CheckoutFieldErrors, field: CheckoutField) => void
+  onMode: (mode: 'wallet' | 'card' | 'more') => void
   onBuyer?: (buyer: Buyer) => void
+  eventId?: string
+  eventName?: string
 }) {
   const stripe = useStripe()
   const elements = useElements()
@@ -123,7 +133,6 @@ function CheckoutFields({
   const [error, setError] = useState<string | null>(null)
   const [checking, setChecking] = useState(true)
   const [wallet, setWallet] = useState<'apple_pay' | 'google_pay' | null>(null)
-  const [googlePayAvailable, setGooglePayAvailable] = useState(false)
   const [choice, setChoice] = useState<'wallet' | 'card' | 'more'>('wallet')
   const [moreId, setMoreId] = useState<string>('cashapp')
   const [menu, setMenu] = useState(false)
@@ -131,11 +140,9 @@ function CheckoutFields({
   const reported = useRef(false)
   const buyerRef = useRef(buyer)
   const onBuyerRef = useRef(onBuyer)
-  const onContactInvalidRef = useRef(onContactInvalid)
   const payWithMethodRef = useRef<(payer: Buyer, paymentMethodId: string, complete: (status: 'success' | 'fail') => void) => void>(() => {})
   buyerRef.current = buyer
   onBuyerRef.current = onBuyer
-  onContactInvalidRef.current = onContactInvalid
   const checkingLabel = walletCheckingLabel(typeof navigator === 'undefined' ? '' : navigator.userAgent)
 
   useEffect(() => {
@@ -145,19 +152,19 @@ function CheckoutFields({
       country: 'US',
       currency: currency.toLowerCase(),
       total: { label: 'Total due', amount: amountCents },
-      ...WALLET_PAYER_REQUEST,
+      requestPayerName: true,
+      requestPayerEmail: true,
+      requestPayerPhone: true,
     })
     request.on('paymentmethod', (event) => {
-      const billing = event.paymentMethod?.billing_details
       const chosen = buyerForPayment(buyerRef.current, {
-        name: event.payerName || billing?.name,
-        email: event.payerEmail || billing?.email,
-        phone: event.payerPhone || billing?.phone,
+        name: event.payerName,
+        email: event.payerEmail,
+        phone: event.payerPhone,
       })
       if (!chosen.ok) {
         event.complete('fail')
-        const target = checkoutErrorTarget(chosen.error)
-        onContactInvalidRef.current(target.errors, target.field)
+        setError(chosen.error)
         return
       }
       onBuyerRef.current?.(chosen.buyer)
@@ -168,7 +175,6 @@ function CheckoutFields({
       const applePay = result?.applePay === true
       const googlePay = result?.googlePay === true
       reportWallets({ applePay, googlePay, link: false }, 'wallet_availability')
-      setGooglePayAvailable(googlePay)
       if (applePay || googlePay) {
         walletRequest.current = request
         setWallet(applePay ? 'apple_pay' : 'google_pay')
@@ -182,13 +188,16 @@ function CheckoutFields({
     }).catch((err: unknown) => {
       if (cancelled) return
       reportWallets(undefined, 'load_error', err instanceof Error ? err.message : 'wallet unavailable')
-      setGooglePayAvailable(false)
       setWallet(null)
       setChoice('card')
       setChecking(false)
     })
     return () => { cancelled = true }
   }, [stripe, amountCents, currency])
+
+  useEffect(() => {
+    onMode(checking || (choice === 'wallet' && wallet) ? 'wallet' : choice === 'more' ? 'more' : 'card')
+  }, [checking, choice, wallet, onMode])
 
   function reportWallets(methods: { applePay?: boolean; googlePay?: boolean; link?: boolean } | undefined, kind: 'wallet_availability' | 'load_error', message?: string) {
     const applePay = methods?.applePay === true
@@ -258,6 +267,10 @@ function CheckoutFields({
         complete('fail')
         return
       }
+      if (eventId && eventName) {
+        const eventID = `add_payment_info_${eventId}_${Date.now()}`
+        trackAddPaymentInfo({ content_name: eventName, content_ids: [eventId], currency: currency.toUpperCase(), value: amountCents / 100 }, eventID)
+      }
       const result = await stripe.confirmPayment({
         clientSecret: data.clientSecret,
         confirmParams: {
@@ -275,6 +288,9 @@ function CheckoutFields({
       const status = result.paymentIntent?.status
       if (status === 'succeeded' || status === 'processing') {
         const id = result.paymentIntent?.id ?? data.paymentIntentId
+        if (eventId && eventName) {
+          trackPurchase({ content_name: eventName, content_ids: [eventId], content_type: 'product', currency: currency.toUpperCase(), value: amountCents / 100, num_items: items.reduce((s, i) => s + i.quantity, 0) }, `purchase_${id}`)
+        }
         window.location.assign(`/buy/success?payment_intent=${encodeURIComponent(id)}`)
         return
       }
@@ -291,15 +307,7 @@ function CheckoutFields({
   payWithMethodRef.current = payWithMethod
 
   async function pay(payer: Buyer, walletEvent?: StripeExpressCheckoutElementConfirmEvent) {
-    const gate = paymentContactGate(payer, 'confirm')
-    if (!gate.ok || !gate.buyer) {
-      const message = gate.ok ? 'Enter a first name.' : (gate.errors[gate.field] ?? 'Check your details and try again.')
-      walletEvent?.paymentFailed({ reason: 'fail', message })
-      if (!gate.ok) onContactInvalid(gate.errors, gate.field)
-      return
-    }
     if (!stripe || !elements || busy.current) return
-    const confirmed = gate.buyer
     busy.current = true
     setPending(true)
     setError(null)
@@ -311,10 +319,14 @@ function CheckoutFields({
         setError(message)
         return
       }
-      const data = await startIntent(confirmed)
+      const data = await startIntent(payer)
       if (!data) {
         walletEvent?.paymentFailed({ reason: 'fail', message: 'Payment could not start.' })
         return
+      }
+      if (eventId && eventName) {
+        const eventID = `add_payment_info_${eventId}_${Date.now()}`
+        trackAddPaymentInfo({ content_name: eventName, content_ids: [eventId], currency: currency.toUpperCase(), value: amountCents / 100 }, eventID)
       }
       const result = await stripe.confirmPayment({
         elements,
@@ -322,7 +334,11 @@ function CheckoutFields({
         confirmParams: {
           return_url: `${window.location.origin}/buy/success`,
           payment_method_data: {
-            billing_details: checkoutBillingDetails(confirmed),
+            billing_details: {
+              name: `${payer.firstName} ${payer.lastName}`,
+              email: payer.email,
+              phone: payer.phone,
+            },
           },
         },
         redirect: 'if_required',
@@ -336,6 +352,9 @@ function CheckoutFields({
       const status = result.paymentIntent?.status
       if (status === 'succeeded' || status === 'processing') {
         const id = result.paymentIntent?.id ?? data.paymentIntentId
+        if (eventId && eventName) {
+          trackPurchase({ content_name: eventName, content_ids: [eventId], content_type: 'product', currency: currency.toUpperCase(), value: amountCents / 100, num_items: items.reduce((s, i) => s + i.quantity, 0) }, `purchase_${id}`)
+        }
         window.location.assign(`/buy/success?payment_intent=${encodeURIComponent(id)}`)
         return
       }
@@ -350,56 +369,41 @@ function CheckoutFields({
   }
 
   function onPay() {
-    if (checking) {
-      const early = paymentContactGate(buyer, 'wallet')
-      if (!early.ok) {
-        onContactInvalid(early.errors, early.field)
-        return
-      }
-      setError('Payment is still loading.')
-      return
-    }
-    const attempt = paymentAttemptKind(choice, moreId)
-    const gate = paymentContactGate(buyer, attempt)
-    if (!gate.ok) {
-      onContactInvalid(gate.errors, gate.field)
+    if (!requireCheckoutGender(buyer.gender).ok) {
+      setError(GENDER_REQUIRED_ERROR)
       return
     }
     if (!agreed) {
       onNeedAgreement()
       return
     }
-    if (attempt === 'wallet') {
-      if (!walletRequest.current || (choice === 'more' && !googlePayAvailable)) {
-        setError(choice === 'more' ? 'Google Pay is not available on this device.' : 'That wallet is not available on this device.')
-        return
-      }
+    if (choice === 'wallet' && walletRequest.current) {
       try {
         walletRequest.current.show()
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'The wallet could not open.')
+        setError(err instanceof Error ? err.message : 'Apple Pay could not open.')
       }
       return
     }
-    if (!gate.buyer || !stripe || !elements) {
-      setError('Payment is still loading.')
+    const chosen = buyerForPayment(buyer)
+    if (!chosen.ok) {
+      setError(chosen.error)
       return
     }
-    void pay(gate.buyer)
+    void pay(chosen.buyer)
   }
 
-  const moreMethods = MORE_PAYMENT_METHODS
   const methodLabel = checking
     ? checkingLabel
     : choice === 'card' || !wallet
       ? 'Pay with card'
       : choice === 'more'
-        ? (moreMethods.find((item) => item.id === moreId)?.label ?? 'More')
+        ? (MORE_METHODS.find((item) => item.id === moreId)?.label ?? 'More')
         : wallet === 'google_pay' ? 'Google Pay' : 'Apple Pay'
-  const showCardForm = !checking && (choice === 'card' || (choice === 'more' && moreId !== 'google_pay') || !wallet)
+  const showCardForm = !checking && (choice === 'card' || choice === 'more' || !wallet)
   const methodOrder = choice === 'more'
-    ? [moreId, 'card', ...moreMethods.map((item) => item.id).filter((id) => id !== moreId && id !== 'google_pay')]
-    : ['card', ...CARD_PAYMENT_OPTIONS.paymentMethodOrder.filter((id) => id !== 'card' && id !== 'google_pay')]
+    ? [moreId, 'card', ...MORE_METHODS.map((item) => item.id).filter((id) => id !== moreId)]
+    : ['card', ...CARD_PAYMENT_OPTIONS.paymentMethodOrder.filter((id) => id !== 'card')]
 
   return (
     <div data-testid="embedded-checkout" className="mt-3">
@@ -428,10 +432,10 @@ function CheckoutFields({
           <button type="button" onClick={() => { setChoice('card'); setMenu(false) }} className="block w-full px-3 py-2 text-left font-body text-sm text-white">
             Pay with card
           </button>
-          <button type="button" data-testid="payment-more" onClick={() => { setChoice('more'); setMenu(true) }} className="block w-full px-3 py-2 text-left font-body text-sm text-white/70">
+          <button type="button" onClick={() => { setChoice('more'); setMenu(true) }} className="block w-full px-3 py-2 text-left font-body text-sm text-white/70">
             More
           </button>
-          {choice === 'more' ? moreMethods.map((item) => (
+          {choice === 'more' ? MORE_METHODS.map((item) => (
             <button
               key={item.id}
               type="button"
@@ -468,7 +472,7 @@ function CheckoutFields({
           type="button"
           data-testid="pay-total"
           onClick={onPay}
-          disabled={pending}
+          disabled={pending || !agreed || !stripe || !requireCheckoutGender(buyer.gender).ok || (showCardForm && !elements)}
           className="h-12 w-full rounded-full bg-[#CC0000] font-body text-base font-semibold text-white disabled:opacity-40"
         >
           {pending ? 'Paying…' : `Pay ${formatCents(amountCents, currency)}`}

@@ -18,6 +18,7 @@ import { eventHidesAddress, eventTagline, formatEventSchedule, publicAddress } f
 import { eventHeroImages } from '@/lib/tickets/event-images'
 import { buildEventIcs } from '@/lib/tickets/ics'
 import { buyOffer, publicFromCents } from '@/lib/tickets/offer'
+import { MetaViewContent } from '@/components/meta/MetaViewContent'
 
 const HOST_NAME = 'LoveNRnB'
 const HOST_EMAIL = 'eze@lovenrnb.com'
@@ -90,6 +91,7 @@ export function PublicEventPage({
         </div>
       ) : null}
       <Navigation topClassName={draftPreview ? 'top-9' : undefined} />
+      <MetaViewContent eventId={event.id} eventName={event.name} />
       <div className="pt-20 lg:pt-36">
       {event.isSample ? <SampleBanner /> : null}
       <main className={`mx-auto w-full max-w-6xl px-5 pb-8 lg:px-8 ${images.length > 0 ? 'pt-0 lg:pt-6' : 'pt-6'}`}>
@@ -201,6 +203,8 @@ export function PublicEventPage({
       </div>
       <TicketSheet
         slug={event.slug}
+        eventId={event.id}
+        eventName={event.name}
         tiers={publicTiers}
         groups={event.groups}
         label={offer.label}
