@@ -1,5 +1,6 @@
 import { SAMPLE_BANNER, SUPPORT_EMAIL } from './config'
 import { publicAddress } from './event-display'
+import { isPoshVipUrl } from './posh'
 import { buildEventIcs, googleCalendarUrl, type CalendarEvent } from './ics'
 import { escapeHtml, formatCents } from './money'
 
@@ -342,6 +343,7 @@ function usableHttpUrl(value: string | null | undefined): string | null {
   const trimmed = value.trim()
   if (!trimmed || /[\s<>"']/.test(trimmed)) return null
   if (!/^https?:\/\//i.test(trimmed)) return null
+  if (isPoshVipUrl(trimmed)) return null
   return trimmed
 }
 

@@ -6,6 +6,7 @@ import { Instagram } from 'lucide-react'
 import { StaggerContainer, staggerChild } from '@/components/ui/AnimatedSection'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
 import { cn } from '@/lib/utils'
+import { FESTIVAL_TICKETS_HREF } from '@/lib/site-links'
 import type { Artist } from '@/lib/types'
 
 interface LineupProps {
@@ -330,9 +331,7 @@ export function Lineup({ artists, eventName, showAll = false }: LineupProps) {
             Get ready for a night celebrating the sounds of R&amp;B — established talent, emerging voices, and artists representing the next generation of music. From unforgettable live performances to the DJs setting the mood, every moment is designed for the R&amp;B lovers.
           </p>
           <a
-            href="https://posh.vip/e/lovenrnb-festival"
-            target="_blank"
-            rel="noopener noreferrer"
+            href={FESTIVAL_TICKETS_HREF}
             className="inline-flex items-center justify-center h-12 px-10 font-body text-xs font-semibold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
           >
             Get Tickets
