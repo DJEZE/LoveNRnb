@@ -1,7 +1,7 @@
 import './env'
 import assert from 'node:assert/strict'
 import { isValidElement, type ReactNode } from 'react'
-import { PublicEventPage, eventPageMetadata } from '../../app/e/[slug]/page'
+import { PublicEventPage, eventPageMetadata } from '../../components/event/PublicEventPage'
 import { TicketSheet } from '../../components/event/TicketSheet'
 import { createSession, hashPassword } from '../../lib/admin/auth'
 import { createMultiTicketCheckout } from '../../lib/tickets/checkout-multi'
@@ -103,6 +103,7 @@ serial('a draft renders for an admin preview session', async () => {
   collect(PublicEventPage({ event: view.event, draftPreview: true, canceled: false }), acc)
   assert.match(acc.text, /Draft preview: not public yet/)
   assert.equal(acc.text.includes('Secret draft night'), true)
+  assert.equal(/follow/i.test(acc.text), false)
   assert.deepEqual(acc.buyEnabled, [false])
 
   const meta = eventPageMetadata(view)
