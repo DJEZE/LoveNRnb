@@ -105,6 +105,9 @@ export async function createTier(input?: {
 
 export function fakePayments() {
   const sessions = new Map<string, { id: string; url: string }>()
+  const intents = new Map<string, { id: string; clientSecret: string; amount: number; currency: string; status: string }>()
+  const intentsById = new Map<string, { id: string; clientSecret: string; amount: number; currency: string; status: string }>()
+  const createdIntents: { idempotencyKey: string; amountCents: number; currency: string; id: string; metadata: Record<string, string> }[] = []
   const refunds: { paymentIntentId: string; idempotencyKey: string }[] = []
   const refundIds = new Map<string, string>()
   const payments: TicketPayments = {
@@ -128,6 +131,30 @@ export function fakePayments() {
       sessions.set(input.idempotencyKey, created)
       return created
     },
+    async createPaymentIntent(input) {
+      const existing = intents.get(input.idempotencyKey)
+      if (existing) return existing
+      const created = {
+        id: `pi_test_${createdIntents.length}_${input.idempotencyKey.replace(/[^a-zA-Z0-9]/g, '').slice(0, 20)}`,
+        clientSecret: `pi_test_${createdIntents.length}_secret_test`,
+        amount: input.amountCents,
+        currency: input.currency,
+        status: 'requires_payment_method',
+      }
+      intents.set(input.idempotencyKey, created)
+      intentsById.set(created.id, created)
+      createdIntents.push({
+        idempotencyKey: input.idempotencyKey,
+        amountCents: input.amountCents,
+        currency: input.currency,
+        id: created.id,
+        metadata: input.metadata,
+      })
+      return created
+    },
+    async retrievePaymentIntent(id) {
+      return intentsById.get(id) ?? null
+    },
     async createRefund(input) {
       refunds.push(input)
       const existing = refundIds.get(input.idempotencyKey)
@@ -137,7 +164,7 @@ export function fakePayments() {
       return { id }
     },
   }
-  return { payments, sessions, refunds }
+  return { payments, sessions, refunds, createdIntents }
 }
 
 export function capturingSender() {

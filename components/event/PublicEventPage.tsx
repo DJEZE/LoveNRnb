@@ -212,6 +212,7 @@ export function PublicEventPage({
         groups={event.groups}
         label={offer.label}
         enabled={offer.enabled && !draftPreview}
+        embeddedCheckout={offer.enabled && !draftPreview}
       />
     </div>
   )

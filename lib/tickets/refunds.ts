@@ -196,7 +196,7 @@ export async function completeOversellRefund(
   if (order.refunds.length === 0) {
     const created = await payments.createRefund({
       paymentIntentId: order.stripePaymentIntentId,
-      idempotencyKey: `oversell:${order.stripeCheckoutSessionId}`,
+      idempotencyKey: `oversell:${order.stripeCheckoutSessionId ?? order.stripePaymentIntentId}`,
     })
     try {
       await prisma.refund.create({

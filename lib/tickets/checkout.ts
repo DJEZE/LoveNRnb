@@ -3,7 +3,7 @@ import { feeTicketCount, ticketsInBundle } from './bundle'
 import { publicVisible } from './visibility'
 import { assertTestStripeKey, holdWindow, randomSuffix, requireEnv, siteOrigin } from './config'
 import { getPrisma, isUniqueConflict } from './db'
-import { heldAdmissions, lockTicketType, releaseSignaledHolds } from './inventory'
+import { heldAdmissions, lockTicketType, releaseExpiredEmbeddedHolds, releaseSignaledHolds } from './inventory'
 import { consumeRateLimit } from './rate-limit'
 import { stripePayments, type TicketPayments } from './payments'
 import { checkoutBuyerMetadata } from './buyer'
@@ -129,6 +129,7 @@ async function reserveHold(input: {
       }
       await lockTicketType(tx, input.ticketTypeId)
       await releaseSignaledHolds(tx, input.ticketTypeId, input.now)
+      await releaseExpiredEmbeddedHolds(tx, input.ticketTypeId, input.now)
       const tier = await tx.ticketType.findUnique({
         where: { id: input.ticketTypeId },
         include: { event: true },

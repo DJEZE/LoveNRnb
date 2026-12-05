@@ -57,9 +57,29 @@ export type MultiCheckoutSessionRequest = {
   sample: boolean
 }
 
+export type PaymentIntentRequest = {
+  holdIds: string[]
+  idempotencyKey: string
+  amountCents: number
+  currency: string
+  customerEmail: string
+  description: string
+  metadata: Record<string, string>
+}
+
+export type PaymentIntentResult = {
+  id: string
+  clientSecret: string
+  amount: number
+  currency: string
+  status: string
+}
+
 export type TicketPayments = {
   createCheckoutSession(input: CheckoutSessionRequest): Promise<{ id: string; url: string }>
   createMultiCheckoutSession(input: MultiCheckoutSessionRequest): Promise<{ id: string; url: string }>
+  createPaymentIntent(input: PaymentIntentRequest): Promise<PaymentIntentResult>
+  retrievePaymentIntent(id: string): Promise<PaymentIntentResult | null>
   createRefund(input: { paymentIntentId: string; idempotencyKey: string }): Promise<{ id: string }>
 }
 
@@ -112,6 +132,10 @@ export function stripePayments(): TicketPayments {
         success_url: input.successUrl,
         cancel_url: input.cancelUrl,
         metadata: input.metadata,
+        payment_intent_data: {
+          metadata: input.metadata,
+          receipt_email: input.customerEmail,
+        },
         integration_identifier: input.integrationIdentifier,
         line_items: checkoutLineItems({
           eventName: input.eventName,
@@ -136,6 +160,10 @@ export function stripePayments(): TicketPayments {
         success_url: input.successUrl,
         cancel_url: input.cancelUrl,
         metadata: input.metadata,
+        payment_intent_data: {
+          metadata: input.metadata,
+          receipt_email: input.customerEmail,
+        },
         integration_identifier: input.integrationIdentifier,
         line_items: checkoutLineItems({
           eventName: input.eventName,
@@ -155,6 +183,39 @@ export function stripePayments(): TicketPayments {
         throw new Error(`Stripe multi-tier Checkout session ${session.id} did not return a URL`)
       }
       return { id: session.id, url: session.url }
+    },
+    async createPaymentIntent(input) {
+      const intent = await stripe.paymentIntents.create({
+        amount: input.amountCents,
+        currency: input.currency,
+        automatic_payment_methods: { enabled: true },
+        receipt_email: input.customerEmail,
+        description: input.description.slice(0, 1000),
+        metadata: input.metadata,
+      }, {
+        idempotencyKey: input.idempotencyKey,
+      })
+      if (!intent.client_secret) {
+        throw new Error(`Stripe PaymentIntent ${intent.id} did not return a client secret`)
+      }
+      return {
+        id: intent.id,
+        clientSecret: intent.client_secret,
+        amount: intent.amount,
+        currency: intent.currency,
+        status: intent.status,
+      }
+    },
+    async retrievePaymentIntent(id) {
+      const intent = await stripe.paymentIntents.retrieve(id)
+      if (!intent.client_secret) return null
+      return {
+        id: intent.id,
+        clientSecret: intent.client_secret,
+        amount: intent.amount,
+        currency: intent.currency,
+        status: intent.status,
+      }
     },
     async createRefund(input) {
       const refund = await stripe.refunds.create({

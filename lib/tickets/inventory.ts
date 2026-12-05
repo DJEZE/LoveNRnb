@@ -15,6 +15,26 @@ export async function lockTicketType(tx: Tx, ticketTypeId: string): Promise<void
  * call it while they already hold the tier lock, so a late payment and a late
  * expiry cannot both take the last seat.
  */
+/**
+ * Embedded PaymentIntents have no Checkout session to send `checkout.session.expired`.
+ * After the same grace window, the next buyer under this tier lock frees those holds.
+ * A hold still inside the window stays active so a late wallet confirmation can finish.
+ * Hosted Checkout holds are left to the Stripe expiry signal.
+ */
+export async function releaseExpiredEmbeddedHolds(tx: Tx, ticketTypeId: string, now = new Date()): Promise<number> {
+  const result = await tx.inventoryHold.updateMany({
+    where: {
+      ticketTypeId,
+      status: 'active',
+      stripeCheckoutSessionId: null,
+      stripePaymentIntentId: { not: null },
+      graceUntil: { lte: now },
+    },
+    data: { status: 'expired' },
+  })
+  return result.count
+}
+
 export async function releaseSignaledHolds(tx: Tx, ticketTypeId: string, now = new Date()): Promise<number> {
   const result = await tx.inventoryHold.updateMany({
     where: {

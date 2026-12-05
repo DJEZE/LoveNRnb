@@ -3,7 +3,7 @@ import { WEBHOOK_FAILURE_COUNTER } from './config'
 import { bumpCounter, getPrisma } from './db'
 import { brevoSender, type EmailSender } from './email'
 import { applyDispute } from './disputes'
-import { expireCheckoutSession, fulfillMultiTierSession, fulfillPaidSession } from './fulfill'
+import { expireCheckoutSession, fulfillMultiTierSession, fulfillPaidSession, fulfillPaymentIntentSucceeded, releasePaymentIntentHolds } from './fulfill'
 import { stripePayments, type TicketPayments } from './payments'
 import { applyChargeRefunded } from './refunds'
 import type { TicketWebhookEvent } from './stripe-events'
@@ -58,6 +58,13 @@ export async function processTicketWebhook(
         break
       case 'checkout.session.expired':
         await expireCheckoutSession(event.session)
+        break
+      case 'payment_intent.succeeded':
+        await fulfillPaymentIntentSucceeded(event.paymentIntent, { payments, sender })
+        break
+      case 'payment_intent.payment_failed':
+      case 'payment_intent.canceled':
+        await releasePaymentIntentHolds(event.paymentIntent)
         break
       case 'charge.refunded':
         await applyChargeRefunded(event.charge)

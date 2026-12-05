@@ -28,11 +28,24 @@ export type DisputeSnapshot = {
   evidenceDueBy: number | null
 }
 
+export type PaymentIntentSnapshot = {
+  id: string
+  status: string
+  amount: number
+  currency: string
+  metadata: Record<string, string>
+}
+
 export type TicketWebhookEvent =
   | {
       id: string
       type: 'checkout.session.completed' | 'checkout.session.async_payment_succeeded' | 'checkout.session.async_payment_failed' | 'checkout.session.expired'
       session: SessionSnapshot
+    }
+  | {
+      id: string
+      type: 'payment_intent.succeeded' | 'payment_intent.payment_failed' | 'payment_intent.canceled'
+      paymentIntent: PaymentIntentSnapshot
     }
   | { id: string; type: 'charge.refunded'; charge: ChargeSnapshot }
   | {
@@ -64,6 +77,22 @@ export function toTicketEvent(event: Stripe.Event): TicketWebhookEvent | null {
           payment_intent: idOf(session.payment_intent),
           metadata: session.metadata ?? {},
           customerName: session.customer_details?.name ?? null,
+        },
+      }
+    }
+    case 'payment_intent.succeeded':
+    case 'payment_intent.payment_failed':
+    case 'payment_intent.canceled': {
+      const paymentIntent = event.data.object as Stripe.PaymentIntent
+      return {
+        id: event.id,
+        type: event.type,
+        paymentIntent: {
+          id: paymentIntent.id,
+          status: paymentIntent.status,
+          amount: paymentIntent.amount,
+          currency: paymentIntent.currency,
+          metadata: paymentIntent.metadata ?? {},
         },
       }
     }
