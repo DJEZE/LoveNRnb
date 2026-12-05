@@ -1,10 +1,11 @@
 'use client'
 
-import { FormEvent, useMemo, useRef, useState } from 'react'
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { Elements, ExpressCheckoutElement, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js'
 import { loadStripe, type Stripe, type StripeExpressCheckoutElementConfirmEvent } from '@stripe/stripe-js'
 import { splitPersonName } from '@/lib/tickets/buyer'
 import { formatCents } from '@/lib/tickets/money'
+import { CARD_PAYMENT_OPTIONS, EXPRESS_CHECKOUT_OPTIONS, uaFamily } from '@/lib/tickets/wallet-ui'
 
 const stripeCache = new Map<string, Promise<Stripe | null>>()
 
@@ -32,6 +33,7 @@ export function EmbeddedCheckout({
   currency,
   items,
   agreed,
+  onAgreedChange,
   onNeedAgreement,
 }: {
   publishableKey: string
@@ -39,13 +41,14 @@ export function EmbeddedCheckout({
   currency: string
   items: Item[]
   agreed: boolean
+  onAgreedChange: (agreed: boolean) => void
   onNeedAgreement: () => void
 }) {
   const stripePromise = useMemo(() => stripeFor(publishableKey), [publishableKey])
   const options = useMemo(() => ({
     mode: 'payment' as const,
     amount: amountCents,
-    currency,
+    currency: currency.toLowerCase(),
     appearance: {
       theme: 'night' as const,
       variables: {
@@ -66,6 +69,7 @@ export function EmbeddedCheckout({
         currency={currency}
         items={items}
         agreed={agreed}
+        onAgreedChange={onAgreedChange}
         onNeedAgreement={onNeedAgreement}
       />
     </Elements>
@@ -77,12 +81,14 @@ function CheckoutFields({
   currency,
   items,
   agreed,
+  onAgreedChange,
   onNeedAgreement,
 }: {
   amountCents: number
   currency: string
   items: Item[]
   agreed: boolean
+  onAgreedChange: (agreed: boolean) => void
   onNeedAgreement: () => void
 }) {
   const stripe = useStripe()
@@ -90,7 +96,51 @@ function CheckoutFields({
   const busy = useRef(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [wallets, setWallets] = useState(false)
+  const [wallets, setWallets] = useState<boolean | null>(null)
+  const [inView, setInView] = useState(false)
+  const walletSlot = useRef<HTMLDivElement>(null)
+  const reported = useRef(false)
+
+  useEffect(() => {
+    const node = walletSlot.current
+    if (!node) return
+    const mark = () => {
+      const box = node.getBoundingClientRect()
+      if (box.width >= 48 && box.bottom > 0 && box.top < window.innerHeight) setInView(true)
+    }
+    mark()
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting && entry.intersectionRect.width >= 48)) setInView(true)
+    }, { threshold: [0.01, 0.5, 1] })
+    observer.observe(node)
+    window.addEventListener('resize', mark)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', mark)
+    }
+  }, [])
+
+  function reportWallets(methods: { applePay?: boolean; googlePay?: boolean; link?: boolean } | undefined, kind: 'wallet_availability' | 'load_error', message?: string) {
+    const applePay = methods?.applePay === true
+    const googlePay = methods?.googlePay === true
+    const link = methods?.link === true
+    if (kind === 'wallet_availability') setWallets(applePay || googlePay || link)
+    if (kind === 'wallet_availability' && reported.current) return
+    if (kind === 'wallet_availability') reported.current = true
+    const family = uaFamily(typeof navigator === 'undefined' ? '' : navigator.userAgent)
+    void fetch('/api/tickets/wallet-availability', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        kind: kind === 'load_error' ? 'load_error' : 'availability',
+        applePay,
+        googlePay,
+        link,
+        ua_family: family,
+        ...(message ? { error: message } : {}),
+      }),
+    }).catch(() => undefined)
+  }
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
@@ -222,59 +272,94 @@ function CheckoutFields({
   }
 
   return (
-    <div className="mt-4" data-testid="embedded-checkout">
-      <div data-testid="express-checkout">
-        <ExpressCheckoutElement
+    <div data-testid="embedded-checkout">
+      <div
+        ref={walletSlot}
+        data-testid="express-checkout"
+        className={wallets === false ? 'h-0 overflow-hidden' : 'min-h-12 w-full'}
+      >
+        {inView ? (
+          <ExpressCheckoutElement
+            options={EXPRESS_CHECKOUT_OPTIONS}
+            onReady={(event) => {
+              if (!event.availablePaymentMethods) return
+              setWallets(Boolean(
+                event.availablePaymentMethods.applePay
+                || event.availablePaymentMethods.googlePay
+                || event.availablePaymentMethods.link,
+              ))
+            }}
+            onAvailablePaymentMethodsChange={(event) => {
+              const methods = event.paymentMethods
+              reportWallets(methods ? {
+                applePay: methods.applePay?.available,
+                googlePay: methods.googlePay?.available,
+                link: methods.link?.available,
+              } : undefined, 'wallet_availability')
+            }}
+            onLoadError={(event) => {
+              reportWallets(undefined, 'load_error', event.error?.message)
+              setError(event.error?.message ?? 'Apple Pay could not load.')
+            }}
+            onClick={(event) => {
+              if (!agreed) {
+                event.reject()
+                onNeedAgreement()
+                return
+              }
+              if (busy.current) {
+                event.reject()
+                return
+              }
+              event.resolve()
+            }}
+            onConfirm={(event) => onWalletConfirm(event)}
+          />
+        ) : null}
+      </div>
+
+      <label className="mt-3 flex items-start gap-3">
+        <input
+          type="checkbox"
+          checked={agreed}
+          onChange={(event) => onAgreedChange(event.target.checked)}
+          className="mt-0.5 h-4 w-4 accent-gold"
+        />
+        <span className="font-body text-xs leading-relaxed text-white/60">
+          I agree to the{' '}
+          <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-white underline">Terms</a>
+          {' '}and{' '}
+          <a href="/refund-policy" target="_blank" rel="noopener noreferrer" className="text-white underline">Refund Policy</a>
+          . All sales are final unless we cancel or postpone.
+        </span>
+      </label>
+
+      <div className="mt-3" data-testid="card-payment">
+        <PaymentElement
           options={{
-            emailRequired: true,
-            phoneNumberRequired: true,
-            billingAddressRequired: true,
-            buttonHeight: 48,
-            buttonTheme: { applePay: 'white', googlePay: 'white' },
-            buttonType: { applePay: 'buy', googlePay: 'buy' },
-            layout: { maxColumns: 1, maxRows: 3, overflow: 'never' },
-            paymentMethodOrder: ['apple_pay', 'google_pay', 'link'],
-            paymentMethods: {
-              applePay: 'always',
-              googlePay: 'always',
-              link: 'auto',
-              paypal: 'never',
-              amazonPay: 'never',
-              klarna: 'never',
+            layout: CARD_PAYMENT_OPTIONS.layout,
+            paymentMethodOrder: CARD_PAYMENT_OPTIONS.paymentMethodOrder,
+            wallets: CARD_PAYMENT_OPTIONS.wallets,
+            fields: {
+              billingDetails: {
+                name: 'never',
+                email: 'never',
+                phone: 'never',
+                address: {
+                  country: 'never',
+                  postalCode: 'auto',
+                  state: 'never',
+                  city: 'never',
+                  line1: 'never',
+                  line2: 'never',
+                },
+              },
             },
-            business: { name: 'LoveNRnB' },
           }}
-          onReady={(event) => {
-            const methods = event.availablePaymentMethods
-            setWallets(Boolean(methods && (methods.applePay || methods.googlePay || methods.link)))
-          }}
-          onClick={(event) => {
-            if (!agreed) {
-              event.reject()
-              onNeedAgreement()
-              return
-            }
-            if (busy.current) {
-              event.reject()
-              return
-            }
-            event.resolve()
-          }}
-          onConfirm={(event) => onWalletConfirm(event)}
         />
       </div>
 
-      {wallets ? (
-        <div className="my-4 flex items-center gap-3">
-          <span className="h-px flex-1 bg-white/15" />
-          <span className="font-body text-[10px] uppercase tracking-[0.16em] text-white/40">or pay with card</span>
-          <span className="h-px flex-1 bg-white/15" />
-        </div>
-      ) : (
-        <p className="mb-3 mt-4 font-body text-xs uppercase tracking-[0.16em] text-white/50">Pay with card</p>
-      )}
-
-      <form onSubmit={onCardSubmit}>
+      <form onSubmit={onCardSubmit} className="mt-3">
         <div className="grid gap-2 sm:grid-cols-2">
           <input
             required
@@ -326,29 +411,6 @@ function CheckoutFields({
             <option value="NON_BINARY">Non-binary</option>
             <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
           </select>
-        </div>
-        <div className="mt-3" data-testid="card-payment">
-          <PaymentElement
-            options={{
-              layout: 'tabs',
-              wallets: { applePay: 'never', googlePay: 'never', link: 'never' },
-              fields: {
-                billingDetails: {
-                  name: 'never',
-                  email: 'never',
-                  phone: 'never',
-                  address: {
-                    country: 'never',
-                    postalCode: 'auto',
-                    state: 'never',
-                    city: 'never',
-                    line1: 'never',
-                    line2: 'never',
-                  },
-                },
-              },
-            }}
-          />
         </div>
         {error ? <p className="mt-3 font-body text-sm text-gold" role="alert">{error}</p> : null}
         <button

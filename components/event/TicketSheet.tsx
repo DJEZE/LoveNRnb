@@ -196,6 +196,7 @@ export function TicketSheet({
   const [quote, setQuote] = useState<FeeQuote | null>(null)
   const [quoting, setQuoting] = useState(false)
   const dialogRef = useRef<HTMLDivElement>(null)
+  const scrollerRef = useRef<HTMLDivElement>(null)
   const publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim() ?? ''
 
   const tiers = useMemo(() => {
@@ -245,6 +246,16 @@ export function TicketSheet({
       })
     return () => controller.abort()
   }, [selectionKey, totalItems])
+
+  const hadItems = useRef(false)
+  useEffect(() => {
+    if (!open) {
+      hadItems.current = false
+      return
+    }
+    if (totalItems > 0 && !hadItems.current) scrollerRef.current?.scrollTo({ top: 0 })
+    hadItems.current = totalItems > 0
+  }, [open, totalItems])
 
   useEffect(() => {
     if (!open) return
@@ -414,40 +425,22 @@ export function TicketSheet({
               </button>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
-              <TierGroups tiers={tiers} groups={groups} quantities={quantities} onChange={setQty} />
-
-              <div className="mt-4 border border-white/10 p-3">
-                <p className="font-body text-xs uppercase tracking-[0.16em] text-white/50">Access code</p>
-                <div className="mt-2 flex gap-2">
-                  <input
-                    value={code}
-                    onChange={(event) => setCode(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
-                        event.preventDefault()
-                        void unlock()
-                      }
-                    }}
-                    autoComplete="off"
-                    placeholder="Code"
-                    className="h-10 min-w-0 flex-1 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30"
+            <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
+              {totalItems > 0 ? (
+              <div className="border-b border-white/10 pb-4">
+                {surface === 'pricing' ? <p className="font-body text-sm text-white/50">Pricing…</p> : null}
+                {surface === 'embedded' && quote ? (
+                  <EmbeddedCheckout
+                    publishableKey={publishableKey}
+                    amountCents={quote.totalCents}
+                    currency={quote.currency}
+                    items={checkoutItems}
+                    agreed={agreed}
+                    onAgreedChange={setAgreed}
+                    onNeedAgreement={() => setError('Agree to the terms to pay.')}
                   />
-                  <button
-                    type="button"
-                    onClick={() => void unlock()}
-                    disabled={unlocking || code.trim().length === 0}
-                    className="h-10 border border-white/20 px-3 font-body text-xs uppercase tracking-[0.14em] text-white disabled:opacity-40"
-                  >
-                    {unlocking ? 'Checking' : 'Unlock'}
-                  </button>
-                </div>
-                {unlockError ? <p className="mt-2 font-body text-xs text-gold">{unlockError}</p> : null}
-              </div>
-
-            {totalItems > 0 ? (
-              <div className="mt-4 border-t border-white/10 pt-4">
-                <div>
+                ) : null}
+                <div className="mt-4">
                   <p className="font-body text-xs uppercase tracking-[0.16em] text-white/50">Order summary</p>
                   <ul className="mt-2 space-y-1">
                     {selected.map((tier) => {
@@ -470,7 +463,7 @@ export function TicketSheet({
                   </div>
                 </div>
 
-                <label className="mt-4 flex items-start gap-3">
+                {surface === 'hosted' ? <label className="mt-4 flex items-start gap-3">
                   <input
                     type="checkbox"
                     checked={agreed}
@@ -484,20 +477,9 @@ export function TicketSheet({
                     <a href="/refund-policy" target="_blank" rel="noopener noreferrer" className="text-white underline">Refund Policy</a>
                     . All sales are final unless we cancel or postpone.
                   </span>
-                </label>
+                </label> : null}
 
                 {error ? <p className="mt-3 font-body text-sm text-gold" role="alert">{error}</p> : null}
-                {surface === 'pricing' ? <p className="mt-3 font-body text-sm text-white/50">Pricing…</p> : null}
-                {surface === 'embedded' && quote ? (
-                  <EmbeddedCheckout
-                    publishableKey={publishableKey}
-                    amountCents={quote.totalCents}
-                    currency={quote.currency}
-                    items={checkoutItems}
-                    agreed={agreed}
-                    onNeedAgreement={() => setError('Agree to the terms to pay.')}
-                  />
-                ) : null}
                 {surface === 'hosted' ? (
                   <form onSubmit={onCheckout} className="mt-4">
                     <div className="grid gap-2 sm:grid-cols-2">
@@ -562,7 +544,36 @@ export function TicketSheet({
                   </form>
                 ) : null}
               </div>
-            ) : null}
+              ) : null}
+              <TierGroups tiers={tiers} groups={groups} quantities={quantities} onChange={setQty} />
+
+              <div className="mt-4 border border-white/10 p-3">
+                <p className="font-body text-xs uppercase tracking-[0.16em] text-white/50">Access code</p>
+                <div className="mt-2 flex gap-2">
+                  <input
+                    value={code}
+                    onChange={(event) => setCode(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault()
+                        void unlock()
+                      }
+                    }}
+                    autoComplete="off"
+                    placeholder="Code"
+                    className="h-10 min-w-0 flex-1 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void unlock()}
+                    disabled={unlocking || code.trim().length === 0}
+                    className="h-10 border border-white/20 px-3 font-body text-xs uppercase tracking-[0.14em] text-white disabled:opacity-40"
+                  >
+                    {unlocking ? 'Checking' : 'Unlock'}
+                  </button>
+                </div>
+                {unlockError ? <p className="mt-2 font-body text-xs text-gold">{unlockError}</p> : null}
+              </div>
             </div>
           </div>
         </div>
