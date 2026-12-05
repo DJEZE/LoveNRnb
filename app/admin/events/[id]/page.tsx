@@ -1,11 +1,14 @@
 'use client'
 
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { TABLE_GUESTS } from '@/lib/tickets/bundle'
 import { formatCents } from '@/lib/tickets/money'
+import { GENDER_LABELS, type BuyerGender } from '@/lib/tickets/buyer'
 import { MultiImageUpload } from '@/components/admin/MultiImageUpload'
 import { LineupEditor } from '@/components/admin/LineupEditor'
+import { ReorderableGroupList } from '@/components/admin/ReorderableGroupList'
 import { DEFAULT_TICKET_KIND, TICKET_KIND_LABELS, TICKET_KINDS, longDescriptionError, optionalText, parseInventoryCap, shortDescriptionError } from '@/lib/admin/tickets'
 import { EventDescriptionFields } from '@/components/admin/EventDescriptionFields'
 import { AgeChoice } from '@/components/admin/AgeChoice'
@@ -21,6 +24,7 @@ type Tier = {
   priceCents: number
   currency: string
   admits: number
+  isTable: boolean
   soldCount: number
   inventoryCap: number
   isActive: boolean
@@ -42,6 +46,9 @@ type Order = {
   publicNumber: string
   name: string
   email: string
+  phone: string | null
+  buyerPhone: string | null
+  buyerGender: BuyerGender | null
   status: string
   totalCents: number
   createdAt: string
@@ -637,9 +644,19 @@ function TicketsTab({
 }) {
   const [showNew, setShowNew] = useState(false)
   const [groupName, setGroupName] = useState('')
-  const [form, setForm] = useState({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND, groupId: '' })
+  const [form, setForm] = useState({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND, groupId: '', isTable: false })
   const [pending, setPending] = useState(false)
+  const [ordering, setOrdering] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const orderedGroups = useMemo(
+    () => [...groups].sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id)),
+    [groups],
+  )
+  const [rows, setRows] = useState(orderedGroups)
+  const saveToken = useRef(0)
+  useEffect(() => {
+    setRows(orderedGroups)
+  }, [orderedGroups])
 
   async function createTier(e: FormEvent) {
     e.preventDefault()
@@ -667,12 +684,13 @@ function TicketsTab({
         visibility: form.visibility,
         description: optionalText(form.description),
         groupId: form.groupId || null,
+        isTable: form.isTable,
       }),
     })
     const body = await res.json().catch(() => ({})) as Tier & { error?: string }
     if (!res.ok) { setError(body.error ?? 'Failed'); setPending(false); return }
     setShowNew(false)
-    setForm({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND, groupId: form.groupId })
+    setForm({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND, groupId: form.groupId, isTable: false })
     setPending(false)
     await onReload()
   }
@@ -708,14 +726,29 @@ function TicketsTab({
     await onReload()
   }
 
-  async function moveGroup(index: number, direction: -1 | 1) {
-    const ordered = [...groups].sort((a, b) => a.sortOrder - b.sortOrder)
-    const next = index + direction
-    if (next < 0 || next >= ordered.length) return
-    const current = ordered[index]
-    const swap = ordered[next]
-    await patchGroup(current.id, { sortOrder: swap.sortOrder })
-    await patchGroup(swap.id, { sortOrder: current.sortOrder })
+  async function saveOrder(next: TicketGroupRow[]) {
+    const token = ++saveToken.current
+    setOrdering(true)
+    setError(null)
+    try {
+      const res = await fetch('/api/admin/ticket-groups/reorder', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ eventId, ids: next.map((group) => group.id) }),
+      })
+      if (token !== saveToken.current) return
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({})) as { error?: string }
+        setError(body.error ?? 'Could not save the group order')
+      }
+      await onReload()
+    } catch {
+      if (token !== saveToken.current) return
+      setError('Could not save the group order')
+      await onReload()
+    } finally {
+      if (token === saveToken.current) setOrdering(false)
+    }
   }
 
   async function deleteGroup(group: TicketGroupRow) {
@@ -729,6 +762,15 @@ function TicketsTab({
     })
     const body = await res.json().catch(() => ({})) as { error?: string }
     if (!res.ok) { setError(body.error ?? 'Could not delete the group'); return }
+    await onReload()
+  }
+
+  async function setTable(tier: Tier) {
+    await fetch(`/api/admin/ticket-types/${tier.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ isTable: !tier.isTable }),
+    })
     await onReload()
   }
 
@@ -761,12 +803,11 @@ function TicketsTab({
     await onReload()
   }
 
-  const orderedGroups = [...groups].sort((a, b) => a.sortOrder - b.sortOrder)
-
   return (
     <div className="pb-16">
       <section className="mb-6 space-y-3">
         <h2 className="text-sm font-semibold text-white">Ticket groups</h2>
+        <p className="text-xs text-zinc-500">This order is how groups show on the event page. Inside a group, the cheapest ticket is listed first.</p>
         <div className="flex gap-2">
           <input
             value={groupName}
@@ -779,22 +820,29 @@ function TicketsTab({
             Add group
           </button>
         </div>
-        {orderedGroups.map((group, index) => (
-          <div key={group.id} className="border border-zinc-800 bg-zinc-900 px-3 py-3">
-            <GroupNameEditor group={group} eventId={eventId} onSaved={onReload} />
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" aria-label={`Move ${group.name} up`} onClick={() => void moveGroup(index, -1)} className="min-h-11 border border-zinc-700 px-3 text-sm text-zinc-300">Up</button>
-              <button type="button" aria-label={`Move ${group.name} down`} onClick={() => void moveGroup(index, 1)} className="min-h-11 border border-zinc-700 px-3 text-sm text-zinc-300">Down</button>
-              <button type="button" aria-label={group.isHidden ? `Show ${group.name}` : `Hide ${group.name}`} onClick={() => void patchGroup(group.id, { isHidden: !group.isHidden })} className="min-h-11 border border-zinc-700 px-3 text-sm text-zinc-300">
-                {group.isHidden ? 'Show' : 'Hide'}
+        <ReorderableGroupList
+          groups={rows}
+          label={(group) => group.name}
+          disabled={ordering}
+          onReorder={(next, persist) => {
+            setRows(next)
+            if (persist) void saveOrder(next)
+          }}
+          renderGroup={(group) => (
+            <>
+              <GroupNameEditor group={group} eventId={eventId} onSaved={onReload} />
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" aria-label={group.isHidden ? `Show ${group.name}` : `Hide ${group.name}`} onClick={() => void patchGroup(group.id, { isHidden: !group.isHidden })} className="min-h-11 border border-zinc-700 px-3 text-sm text-zinc-300">
+                  {group.isHidden ? 'Show' : 'Hide'}
+                </button>
+                <button type="button" aria-label={`Delete ${group.name}`} onClick={() => void deleteGroup(group)} className="min-h-11 border border-zinc-700 px-3 text-sm text-red-300">Delete</button>
+              </div>
+              <button type="button" aria-label={`Add a ticket to ${group.name}`} onClick={() => { setForm((current) => ({ ...current, groupId: group.id })); setShowNew(true) }} className="mt-1 inline-flex min-h-11 items-center text-sm uppercase tracking-wider text-[#CC0000]">
+                Add ticket
               </button>
-              <button type="button" aria-label={`Delete ${group.name}`} onClick={() => void deleteGroup(group)} className="min-h-11 border border-zinc-700 px-3 text-sm text-red-300">Delete</button>
-            </div>
-            <button type="button" aria-label={`Add a ticket to ${group.name}`} onClick={() => { setForm((current) => ({ ...current, groupId: group.id })); setShowNew(true) }} className="mt-1 inline-flex min-h-11 items-center text-sm uppercase tracking-wider text-[#CC0000]">
-              Add ticket
-            </button>
-          </div>
-        ))}
+            </>
+          )}
+        />
       </section>
       <div className="mb-4 flex justify-end">
         <button onClick={() => setShowNew(!showNew)} className="fixed bottom-20 right-4 z-40 md:static bg-[#CC0000] text-white px-4 py-2 text-xs uppercase tracking-wider">
@@ -854,10 +902,24 @@ function TicketsTab({
               className="w-full bg-zinc-800 border border-zinc-700 text-white px-3 py-2.5 text-sm focus:outline-none focus:border-[#CC0000]"
             >
               <option value="">Ungrouped</option>
-              {orderedGroups.map((group) => (
+              {rows.map((group) => (
                 <option key={group.id} value={group.id}>{group.name}</option>
               ))}
             </select>
+          </label>
+          <label className="flex items-start gap-2 text-sm text-zinc-300">
+            <input
+              type="checkbox"
+              checked={form.isTable}
+              onChange={(event) => setForm({ ...form, isTable: event.target.checked })}
+              className="mt-1"
+            />
+            <span>
+              Table
+              <span className="mt-1 block text-[11px] text-zinc-500">
+                One QR code for the whole table. The fee counts {TABLE_GUESTS} guests. This is not a guest count.
+              </span>
+            </span>
           </label>
           <Field label="Description (optional)" value={form.description} onChange={(v) => setForm({ ...form, description: v })} />
           {error && <p className="text-red-400 text-xs">{error}</p>}
@@ -889,6 +951,15 @@ function TicketsTab({
                 <td className="py-2.5 pr-6 text-white">
                   <div>{tier.name}</div>
                   <div className="mt-1 flex flex-wrap gap-1">
+                    <button
+                      type="button"
+                      aria-pressed={tier.isTable}
+                      aria-label={tier.isTable ? `${tier.name} is a table` : `Mark ${tier.name} as a table`}
+                      onClick={() => void setTable(tier)}
+                      className="text-[10px] text-zinc-400 border border-zinc-700 px-1.5 py-0.5"
+                    >
+                      {tier.isTable ? 'Table' : 'Mark as table'}
+                    </button>
                     <button type="button" aria-label={`Move ${tier.name} up`} onClick={() => void moveTierOrder(tier, -1)} className="text-[10px] text-zinc-400 border border-zinc-700 px-1.5 py-0.5">Up</button>
                     <button type="button" aria-label={`Move ${tier.name} down`} onClick={() => void moveTierOrder(tier, 1)} className="text-[10px] text-zinc-400 border border-zinc-700 px-1.5 py-0.5">Down</button>
                     <select
@@ -898,7 +969,7 @@ function TicketsTab({
                       className="bg-zinc-900 border border-zinc-700 text-zinc-300 text-[10px] px-1 py-0.5"
                     >
                       <option value="">Ungrouped</option>
-                      {orderedGroups.map((group) => (
+                      {rows.map((group) => (
                         <option key={group.id} value={group.id}>{group.name}</option>
                       ))}
                     </select>
@@ -927,6 +998,8 @@ function OrdersTab({ orders }: { orders: Order[] }) {
             <th className="pb-2 pr-6 text-left">Order #</th>
             <th className="pb-2 pr-6 text-left">Name</th>
             <th className="pb-2 pr-6 text-left">Email</th>
+            <th className="pb-2 pr-6 text-left">Phone</th>
+            <th className="pb-2 pr-6 text-left">Gender</th>
             <th className="pb-2 pr-6 text-left">Status</th>
             <th className="pb-2 text-right">Total</th>
           </tr>
@@ -937,6 +1010,8 @@ function OrdersTab({ orders }: { orders: Order[] }) {
               <td className="py-2.5 pr-6 font-mono text-zinc-300 text-xs">{order.publicNumber}</td>
               <td className="py-2.5 pr-6 text-white">{order.name}</td>
               <td className="py-2.5 pr-6 text-zinc-400 text-xs">{order.email}</td>
+              <td className="py-2.5 pr-6 text-zinc-300 text-xs">{order.buyerPhone || order.phone || '—'}</td>
+              <td className="py-2.5 pr-6 text-zinc-300 text-xs">{order.buyerGender ? GENDER_LABELS[order.buyerGender] : '—'}</td>
               <td className="py-2.5 pr-6">
                 <span className={`text-xs px-1.5 py-0.5 rounded ${
                   order.status === 'paid' ? 'bg-green-900/40 text-green-400' : 'bg-zinc-800 text-zinc-400'

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { buyerFeeQuote } from '@/lib/tickets/buyer-fee'
-import { feeTicketCount, ticketsInBundle } from '@/lib/tickets/bundle'
+import { feeTicketCount, feeUnitsPerPurchase } from '@/lib/tickets/bundle'
 import { publicVisible } from '@/lib/tickets/visibility'
 import { ConfigError } from '@/lib/tickets/config'
 import { getPrisma } from '@/lib/tickets/db'
@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
       eventId = tier.eventId
       currency = tier.currency
       subtotalCents += tier.priceCents * item.quantity
-      ticketCount += feeTicketCount(item.quantity, ticketsInBundle(tier))
+      ticketCount += feeTicketCount(item.quantity, feeUnitsPerPurchase(tier))
     }
 
     const quote = buyerFeeQuote(subtotalCents, ticketCount)

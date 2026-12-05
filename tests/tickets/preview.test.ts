@@ -11,7 +11,7 @@ import { buyer, createTier, fakePayments, resetDb, serial } from './helpers'
 
 const ADMIN_EMAIL = 'preview-qa@lovenrnb.com'
 
-function collect(node: ReactNode, acc: { text: string; buyEnabled: boolean[] }) {
+function collect(node: ReactNode, acc: { text: string; buyEnabled: boolean[]; embedded: boolean[] }) {
   if (node == null || typeof node === 'boolean') return
   if (typeof node === 'string' || typeof node === 'number') {
     acc.text += String(node)
@@ -23,7 +23,9 @@ function collect(node: ReactNode, acc: { text: string; buyEnabled: boolean[] }) 
   }
   if (!isValidElement(node)) return
   if (node.type === TicketSheet) {
-    acc.buyEnabled.push(Boolean((node.props as { enabled?: boolean }).enabled))
+    const props = node.props as { enabled?: boolean; embeddedCheckout?: boolean }
+    acc.buyEnabled.push(Boolean(props.enabled))
+    acc.embedded.push(Boolean(props.embeddedCheckout))
   }
   collect((node.props as { children?: ReactNode }).children, acc)
 }
@@ -79,6 +81,12 @@ serial('a draft event page 404s without an admin session', async () => {
   const live = await resolveEventView({ slug: 'public-preview-night', preview: false, sessionToken: '' })
   assert.equal(live?.draftPreview, false)
   assert.equal(live?.event.slug, 'public-preview-night')
+  if (live) {
+    const publicPage = { text: '', buyEnabled: [] as boolean[], embedded: [] as boolean[] }
+    collect(PublicEventPage({ event: live.event, draftPreview: false, canceled: false }), publicPage)
+    assert.deepEqual(publicPage.buyEnabled, [true])
+    assert.deepEqual(publicPage.embedded, [true])
+  }
   await removeAdmin()
 })
 
@@ -99,12 +107,13 @@ serial('a draft renders for an admin preview session', async () => {
   assert.equal(view.draftPreview, true)
   assert.equal(view.event.name, 'Secret draft night')
 
-  const acc = { text: '', buyEnabled: [] as boolean[] }
+  const acc = { text: '', buyEnabled: [] as boolean[], embedded: [] as boolean[] }
   collect(PublicEventPage({ event: view.event, draftPreview: true, canceled: false }), acc)
   assert.match(acc.text, /Draft preview: not public yet/)
   assert.equal(acc.text.includes('Secret draft night'), true)
   assert.equal(/follow/i.test(acc.text), false)
   assert.deepEqual(acc.buyEnabled, [false])
+  assert.deepEqual(acc.embedded, [false])
 
   const meta = eventPageMetadata(view)
   assert.equal(meta.title, 'Secret draft night')

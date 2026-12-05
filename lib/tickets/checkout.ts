@@ -1,9 +1,9 @@
 import { buyerFeeQuote } from './buyer-fee'
-import { feeTicketCount, ticketsInBundle } from './bundle'
+import { feeUnitsForHold, ticketsIssuedPerPurchase } from './bundle'
 import { publicVisible } from './visibility'
 import { assertTestStripeKey, holdWindow, randomSuffix, requireEnv, siteOrigin } from './config'
 import { getPrisma, isUniqueConflict } from './db'
-import { heldAdmissions, lockTicketType, releaseSignaledHolds } from './inventory'
+import { heldAdmissions, lockTicketType, releaseExpiredEmbeddedHolds, releaseSignaledHolds } from './inventory'
 import { consumeRateLimit } from './rate-limit'
 import { stripePayments, type TicketPayments } from './payments'
 import { checkoutBuyerMetadata } from './buyer'
@@ -129,6 +129,7 @@ async function reserveHold(input: {
       }
       await lockTicketType(tx, input.ticketTypeId)
       await releaseSignaledHolds(tx, input.ticketTypeId, input.now)
+      await releaseExpiredEmbeddedHolds(tx, input.ticketTypeId, input.now)
       const tier = await tx.ticketType.findUnique({
         where: { id: input.ticketTypeId },
         include: { event: true },
@@ -152,7 +153,7 @@ async function reserveHold(input: {
       if (tier.saleEndsAt && tier.saleEndsAt <= input.now) {
         return { ok: false, status: 409, error: 'Sale has ended.' } as CheckoutResult
       }
-      const perPurchase = ticketsInBundle(tier)
+      const perPurchase = ticketsIssuedPerPurchase(tier)
       if (perPurchase < 1) {
         return { ok: false, status: 409, error: 'That tier does not admit anyone.' } as CheckoutResult
       }
@@ -228,7 +229,7 @@ async function openStripeSession(hold: HoldRecord, payments: TicketPayments, buy
       unitAmountCents: hold.unitPriceCents,
       quantity: hold.quantity,
       currency: tier.currency,
-      feeCents: buyerFeeQuote(hold.quantity * hold.unitPriceCents, feeTicketCount(hold.quantity, hold.admits)).feeCents,
+      feeCents: buyerFeeQuote(hold.quantity * hold.unitPriceCents, feeUnitsForHold(hold, tier)).feeCents,
       successUrl: `${origin}/buy/success?session_id={CHECKOUT_SESSION_ID}`,
       cancelUrl: `${origin}/buy/${tier.event.slug}?canceled=1`,
       sample: tier.event.isSample,

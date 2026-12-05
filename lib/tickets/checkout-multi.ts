@@ -1,9 +1,9 @@
 import { buyerFeeQuote } from './buyer-fee'
-import { feeTicketCount, ticketsInBundle } from './bundle'
+import { feeUnitsForHold, ticketsIssuedPerPurchase } from './bundle'
 import { publicVisible } from './visibility'
 import { assertTestStripeKey, holdWindow, randomSuffix, requireEnv, siteOrigin } from './config'
 import { getPrisma, isUniqueConflict } from './db'
-import { heldAdmissions, lockTicketType, releaseSignaledHolds } from './inventory'
+import { heldAdmissions, lockTicketType, releaseExpiredEmbeddedHolds, releaseSignaledHolds } from './inventory'
 import { consumeRateLimit } from './rate-limit'
 import { stripePayments, type TicketPayments } from './payments'
 import { checkoutBuyerMetadata } from './buyer'
@@ -46,22 +46,16 @@ type HoldRecord = {
   integrationSuffix: string
   checkoutUrl: string | null
   stripeCheckoutSessionId: string | null
+  stripePaymentIntentId: string | null
 }
 
-export async function createMultiTicketCheckout(
-  input: MultiCheckoutInput,
-  deps?: { payments?: TicketPayments; now?: Date },
-): Promise<MultiCheckoutResult> {
-  assertTestStripeKey(requireEnv('STRIPE_SECRET_KEY'))
-  const rate = await consumeRateLimit({
-    route: 'POST /api/tickets/checkout-multi',
-    subject: input.rateSubject,
-    now: deps?.now,
-  })
-  if (!rate.allowed) {
-    return { ok: false, status: 429, error: 'Too many checkout attempts. Wait a few minutes and try again.', retryAt: rate.retryAt }
-  }
+export const MULTI_CHECKOUT_RATE_ROUTE = 'POST /api/tickets/checkout-multi'
 
+/** Shared hold reservation for hosted Checkout and the on-page PaymentIntent. */
+export async function reserveMultiHolds(
+  input: MultiCheckoutInput,
+  now = new Date(),
+): Promise<{ ok: true; holds: HoldRecord[] } | Exclude<MultiCheckoutResult, { ok: true }>> {
   if (!Array.isArray(input.items) || input.items.length === 0 || input.items.length > 10) {
     return { ok: false, status: 400, error: 'Choose at least one ticket type (max 10).' }
   }
@@ -83,9 +77,6 @@ export async function createMultiTicketCheckout(
     }
   }
 
-  const now = deps?.now ?? new Date()
-
-  // Reserve a hold per item (with idempotency keyed per tier slot)
   const holds: HoldRecord[] = []
   const prisma = getPrisma()
 
@@ -122,20 +113,10 @@ export async function createMultiTicketCheckout(
     holds.push(reserved.hold)
   }
 
-  // If all holds already have a shared Stripe session URL, reuse it
-  const existingSessionId = holds[0]?.stripeCheckoutSessionId
-  if (existingSessionId && holds.every((h) => h.stripeCheckoutSessionId === existingSessionId)) {
-    const url = holds[0].checkoutUrl
-    if (url) return { ok: true, url }
+  if (holds.some((hold) => hold.status !== 'active')) {
+    return { ok: false, status: 409, error: 'This checkout expired. Reload the page and try again.' }
   }
-
-  return openMultiStripeSession(holds, deps?.payments ?? stripePayments(), checkoutBuyerMetadata({
-    name,
-    firstName: input.firstName,
-    lastName: input.lastName,
-    phone,
-    gender: input.gender,
-  }))
+  return { ok: true, holds }
 }
 
 async function reserveSingleHold(input: {
@@ -146,7 +127,7 @@ async function reserveSingleHold(input: {
   phone: string | null
   idempotencyKey: string
   now: Date
-}): Promise<{ hold: HoldRecord } | MultiCheckoutResult> {
+}): Promise<{ hold: HoldRecord } | Exclude<MultiCheckoutResult, { ok: true }>> {
   const prisma = getPrisma()
   try {
     return await prisma.$transaction(async (tx) => {
@@ -154,37 +135,38 @@ async function reserveSingleHold(input: {
       if (existing) return { hold: existing }
 
       const tierExists = await tx.ticketType.findUnique({ where: { id: input.ticketTypeId }, select: { id: true } })
-      if (!tierExists) return { ok: false, status: 404, error: 'Ticket not found' } as MultiCheckoutResult
+      if (!tierExists) return { ok: false, status: 404, error: 'Ticket not found' }
 
       await lockTicketType(tx, input.ticketTypeId)
       await releaseSignaledHolds(tx, input.ticketTypeId, input.now)
+      await releaseExpiredEmbeddedHolds(tx, input.ticketTypeId, input.now)
 
       const tier = await tx.ticketType.findUnique({ where: { id: input.ticketTypeId }, include: { event: true } })
       if (!tier || !tier.isActive || tier.presaleOnly || !publicVisible(tier.kind)) {
-        return { ok: false, status: 404, error: 'Ticket not found' } as MultiCheckoutResult
+        return { ok: false, status: 404, error: 'Ticket not found' } as Exclude<MultiCheckoutResult, { ok: true }>
       }
       const event = tier.event
       if (event.status !== 'published' || event.confirmation !== 'founder_confirmed') {
-        return { ok: false, status: 404, error: 'Ticket not found' } as MultiCheckoutResult
+        return { ok: false, status: 404, error: 'Ticket not found' } as Exclude<MultiCheckoutResult, { ok: true }>
       }
       if (event.salesMode !== 'onsale') {
-        return { ok: false, status: 409, error: 'Tickets are not on sale for this event.' } as MultiCheckoutResult
+        return { ok: false, status: 409, error: 'Tickets are not on sale for this event.' } as Exclude<MultiCheckoutResult, { ok: true }>
       }
       if (event.feeMode !== 'all_in') {
-        return { ok: false, status: 409, error: 'This event is not using all-in pricing.' } as MultiCheckoutResult
+        return { ok: false, status: 409, error: 'This event is not using all-in pricing.' } as Exclude<MultiCheckoutResult, { ok: true }>
       }
       if (tier.saleStartsAt && tier.saleStartsAt > input.now) {
-        return { ok: false, status: 409, error: 'Sale has not started for one of the selected tiers.' } as MultiCheckoutResult
+        return { ok: false, status: 409, error: 'Sale has not started for one of the selected tiers.' } as Exclude<MultiCheckoutResult, { ok: true }>
       }
       if (tier.saleEndsAt && tier.saleEndsAt <= input.now) {
-        return { ok: false, status: 409, error: 'Sale has ended for one of the selected tiers.' } as MultiCheckoutResult
+        return { ok: false, status: 409, error: 'Sale has ended for one of the selected tiers.' } as Exclude<MultiCheckoutResult, { ok: true }>
       }
-      const perPurchase = ticketsInBundle(tier)
+      const perPurchase = ticketsIssuedPerPurchase(tier)
       if (perPurchase < 1) {
-        return { ok: false, status: 409, error: 'That tier does not admit anyone.' } as MultiCheckoutResult
+        return { ok: false, status: 409, error: 'That tier does not admit anyone.' } as Exclude<MultiCheckoutResult, { ok: true }>
       }
       if (input.quantity < tier.minPerOrder || input.quantity > tier.maxPerOrder) {
-        return { ok: false, status: 400, error: `Choose between ${tier.minPerOrder} and ${tier.maxPerOrder} for ${tier.name}.` } as MultiCheckoutResult
+        return { ok: false, status: 400, error: `Choose between ${tier.minPerOrder} and ${tier.maxPerOrder} for ${tier.name}.` } as Exclude<MultiCheckoutResult, { ok: true }>
       }
 
       const admissions = input.quantity * perPurchase
@@ -196,7 +178,7 @@ async function reserveSingleHold(input: {
           status: 409,
           error: remaining <= 0 ? `${tier.name} is sold out.` : `Only ${remaining} left for ${tier.name}.`,
           remaining: Math.max(0, remaining),
-        } as MultiCheckoutResult
+        } as Exclude<MultiCheckoutResult, { ok: true }>
       }
 
       const window = holdWindow(input.now.getTime())
@@ -227,6 +209,43 @@ async function reserveSingleHold(input: {
   }
 }
 
+export async function createMultiTicketCheckout(
+  input: MultiCheckoutInput,
+  deps?: { payments?: TicketPayments; now?: Date },
+): Promise<MultiCheckoutResult> {
+  assertTestStripeKey(requireEnv('STRIPE_SECRET_KEY'))
+  const rate = await consumeRateLimit({
+    route: MULTI_CHECKOUT_RATE_ROUTE,
+    subject: input.rateSubject,
+    now: deps?.now,
+  })
+  if (!rate.allowed) {
+    return { ok: false, status: 429, error: 'Too many checkout attempts. Wait a few minutes and try again.', retryAt: rate.retryAt }
+  }
+
+  const reserved = await reserveMultiHolds(input, deps?.now ?? new Date())
+  if (!reserved.ok) return reserved
+  const holds = reserved.holds
+  if (holds.some((hold) => hold.stripePaymentIntentId)) {
+    return { ok: false, status: 409, error: 'This checkout was already used for a different order. Reload and try again.' }
+  }
+
+  // Hosted Checkout is the server fallback. The event page does not send buyers here.
+  const existingSessionId = holds[0]?.stripeCheckoutSessionId
+  if (existingSessionId && holds.every((hold) => hold.stripeCheckoutSessionId === existingSessionId)) {
+    const url = holds[0].checkoutUrl
+    if (url) return { ok: true, url }
+  }
+
+  return openMultiStripeSession(holds, deps?.payments ?? stripePayments(), checkoutBuyerMetadata({
+    name: input.name.trim(),
+    firstName: input.firstName,
+    lastName: input.lastName,
+    phone: input.phone,
+    gender: input.gender,
+  }))
+}
+
 async function openMultiStripeSession(holds: HoldRecord[], payments: TicketPayments, buyerMetadata: Record<string, string>): Promise<MultiCheckoutResult> {
   const prisma = getPrisma()
   const holdIds = holds.map((h) => h.id)
@@ -254,7 +273,7 @@ async function openMultiStripeSession(holds: HoldRecord[], payments: TicketPayme
       currency: tierMap.get(holds[0].ticketTypeId)?.currency ?? 'usd',
       feeCents: buyerFeeQuote(
         holds.reduce((sum, hold) => sum + hold.quantity * hold.unitPriceCents, 0),
-        holds.reduce((sum, hold) => sum + feeTicketCount(hold.quantity, hold.admits), 0),
+        holds.reduce((sum, hold) => sum + feeUnitsForHold(hold, tierMap.get(hold.ticketTypeId)), 0),
       ).feeCents,
       lineItems: holds.map((hold) => {
         const tier = tierMap.get(hold.ticketTypeId)

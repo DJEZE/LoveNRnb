@@ -3,6 +3,18 @@ import { getPrisma } from '@/lib/tickets/db'
 
 export const TICKET_GROUP_NAME_MAX = 60
 
+/** Full replacement order for one event. Rejects a list that adds, drops, or repeats a group. */
+export function orderedTicketGroupIds(
+  currentIds: string[],
+  nextIds: string[],
+): { id: string; sortOrder: number }[] | null {
+  if (nextIds.length !== currentIds.length) return null
+  const current = new Set(currentIds)
+  if (new Set(nextIds).size !== nextIds.length) return null
+  if (!nextIds.every((id) => current.has(id))) return null
+  return nextIds.map((id, sortOrder) => ({ id, sortOrder }))
+}
+
 /**
  * Updates the group name only. Ticket types, orders, and issued tickets are left alone.
  * The group must belong to the given event.

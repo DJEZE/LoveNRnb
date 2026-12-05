@@ -16,27 +16,28 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
+const orderInclude = {
+  tickets: {
+    orderBy: { id: 'asc' as const },
+    include: { ticketType: { select: { name: true } } },
+  },
+  event: { include: { venue: true } },
+}
+
 export default async function BuySuccessPage({
   searchParams,
 }: {
-  searchParams: { session_id?: string }
+  searchParams: { session_id?: string; payment_intent?: string }
 }) {
   try {
     const sessionId = searchParams.session_id ?? ''
-    if (!/^cs_[A-Za-z0-9_]+$/.test(sessionId)) {
-      return <Waiting />
-    }
-
-    const order = await getPrisma().order.findUnique({
-      where: { stripeCheckoutSessionId: sessionId },
-      include: {
-        tickets: {
-          orderBy: { id: 'asc' },
-          include: { ticketType: { select: { name: true } } },
-        },
-        event: { include: { venue: true } },
-      },
-    })
+    const paymentIntentId = searchParams.payment_intent ?? ''
+    const prisma = getPrisma()
+    const order = /^cs_[A-Za-z0-9_]+$/.test(sessionId)
+      ? await prisma.order.findUnique({ where: { stripeCheckoutSessionId: sessionId }, include: orderInclude })
+      : /^pi_[A-Za-z0-9_]+$/.test(paymentIntentId)
+        ? await prisma.order.findUnique({ where: { stripePaymentIntentId: paymentIntentId }, include: orderInclude })
+        : null
     if (!order) return <Waiting />
 
     const keys = order.tickets.length > 0 ? loadSigningKeys() : null

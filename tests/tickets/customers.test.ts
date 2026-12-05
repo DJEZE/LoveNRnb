@@ -36,22 +36,32 @@ test('a free order asks for the same contact fields as a paid order', () => {
     lastName: 'Lovelace',
     email: 'ada@example.com',
     phone: '   ',
-    gender: '',
+    gender: 'FEMALE',
   })
   assert.equal(missingPhone.ok, false)
   if (!missingPhone.ok) assert.match(missingPhone.error, /phone/)
 
-  const free = parsePublicCheckout({
+  const missingGender = parsePublicCheckout({
     firstName: 'Ada',
     lastName: 'Lovelace',
     email: 'Ada@Example.com',
     phone: '555-0100',
     gender: null,
   })
+  assert.equal(missingGender.ok, false)
+  if (!missingGender.ok) assert.match(missingGender.error, /gender/i)
+
+  const free = parsePublicCheckout({
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    email: 'Ada@Example.com',
+    phone: '555-0100',
+    gender: 'FEMALE',
+  })
   assert.equal(free.ok, true)
   if (free.ok) {
     assert.equal(free.buyer.email, 'ada@example.com')
-    assert.equal(free.buyer.gender, null)
+    assert.equal(free.buyer.gender, 'FEMALE')
     assert.equal(free.buyer.phone, '555-0100')
   }
   const badGender = parsePublicCheckout({
@@ -62,6 +72,14 @@ test('a free order asks for the same contact fields as a paid order', () => {
     gender: 'other',
   })
   assert.equal(badGender.ok, false)
+  const retired = parsePublicCheckout({
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    email: 'ada@example.com',
+    phone: '555-0100',
+    gender: 'NON_BINARY',
+  })
+  assert.equal(retired.ok, false)
 })
 
 test('customers combine orders by email, drop full refunds, and keep comp spend at zero', () => {

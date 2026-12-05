@@ -16,6 +16,10 @@ export type BuyerFeeQuote = {
   totalCents: number
 }
 
+/**
+ * ticketCount is the number of $2 fee units, not always the number of QR codes.
+ * Pass tickets issued for a normal tier or a bundle. Pass 6 per table.
+ */
 export function buyerFeeQuote(subtotalCents: number, ticketCount: number): BuyerFeeQuote {
   if (!Number.isInteger(subtotalCents) || subtotalCents < 0) {
     throw new Error('subtotalCents must be a non-negative integer')

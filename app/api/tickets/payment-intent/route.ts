@@ -1,0 +1,63 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { ConfigError } from '@/lib/tickets/config'
+import { createEmbeddedPayment } from '@/lib/tickets/embedded-payment'
+import { clientIp } from '@/lib/tickets/rate-limit'
+
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+
+export async function POST(req: NextRequest) {
+  try {
+    const rateSubject = clientIp(req.headers.get('x-forwarded-for'), req.headers.get('x-real-ip'))
+    const idempotencyKey = req.headers.get('idempotency-key') ?? ''
+    const body = await req.json().catch(() => null) as {
+      items?: { ticketTypeId: string; quantity: number }[]
+      firstName?: string
+      lastName?: string
+      email?: string
+      phone?: string | null
+      gender?: string | null
+    } | null
+
+    if (!body || !Array.isArray(body.items) || body.items.length === 0) {
+      return NextResponse.json({ error: 'Choose at least one ticket.' }, { status: 400 })
+    }
+
+    const result = await createEmbeddedPayment({
+      items: body.items,
+      firstName: body.firstName,
+      lastName: body.lastName,
+      email: body.email,
+      phone: body.phone,
+      gender: body.gender,
+      idempotencyKey,
+      rateSubject,
+    })
+
+    if (!result.ok) {
+      const headers = result.retryAt
+        ? { 'Retry-After': String(Math.max(1, Math.ceil((result.retryAt.getTime() - Date.now()) / 1000))) }
+        : undefined
+      return NextResponse.json(
+        { error: result.error, remaining: result.remaining },
+        { status: result.status, headers },
+      )
+    }
+    return NextResponse.json({
+      clientSecret: result.clientSecret,
+      paymentIntentId: result.paymentIntentId,
+      amountCents: result.amountCents,
+      currency: result.currency,
+    })
+  } catch (error) {
+    if (error instanceof ConfigError) {
+      return NextResponse.json({ error: error.message }, { status: 500 })
+    }
+    console.error(JSON.stringify({
+      level: 'error',
+      msg: 'ticket_embedded_payment_failed',
+      error: error instanceof Error ? error.message : 'Checkout failed',
+    }))
+    return NextResponse.json({ error: 'Checkout failed' }, { status: 500 })
+  }
+}

@@ -56,6 +56,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   if ('scheduledReleaseAt' in body) updateData.scheduledReleaseAt = body.scheduledReleaseAt ? new Date(String(body.scheduledReleaseAt)) : null
   if ('releasesAfterTypeId' in body) updateData.releasesAfterTypeId = body.releasesAfterTypeId ? String(body.releasesAfterTypeId) : null
   if ('promoCodeEligible' in body) updateData.promoCodeEligible = Boolean(body.promoCodeEligible)
+  if ('isTable' in body) updateData.isTable = body.isTable === true
 
   const ticketType = await getPrisma().ticketType.update({
     where: { id: params.id },

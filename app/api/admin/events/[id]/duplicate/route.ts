@@ -63,6 +63,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         inventoryCap: tt.inventoryCap,
         admits: tt.bundleSize > 1 ? tt.bundleSize : tt.admits,
         bundleSize: tt.bundleSize > 1 ? tt.bundleSize : Math.min(Math.max(tt.admits, 1), 20),
+        isTable: tt.isTable,
         saleStartsAt: tt.saleStartsAt,
         saleEndsAt: tt.saleEndsAt,
         minPerOrder: tt.minPerOrder,
