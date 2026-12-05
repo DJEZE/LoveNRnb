@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { TABLE_GUESTS } from '@/lib/tickets/bundle'
 import { formatCents } from '@/lib/tickets/money'
 import { GENDER_LABELS, type BuyerGender } from '@/lib/tickets/buyer'
 import { MultiImageUpload } from '@/components/admin/MultiImageUpload'
@@ -23,6 +24,7 @@ type Tier = {
   priceCents: number
   currency: string
   admits: number
+  isTable: boolean
   soldCount: number
   inventoryCap: number
   isActive: boolean
@@ -642,7 +644,7 @@ function TicketsTab({
 }) {
   const [showNew, setShowNew] = useState(false)
   const [groupName, setGroupName] = useState('')
-  const [form, setForm] = useState({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND, groupId: '' })
+  const [form, setForm] = useState({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND, groupId: '', isTable: false })
   const [pending, setPending] = useState(false)
   const [ordering, setOrdering] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -676,12 +678,13 @@ function TicketsTab({
         visibility: form.visibility,
         description: optionalText(form.description),
         groupId: form.groupId || null,
+        isTable: form.isTable,
       }),
     })
     const body = await res.json().catch(() => ({})) as Tier & { error?: string }
     if (!res.ok) { setError(body.error ?? 'Failed'); setPending(false); return }
     setShowNew(false)
-    setForm({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND, groupId: form.groupId })
+    setForm({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND, groupId: form.groupId, isTable: false })
     setPending(false)
     await onReload()
   }
@@ -753,6 +756,15 @@ function TicketsTab({
     })
     const body = await res.json().catch(() => ({})) as { error?: string }
     if (!res.ok) { setError(body.error ?? 'Could not delete the group'); return }
+    await onReload()
+  }
+
+  async function setTable(tier: Tier) {
+    await fetch(`/api/admin/ticket-types/${tier.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ isTable: !tier.isTable }),
+    })
     await onReload()
   }
 
@@ -889,6 +901,20 @@ function TicketsTab({
               ))}
             </select>
           </label>
+          <label className="flex items-start gap-2 text-sm text-zinc-300">
+            <input
+              type="checkbox"
+              checked={form.isTable}
+              onChange={(event) => setForm({ ...form, isTable: event.target.checked })}
+              className="mt-1"
+            />
+            <span>
+              Table
+              <span className="mt-1 block text-[11px] text-zinc-500">
+                One QR code for the whole table. The fee counts {TABLE_GUESTS} guests. This is not a guest count.
+              </span>
+            </span>
+          </label>
           <Field label="Description (optional)" value={form.description} onChange={(v) => setForm({ ...form, description: v })} />
           {error && <p className="text-red-400 text-xs">{error}</p>}
           <div className="flex gap-2">
@@ -919,6 +945,15 @@ function TicketsTab({
                 <td className="py-2.5 pr-6 text-white">
                   <div>{tier.name}</div>
                   <div className="mt-1 flex flex-wrap gap-1">
+                    <button
+                      type="button"
+                      aria-pressed={tier.isTable}
+                      aria-label={tier.isTable ? `${tier.name} is a table` : `Mark ${tier.name} as a table`}
+                      onClick={() => void setTable(tier)}
+                      className="text-[10px] text-zinc-400 border border-zinc-700 px-1.5 py-0.5"
+                    >
+                      {tier.isTable ? 'Table' : 'Mark as table'}
+                    </button>
                     <button type="button" aria-label={`Move ${tier.name} up`} onClick={() => void moveTierOrder(tier, -1)} className="text-[10px] text-zinc-400 border border-zinc-700 px-1.5 py-0.5">Up</button>
                     <button type="button" aria-label={`Move ${tier.name} down`} onClick={() => void moveTierOrder(tier, 1)} className="text-[10px] text-zinc-400 border border-zinc-700 px-1.5 py-0.5">Down</button>
                     <select

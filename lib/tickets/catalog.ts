@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import { formatWhen } from './money'
 import { publicVisible } from './visibility'
-import { ticketsInBundle } from './bundle'
+import { isTableTier, ticketsInBundle, ticketsIssuedPerPurchase } from './bundle'
 import { publicLineup, type PublicPerformer } from './performers'
 import { sortTiersCheapestFirst } from './tier-order'
 import { canonicalSpotifyTrackUrl } from '../spotify'
@@ -22,6 +22,7 @@ export type PublicTier = {
   currency: string
   admits: number
   bundleSize: number
+  isTable: boolean
   minPerOrder: number
   maxPerOrder: number
   remaining: number
@@ -81,6 +82,7 @@ type TierRow = {
   currency: string
   admits: number
   bundleSize: number
+  isTable: boolean
   minPerOrder: number
   maxPerOrder: number
   inventoryCap: number
@@ -114,7 +116,7 @@ function presentTier(tier: TierRow, held: number, timeZone: string, now: Date): 
   if (remaining <= 0) {
     return { ...base(tier, 0), onSale: false, reason: 'Sold out', selectable: 0 }
   }
-  const perPurchase = ticketsInBundle(tier)
+  const perPurchase = ticketsIssuedPerPurchase(tier)
   const selectable = Math.min(tier.maxPerOrder, Math.floor(remaining / Math.max(perPurchase, 1)))
   if (selectable < tier.minPerOrder) {
     return { ...base(tier, remaining), onSale: false, reason: 'Not enough left for an order', selectable: 0 }
@@ -123,7 +125,7 @@ function presentTier(tier: TierRow, held: number, timeZone: string, now: Date): 
 }
 
 function base(tier: TierRow, remaining: number) {
-  const size = ticketsInBundle(tier)
+  const pack = isTableTier(tier) ? ticketsIssuedPerPurchase(tier) : ticketsInBundle(tier)
   return {
     id: tier.id,
     name: tier.name,
@@ -131,10 +133,12 @@ function base(tier: TierRow, remaining: number) {
     kind: tier.kind,
     priceCents: tier.priceCents,
     currency: tier.currency,
-    admits: size,
+    admits: pack,
     // One number for the sheet. A row saved before bundle_size existed can still
     // have admits = 2 and bundle_size = 1; both public fields follow the pack.
-    bundleSize: size,
+    // A table is one ticket, even when the stored admits count was the guest count.
+    bundleSize: pack,
+    isTable: tier.isTable === true,
     minPerOrder: tier.minPerOrder,
     maxPerOrder: tier.maxPerOrder,
     remaining,
