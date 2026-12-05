@@ -33,7 +33,7 @@ export default function RefundPolicyPage() {
 
             <section>
               <h2 className="text-white font-semibold text-base mb-2">Event Postponement</h2>
-              <p>If an event is postponed, your ticket will remain valid for the rescheduled date. If you are unable to attend the new date, contact us at <a href="mailto:info@lovenrnb.com" className="text-white underline">info@lovenrnb.com</a> within 7 days of the postponement announcement to request a refund.</p>
+              <p>If an event is postponed, your ticket will remain valid for the rescheduled date. If you are unable to attend the new date, contact us at <a href="mailto:eze@lovenrnb.com" className="text-white underline">eze@lovenrnb.com</a> within 7 days of the postponement announcement to request a refund.</p>
             </section>
 
             <section>
@@ -43,7 +43,7 @@ export default function RefundPolicyPage() {
 
             <section>
               <h2 className="text-white font-semibold text-base mb-2">Duplicate Purchases</h2>
-              <p>If you accidentally purchased duplicate tickets, contact us at <a href="mailto:info@lovenrnb.com" className="text-white underline">info@lovenrnb.com</a> within 24 hours of purchase. Refunds for duplicate purchases are at the discretion of LoveNRnB.</p>
+              <p>If you accidentally purchased duplicate tickets, contact us at <a href="mailto:eze@lovenrnb.com" className="text-white underline">eze@lovenrnb.com</a> within 24 hours of purchase. Refunds for duplicate purchases are at the discretion of LoveNRnB.</p>
             </section>
 
             <section>
@@ -53,7 +53,7 @@ export default function RefundPolicyPage() {
 
             <section>
               <h2 className="text-white font-semibold text-base mb-2">Contact Us</h2>
-              <p>For any questions about your order or this policy, email <a href="mailto:info@lovenrnb.com" className="text-white underline">info@lovenrnb.com</a>. Please include your order number in your message.</p>
+              <p>For any questions about your order or this policy, email <a href="mailto:eze@lovenrnb.com" className="text-white underline">eze@lovenrnb.com</a>. Please include your order number in your message.</p>
             </section>
 
           </div>
