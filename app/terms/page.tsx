@@ -57,8 +57,13 @@ export default function TermsPage() {
             </section>
 
             <section>
-              <h2 className="text-white font-semibold text-base mb-2">8. Privacy</h2>
-              <p>Your personal information (name, email, phone) is collected solely for the purpose of ticket fulfillment, event communications, and fan updates. We do not sell your information to third parties. By purchasing a ticket you consent to receiving event-related communications from LoveNRnB.</p>
+              <h2 className="text-white font-semibold text-base mb-2">8. Communications Opt-In</h2>
+              <p>By purchasing a ticket, you agree to receive email and text (SMS) communications from LoveNRnB and Fifty Hospitality LLC regarding future events, updates, and promotions. Message and data rates may apply. You may opt out at any time by replying STOP to any text message or clicking unsubscribe in any email.</p>
+            </section>
+
+            <section>
+              <h2 className="text-white font-semibold text-base mb-2">9. Privacy</h2>
+              <p>Your personal information (name, email, phone) is collected solely for the purpose of ticket fulfillment, event communications, and fan updates. We do not sell your information to third parties.</p>
             </section>
 
             <section>
