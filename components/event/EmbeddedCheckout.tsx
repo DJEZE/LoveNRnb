@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { Elements, ExpressCheckoutElement, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js'
-import { loadStripe, type Stripe, type StripeExpressCheckoutElementConfirmEvent } from '@stripe/stripe-js'
+import { loadStripe, type Stripe, type StripeElements, type StripeExpressCheckoutElementConfirmEvent } from '@stripe/stripe-js'
 import { splitPersonName } from '@/lib/tickets/buyer'
 import { formatCents } from '@/lib/tickets/money'
 import { CARD_PAYMENT_OPTIONS, EXPRESS_CHECKOUT_OPTIONS, uaFamily } from '@/lib/tickets/wallet-ui'
@@ -45,6 +45,8 @@ export function EmbeddedCheckout({
   onNeedAgreement: () => void
 }) {
   const stripePromise = useMemo(() => stripeFor(publishableKey), [publishableKey])
+  const busy = useRef(false)
+  const [pending, setPending] = useState(false)
   const options = useMemo(() => ({
     mode: 'payment' as const,
     amount: amountCents,
@@ -63,38 +65,149 @@ export function EmbeddedCheckout({
   }), [amountCents, currency])
 
   return (
-    <Elements stripe={stripePromise} options={options}>
-      <CheckoutFields
-        amountCents={amountCents}
-        currency={currency}
-        items={items}
-        agreed={agreed}
-        onAgreedChange={onAgreedChange}
-        onNeedAgreement={onNeedAgreement}
-      />
-    </Elements>
+    <div data-testid="embedded-checkout">
+      {/* Separate Elements groups so Google Pay can sit in the Payment Element.
+          One shared group would keep every wallet on the Express Checkout button. */}
+      <Elements stripe={stripePromise} options={options}>
+        <WalletCheckout
+          amountCents={amountCents}
+          items={items}
+          agreed={agreed}
+          busy={busy}
+          setPending={setPending}
+          onNeedAgreement={onNeedAgreement}
+        />
+      </Elements>
+
+      <label className="mt-3 flex items-start gap-3">
+        <input
+          type="checkbox"
+          checked={agreed}
+          onChange={(event) => onAgreedChange(event.target.checked)}
+          className="mt-0.5 h-4 w-4 accent-gold"
+        />
+        <span className="font-body text-xs leading-relaxed text-white/60">
+          I agree to the{' '}
+          <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-white underline">Terms</a>
+          {' '}and{' '}
+          <a href="/refund-policy" target="_blank" rel="noopener noreferrer" className="text-white underline">Refund Policy</a>
+          . All sales are final unless we cancel or postpone.
+        </span>
+      </label>
+
+      <Elements stripe={stripePromise} options={options}>
+        <CardCheckout
+          amountCents={amountCents}
+          currency={currency}
+          items={items}
+          agreed={agreed}
+          busy={busy}
+          pending={pending}
+          setPending={setPending}
+          onNeedAgreement={onNeedAgreement}
+        />
+      </Elements>
+    </div>
   )
 }
 
-function CheckoutFields({
+async function runPayment(input: {
+  stripe: Stripe
+  elements: StripeElements
+  amountCents: number
+  items: Item[]
+  buyer: Buyer
+  walletEvent?: StripeExpressCheckoutElementConfirmEvent
+  setError: (message: string | null) => void
+}) {
+  const submitted = await input.elements.submit()
+  if (submitted.error) {
+    const message = submitted.error.message ?? 'Check the payment details and try again.'
+    input.walletEvent?.paymentFailed({ reason: 'fail', message })
+    input.setError(message)
+    return
+  }
+  const idempotencyKey = crypto.randomUUID()
+  const res = await fetch('/api/tickets/payment-intent', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'idempotency-key': idempotencyKey,
+    },
+    body: JSON.stringify({
+      items: input.items,
+      firstName: input.buyer.firstName,
+      lastName: input.buyer.lastName,
+      email: input.buyer.email,
+      phone: input.buyer.phone,
+      gender: input.buyer.gender,
+    }),
+  })
+  const data = await res.json().catch(() => ({})) as {
+    error?: string
+    clientSecret?: string
+    paymentIntentId?: string
+    amountCents?: number
+  }
+  if (!res.ok || !data.clientSecret || !data.paymentIntentId) {
+    const message = data.error ?? 'Payment could not start.'
+    input.walletEvent?.paymentFailed({ reason: 'fail', message })
+    input.setError(message)
+    return
+  }
+  if (data.amountCents !== input.amountCents) {
+    const message = 'The price changed. Reload the page and try again.'
+    input.walletEvent?.paymentFailed({ reason: 'fail', message })
+    input.setError(message)
+    return
+  }
+  const result = await input.stripe.confirmPayment({
+    elements: input.elements,
+    clientSecret: data.clientSecret,
+    confirmParams: {
+      return_url: `${window.location.origin}/buy/success`,
+      payment_method_data: {
+        billing_details: {
+          name: `${input.buyer.firstName} ${input.buyer.lastName}`,
+          email: input.buyer.email,
+          phone: input.buyer.phone,
+        },
+      },
+    },
+    redirect: 'if_required',
+  })
+  if (result.error) {
+    const message = result.error.message ?? 'Payment failed.'
+    input.walletEvent?.paymentFailed({ reason: 'fail', message })
+    input.setError(message)
+    return
+  }
+  const status = result.paymentIntent?.status
+  if (status === 'succeeded' || status === 'processing') {
+    const id = result.paymentIntent?.id ?? data.paymentIntentId
+    window.location.assign(`/buy/success?payment_intent=${encodeURIComponent(id)}`)
+    return
+  }
+  input.setError('Payment was not completed.')
+}
+
+function WalletCheckout({
   amountCents,
-  currency,
   items,
   agreed,
-  onAgreedChange,
+  busy,
+  setPending,
   onNeedAgreement,
 }: {
   amountCents: number
-  currency: string
   items: Item[]
   agreed: boolean
-  onAgreedChange: (agreed: boolean) => void
+  busy: { current: boolean }
+  setPending: (pending: boolean) => void
   onNeedAgreement: () => void
 }) {
   const stripe = useStripe()
   const elements = useElements()
-  const busy = useRef(false)
-  const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [wallets, setWallets] = useState<boolean | null>(null)
   const [inView, setInView] = useState(false)
@@ -141,96 +254,6 @@ function CheckoutFields({
       }),
     }).catch(() => undefined)
   }
-  const [firstName, setFirstName] = useState('')
-  const [lastName, setLastName] = useState('')
-  const [email, setEmail] = useState('')
-  const [phone, setPhone] = useState('')
-  const [gender, setGender] = useState('')
-
-  async function pay(buyer: Buyer, walletEvent?: StripeExpressCheckoutElementConfirmEvent) {
-    if (!stripe || !elements || busy.current) return
-    busy.current = true
-    setPending(true)
-    setError(null)
-    try {
-      const submitted = await elements.submit()
-      if (submitted.error) {
-        const message = submitted.error.message ?? 'Check the payment details and try again.'
-        walletEvent?.paymentFailed({ reason: 'fail', message })
-        setError(message)
-        return
-      }
-      const idempotencyKey = crypto.randomUUID()
-      const res = await fetch('/api/tickets/payment-intent', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'idempotency-key': idempotencyKey,
-        },
-        body: JSON.stringify({
-          items,
-          firstName: buyer.firstName,
-          lastName: buyer.lastName,
-          email: buyer.email,
-          phone: buyer.phone,
-          gender: buyer.gender,
-        }),
-      })
-      const data = await res.json().catch(() => ({})) as {
-        error?: string
-        clientSecret?: string
-        paymentIntentId?: string
-        amountCents?: number
-      }
-      if (!res.ok || !data.clientSecret || !data.paymentIntentId) {
-        const message = data.error ?? 'Payment could not start.'
-        walletEvent?.paymentFailed({ reason: 'fail', message })
-        setError(message)
-        return
-      }
-      if (data.amountCents !== amountCents) {
-        const message = 'The price changed. Reload the page and try again.'
-        walletEvent?.paymentFailed({ reason: 'fail', message })
-        setError(message)
-        return
-      }
-      const result = await stripe.confirmPayment({
-        elements,
-        clientSecret: data.clientSecret,
-        confirmParams: {
-          return_url: `${window.location.origin}/buy/success`,
-          payment_method_data: {
-            billing_details: {
-              name: `${buyer.firstName} ${buyer.lastName}`,
-              email: buyer.email,
-              phone: buyer.phone,
-            },
-          },
-        },
-        redirect: 'if_required',
-      })
-      if (result.error) {
-        const message = result.error.message ?? 'Payment failed.'
-        walletEvent?.paymentFailed({ reason: 'fail', message })
-        setError(message)
-        return
-      }
-      const status = result.paymentIntent?.status
-      if (status === 'succeeded' || status === 'processing') {
-        const id = result.paymentIntent?.id ?? data.paymentIntentId
-        window.location.assign(`/buy/success?payment_intent=${encodeURIComponent(id)}`)
-        return
-      }
-      setError('Payment was not completed.')
-    } catch {
-      walletEvent?.paymentFailed({ reason: 'fail', message: 'Payment could not start.' })
-      setError('Could not reach payment. Try again.')
-    } finally {
-      busy.current = false
-      setPending(false)
-    }
-  }
-
   async function onWalletConfirm(event: StripeExpressCheckoutElementConfirmEvent) {
     if (!agreed) {
       event.paymentFailed({ reason: 'fail', message: 'Agree to the terms to pay.' })
@@ -247,32 +270,40 @@ function CheckoutFields({
       setError(message)
       return
     }
-    await pay({
-      firstName: split.firstName,
-      lastName: split.lastName,
-      email: emailAddress,
-      phone: phoneNumber,
-      gender: null,
-    }, event)
-  }
-
-  function onCardSubmit(event: FormEvent) {
-    event.preventDefault()
-    if (!agreed) {
-      onNeedAgreement()
+    if (!stripe || !elements || busy.current) {
+      event.paymentFailed({ reason: 'fail', message: 'Payment could not start.' })
       return
     }
-    void pay({
-      firstName: firstName.trim(),
-      lastName: lastName.trim(),
-      email: email.trim(),
-      phone: phone.trim(),
-      gender: gender || null,
-    })
+    busy.current = true
+    setPending(true)
+    setError(null)
+    try {
+      await runPayment({
+        stripe,
+        elements,
+        amountCents,
+        items,
+        buyer: {
+          firstName: split.firstName,
+          lastName: split.lastName,
+          email: emailAddress,
+          phone: phoneNumber,
+          gender: null,
+        },
+        walletEvent: event,
+        setError,
+      })
+    } catch {
+      event.paymentFailed({ reason: 'fail', message: 'Payment could not start.' })
+      setError('Could not reach payment. Try again.')
+    } finally {
+      busy.current = false
+      setPending(false)
+    }
   }
 
   return (
-    <div data-testid="embedded-checkout">
+    <>
       <div
         ref={walletSlot}
         data-testid="express-checkout"
@@ -317,29 +348,79 @@ function CheckoutFields({
           />
         ) : null}
       </div>
+      {error ? <p className="mt-3 font-body text-sm text-gold" role="alert">{error}</p> : null}
+    </>
+  )
+}
 
-      <label className="mt-3 flex items-start gap-3">
-        <input
-          type="checkbox"
-          checked={agreed}
-          onChange={(event) => onAgreedChange(event.target.checked)}
-          className="mt-0.5 h-4 w-4 accent-gold"
-        />
-        <span className="font-body text-xs leading-relaxed text-white/60">
-          I agree to the{' '}
-          <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-white underline">Terms</a>
-          {' '}and{' '}
-          <a href="/refund-policy" target="_blank" rel="noopener noreferrer" className="text-white underline">Refund Policy</a>
-          . All sales are final unless we cancel or postpone.
-        </span>
-      </label>
+function CardCheckout({
+  amountCents,
+  currency,
+  items,
+  agreed,
+  busy,
+  pending,
+  setPending,
+  onNeedAgreement,
+}: {
+  amountCents: number
+  currency: string
+  items: Item[]
+  agreed: boolean
+  busy: { current: boolean }
+  pending: boolean
+  setPending: (pending: boolean) => void
+  onNeedAgreement: () => void
+}) {
+  const stripe = useStripe()
+  const elements = useElements()
+  const [error, setError] = useState<string | null>(null)
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
+  const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
+  const [gender, setGender] = useState('')
 
+  function onCardSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (!agreed) {
+      onNeedAgreement()
+      return
+    }
+    if (!stripe || !elements || busy.current) return
+    busy.current = true
+    setPending(true)
+    setError(null)
+    void runPayment({
+      stripe,
+      elements,
+      amountCents,
+      items,
+      buyer: {
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        gender: gender || null,
+      },
+      setError,
+    }).catch(() => {
+      setError('Could not reach payment. Try again.')
+    }).finally(() => {
+      busy.current = false
+      setPending(false)
+    })
+  }
+
+  return (
+    <>
       <div className="mt-3" data-testid="card-payment">
         <PaymentElement
           options={{
             layout: CARD_PAYMENT_OPTIONS.layout,
             paymentMethodOrder: CARD_PAYMENT_OPTIONS.paymentMethodOrder,
             wallets: CARD_PAYMENT_OPTIONS.wallets,
+            walletOptions: CARD_PAYMENT_OPTIONS.walletOptions,
             fields: {
               billingDetails: {
                 name: 'never',
@@ -422,6 +503,6 @@ function CheckoutFields({
           {pending ? 'Paying…' : `Pay with card ${formatCents(amountCents, currency)}`}
         </button>
       </form>
-    </div>
+    </>
   )
 }

@@ -1,6 +1,8 @@
 /**
  * Express Checkout and Payment Element options for the public ticket sheet.
- * Apple Pay is one full-width button. Card and Cash App stay visible; everything else is behind More.
+ * Apple Pay is the one full-width button. Card and Cash App stay visible.
+ * Google Pay is the first method inside the Payment Element More list.
+ * Link stays off. Stripe hides a method it cannot offer, so the row is never an empty box.
  */
 
 export const EXPRESS_CHECKOUT_OPTIONS = {
@@ -10,11 +12,11 @@ export const EXPRESS_CHECKOUT_OPTIONS = {
   buttonTheme: { applePay: 'white' as const, googlePay: 'white' as const },
   buttonType: { applePay: 'buy' as const, googlePay: 'buy' as const },
   layout: { maxColumns: 1, maxRows: 1, overflow: 'auto' as const },
-  paymentMethodOrder: ['apple_pay', 'google_pay', 'link'],
+  paymentMethodOrder: ['apple_pay'],
   paymentMethods: {
     applePay: 'always' as const,
-    googlePay: 'always' as const,
-    link: 'auto' as const,
+    googlePay: 'never' as const,
+    link: 'never' as const,
     paypal: 'never' as const,
     amazonPay: 'never' as const,
     klarna: 'never' as const,
@@ -29,8 +31,9 @@ export const CARD_PAYMENT_OPTIONS = {
     radios: 'never' as const,
     defaultCollapsed: false,
   },
-  paymentMethodOrder: ['card', 'cashapp', 'afterpay_clearpay', 'klarna', 'amazon_pay'],
-  wallets: { applePay: 'never' as const, googlePay: 'never' as const, link: 'never' as const },
+  paymentMethodOrder: ['card', 'cashapp', 'google_pay', 'afterpay_clearpay', 'klarna', 'amazon_pay'],
+  wallets: { applePay: 'never' as const, googlePay: 'auto' as const, link: 'never' as const },
+  walletOptions: { emailRequired: true, phoneNumberRequired: true },
 }
 
 export function uaFamily(userAgent: string): string {
