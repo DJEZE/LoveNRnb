@@ -123,6 +123,7 @@ function presentTier(tier: TierRow, held: number, timeZone: string, now: Date): 
 }
 
 function base(tier: TierRow, remaining: number) {
+  const size = ticketsInBundle(tier)
   return {
     id: tier.id,
     name: tier.name,
@@ -130,8 +131,10 @@ function base(tier: TierRow, remaining: number) {
     kind: tier.kind,
     priceCents: tier.priceCents,
     currency: tier.currency,
-    admits: ticketsInBundle(tier),
-    bundleSize: tier.bundleSize ?? 1,
+    admits: size,
+    // One number for the sheet. A row saved before bundle_size existed can still
+    // have admits = 2 and bundle_size = 1; both public fields follow the pack.
+    bundleSize: size,
     minPerOrder: tier.minPerOrder,
     maxPerOrder: tier.maxPerOrder,
     remaining,
