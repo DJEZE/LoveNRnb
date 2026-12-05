@@ -30,7 +30,6 @@ function ticketOwner(buyer: StoredBuyer, hold: { buyerEmail: string; buyerName: 
   return {
     ownerEmail: buyer.email || hold.buyerEmail,
     ownerName: buyer.name || hold.buyerName,
-    ownerPhone: buyer.phone,
   }
 }
 
@@ -46,7 +45,7 @@ function buyerColumns(buyer: StoredBuyer, fallbackName: string) {
   }
 }
 
-async function ensureBuyer(db: Pick<PrismaClient, 'order' | 'ticket'> | Tx, orderId: string, buyer: StoredBuyer) {
+async function ensureBuyer(db: Pick<PrismaClient, 'order'> | Tx, orderId: string, buyer: StoredBuyer) {
   const order = await db.order.findUnique({ where: { id: orderId } })
   if (!order) return
   const data: {
@@ -61,15 +60,8 @@ async function ensureBuyer(db: Pick<PrismaClient, 'order' | 'ticket'> | Tx, orde
   if (!order.buyerPhone && buyer.buyerPhone) data.buyerPhone = buyer.buyerPhone
   if (!order.buyerGender && buyer.buyerGender) data.buyerGender = buyer.buyerGender
   if (!order.phone && buyer.phone) data.phone = buyer.phone
-  if (Object.keys(data).length > 0) {
-    await db.order.update({ where: { id: orderId }, data })
-  }
-  if (buyer.phone) {
-    await db.ticket.updateMany({
-      where: { orderId, ownerPhone: null },
-      data: { ownerPhone: buyer.phone },
-    })
-  }
+  if (Object.keys(data).length === 0) return
+  await db.order.update({ where: { id: orderId }, data })
 }
 
 async function nextPublicNumber(tx: Tx, sample: boolean): Promise<string> {

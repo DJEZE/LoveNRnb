@@ -345,7 +345,6 @@ serial('wallet billing details fill the order, every ticket, and the confirmatio
   assert.equal(tickets.length, 1)
   assert.equal(tickets[0].ownerName, 'Grace Hopper')
   assert.equal(tickets[0].ownerEmail, 'grace@wallet.test')
-  assert.equal(tickets[0].ownerPhone, '+1 713-555-0199')
   assert.equal(mail.sent.length, 1)
   assert.match(mail.sent[0].text, /Grace Hopper/)
   assert.match(mail.sent[0].text, /grace@wallet.test/)

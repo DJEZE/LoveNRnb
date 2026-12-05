@@ -335,7 +335,6 @@ model Ticket {
   ticketType      TicketType   @relation(fields: [ticketTypeId], references: [id])
   ownerEmail      String       @map("owner_email")
   ownerName       String       @map("owner_name")
-  ownerPhone      String?      @map("owner_phone")
   ownerUserId     String?      @map("owner_user_id")
   status          TicketStatus @default(issued)
   tokenVersion    Int          @default(1) @map("token_version")
