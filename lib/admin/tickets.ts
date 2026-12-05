@@ -27,6 +27,18 @@ export const TICKET_KIND_LABELS: Record<TicketKindName, string> = {
   add_on: 'Add-on',
 }
 
+const INVENTORY_CAP_MAX = 2_147_483_647
+
+/** A tier capacity is a positive whole number. Blank and fractional values are rejected. */
+export function parseInventoryCap(value: unknown): number | null {
+  if (typeof value === 'boolean' || value == null) return null
+  if (typeof value !== 'number' && typeof value !== 'string') return null
+  if (typeof value === 'string' && value.trim() === '') return null
+  const cap = typeof value === 'number' ? value : Number(value)
+  if (!Number.isInteger(cap) || cap < 1 || cap > INVENTORY_CAP_MAX) return null
+  return cap
+}
+
 export function isTicketKind(value: unknown): value is TicketKindName {
   return typeof value === 'string' && (TICKET_KINDS as readonly string[]).includes(value)
 }

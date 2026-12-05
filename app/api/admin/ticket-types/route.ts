@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
-import { isTicketKind, optionalText } from '@/lib/admin/tickets'
+import { isTicketKind, optionalText, parseInventoryCap } from '@/lib/admin/tickets'
 import { parseBundleSize } from '@/lib/tickets/bundle'
 import { getPrisma } from '@/lib/tickets/db'
 
@@ -27,6 +27,10 @@ export async function POST(req: NextRequest) {
   if (!bundleSize) {
     return NextResponse.json({ error: 'Tickets per bundle must be a whole number from 1 to 20.' }, { status: 400 })
   }
+  const inventoryCap = parseInventoryCap(body.inventoryCap)
+  if (inventoryCap === null) {
+    return NextResponse.json({ error: 'Capacity must be a whole number of at least 1.' }, { status: 400 })
+  }
 
   const ticketType = await getPrisma().ticketType.create({
     data: {
@@ -36,7 +40,7 @@ export async function POST(req: NextRequest) {
       kind: body.kind,
       priceCents: Number(body.priceCents),
       currency: body.currency ? String(body.currency) : 'usd',
-      inventoryCap: Number(body.inventoryCap),
+      inventoryCap,
       admits: bundleSize,
       bundleSize,
       minPerOrder: body.minPerOrder ? Number(body.minPerOrder) : 1,

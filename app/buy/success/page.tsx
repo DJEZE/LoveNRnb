@@ -6,6 +6,7 @@ import { SampleBanner } from '@/components/tickets/SampleBanner'
 import { ConfigError } from '@/lib/tickets/config'
 import { getPrisma } from '@/lib/tickets/db'
 import { formatCents } from '@/lib/tickets/money'
+import { formatChicagoDate } from '@/lib/tickets/zoned-time'
 import { loadSigningKeys, signTicketToken } from '@/lib/tickets/qr'
 
 export const dynamic = 'force-dynamic'
@@ -65,7 +66,7 @@ export default async function BuySuccessPage({
       )
     }
 
-    const dateLabel = new Date(order.event.startsAt).toLocaleDateString('en-US', {
+    const dateLabel = formatChicagoDate(new Date(order.event.startsAt), {
       weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
     })
 

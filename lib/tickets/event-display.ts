@@ -1,3 +1,5 @@
+import { EVENT_TIME_ZONE } from './zoned-time'
+
 export function eventTagline(description: string, tagline?: string | null): string {
   const explicit = tagline?.trim()
   if (explicit) return explicit
@@ -32,8 +34,8 @@ export function eventHidesAddress(event: object): boolean {
 export function formatEventSchedule(
   startsAt: string,
   endsAt: string | null,
-  timeZone: string,
 ): { date: string; time: string } {
+  const timeZone = EVENT_TIME_ZONE
   const start = new Date(startsAt)
   const date = new Intl.DateTimeFormat('en-US', {
     weekday: 'short',

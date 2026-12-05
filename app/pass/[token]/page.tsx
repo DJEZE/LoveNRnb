@@ -8,6 +8,7 @@ import { ConfigError, SUPPORT_EMAIL } from '@/lib/tickets/config'
 import { decideEntry } from '@/lib/tickets/entry'
 import { getPrisma } from '@/lib/tickets/db'
 import { formatWhen } from '@/lib/tickets/money'
+import { EVENT_TIME_ZONE, formatChicagoDate } from '@/lib/tickets/zoned-time'
 import { googleWalletSaveUrl } from '@/lib/tickets/wallet'
 
 export const dynamic = 'force-dynamic'
@@ -45,7 +46,7 @@ export default async function PassPage({ params }: { params: { token: string } }
       tickets: [ticket],
     }, [ticket])
 
-    const dateLabel = new Date(ticket.event.startsAt).toLocaleDateString('en-US', {
+    const dateLabel = formatChicagoDate(new Date(ticket.event.startsAt), {
       weekday: 'short', month: 'short', day: 'numeric', year: 'numeric',
     })
 
@@ -87,7 +88,7 @@ export default async function PassPage({ params }: { params: { token: string } }
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-white/50 font-body">Doors</span>
-                  <span className="text-white font-body">{formatWhen(ticket.event.doorsAt, ticket.event.venue.timezone)}</span>
+                  <span className="text-white font-body">{formatWhen(ticket.event.doorsAt, EVENT_TIME_ZONE)}</span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-white/50 font-body">Venue</span>

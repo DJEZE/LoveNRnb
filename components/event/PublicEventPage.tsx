@@ -51,7 +51,7 @@ export function PublicEventPage({
 }) {
   const tagline = eventTagline(event.description)
   const shortDescription = event.description.trim()
-  const schedule = formatEventSchedule(event.startsAt, event.endsAt, event.venue.timezone)
+  const schedule = formatEventSchedule(event.startsAt, event.endsAt)
   const address = publicAddress(event.venue, { hideAddress: eventHidesAddress(event) })
   const images = [event.heroImageUrl, ...event.extraImages].filter((url): url is string => Boolean(url))
   const face = lowestAllIn(event.tiers)
