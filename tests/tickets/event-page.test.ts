@@ -107,20 +107,29 @@ test('hero photos lead with the cover, then the gallery in saved order', () => {
   assert.deepEqual(eventHeroImages(null, []), [])
 })
 
-test('the from price is the cheapest public tier all-in, using the sheet breakdown', () => {
-  const hiddenCheaper = [
+test('the from price is the lowest per-person all-in, including a two-ticket bundle', () => {
+  const ignored = [
     { priceCents: 0, currency: 'usd', onSale: true, selectable: 20, visibility: 'public', kind: 'comp', admits: 1, bundleSize: 1, reason: null, requiresAccessCode: false },
     { priceCents: 500, currency: 'usd', onSale: true, selectable: 20, visibility: 'hidden', kind: 'ga', admits: 1, bundleSize: 1, reason: null, requiresAccessCode: false },
     { priceCents: 800, currency: 'usd', onSale: true, selectable: 20, visibility: 'public', kind: 'door', admits: 1, bundleSize: 1, reason: null, requiresAccessCode: false },
     { priceCents: 1000, currency: 'usd', onSale: true, selectable: 20, visibility: 'public', kind: 'staff', admits: 1, bundleSize: 1, reason: null, requiresAccessCode: false },
-    { priceCents: 100, currency: 'usd', onSale: false, selectable: 0, visibility: 'public', kind: 'ga', admits: 1, bundleSize: 1, reason: 'Sold out', requiresAccessCode: false },
+    { priceCents: 100, currency: 'usd', onSale: false, selectable: 0, visibility: 'public', kind: 'ga', admits: 2, bundleSize: 2, reason: 'Sold out', requiresAccessCode: false },
     { priceCents: 400, currency: 'usd', onSale: true, selectable: 4, visibility: 'access_code', kind: 'ga', admits: 1, bundleSize: 1, reason: null, requiresAccessCode: true },
-    { priceCents: 2000, currency: 'usd', onSale: true, selectable: 8, visibility: 'public', kind: 'ga', admits: 1, bundleSize: 1, reason: null, requiresAccessCode: false },
-    { priceCents: 7500, currency: 'usd', onSale: true, selectable: 4, visibility: 'public', kind: 'vip', admits: 1, bundleSize: 1, reason: null, requiresAccessCode: false },
   ]
-  const allIn = buyerFeeQuote(allInBreakdown(2000).allInCents, 1).totalCents
-  assert.equal(allIn, 2297)
-  assert.equal(publicFromCents(hiddenCheaper), allIn)
-  assert.equal(buyOffer({ salesMode: 'onsale', tiers: hiddenCheaper, fromCents: allIn }).label, 'Buy tickets from $22.97')
+  const general = { priceCents: 2000, currency: 'usd', onSale: true, selectable: 8, visibility: 'public', kind: 'ga', admits: 1, bundleSize: 1, reason: null, requiresAccessCode: false }
+  const bogo = { priceCents: 3000, currency: 'usd', onSale: true, selectable: 8, visibility: 'public', kind: 'ga', admits: 2, bundleSize: 2, reason: null, requiresAccessCode: false }
+  const single = buyerFeeQuote(allInBreakdown(2000).allInCents, 1)
+  assert.equal(single.totalCents, 2297)
+  assert.equal(publicFromCents([...ignored, general]), single.totalCents)
+  assert.equal(buyOffer({ salesMode: 'onsale', tiers: [general], fromCents: single.totalCents }).label, 'Buy tickets from $22.97')
+
+  const bundle = buyerFeeQuote(allInBreakdown(3000).allInCents, 2)
+  const perPerson = Math.round(bundle.totalCents / 2)
+  assert.equal(bundle.totalCents, 3533)
+  assert.equal(perPerson, 1767)
+  assert.ok(perPerson < single.totalCents)
+  const mixed = [...ignored, general, bogo]
+  assert.equal(publicFromCents(mixed), perPerson)
+  assert.equal(buyOffer({ salesMode: 'onsale', tiers: mixed, fromCents: perPerson }).label, 'Buy tickets from $17.67')
   assert.equal(publicFromCents([]), null)
 })

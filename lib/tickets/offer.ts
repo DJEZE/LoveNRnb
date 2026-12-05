@@ -16,18 +16,21 @@ export type FromPriceTier = PricedTier & {
 }
 
 /**
- * Lowest all-in price a buyer can pay for one purchase of an on-sale public tier.
- * Comp, door, and staff passes are ignored even if a row is marked public.
- * The total is buyerFeeQuote of allInBreakdown, the same split the ticket sheet quotes.
+ * Lowest per-person all-in among on-sale public tiers, bundles included.
+ * For a tier that issues N tickets, that is buyerFeeQuote(face, N) / N,
+ * rounded to the nearest cent. Comp, door, staff, hidden, and sold-out tiers are skipped.
+ * buyerFeeQuote is the checkout fee (Stripe plus $2 per ticket issued).
  */
 export function publicFromCents(tiers: readonly FromPriceTier[]): number | null {
   let best: number | null = null
   for (const tier of tiers) {
     if (tier.kind !== undefined && !publicVisible(tier.kind)) continue
     if (tier.visibility !== 'public' || !tier.onSale || tier.selectable <= 0) continue
+    const people = ticketsInBundle(tier)
     const face = allInBreakdown(tier.priceCents).allInCents
-    const total = buyerFeeQuote(face, ticketsInBundle(tier)).totalCents
-    if (best === null || total < best) best = total
+    const total = buyerFeeQuote(face, people).totalCents
+    const perPerson = Math.round(total / people)
+    if (best === null || perPerson < best) best = perPerson
   }
   return best
 }
