@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buyerFeeQuote } from '../../lib/tickets/buyer-fee'
+import { eventHeroImages } from '../../lib/tickets/event-images'
 import { publicEventUrl } from '../../lib/tickets/public-url'
-import { lowestAllIn } from '../../lib/tickets/money'
-import { buyOffer } from '../../lib/tickets/offer'
+import { allInBreakdown, lowestAllIn } from '../../lib/tickets/money'
+import { buyOffer, publicFromCents } from '../../lib/tickets/offer'
 import { buildEventIcs } from '../../lib/tickets/ics'
 import { publicAddress } from '../../lib/tickets/event-display'
 
@@ -85,4 +86,41 @@ test('a missing end time lasts three hours and a hidden address stays off the pa
     state: 'TX',
     postalCode: '00000',
   }), '100 Sample Street, Houston, TX 00000')
+})
+
+test('hero photos lead with the cover, then the gallery in saved order', () => {
+  const cover = 'https://cdn.example.com/flyer.jpg'
+  const gallery = [
+    'https://cdn.example.com/crowd.jpg',
+    cover,
+    'https://cdn.example.com/stage.jpg',
+  ]
+  assert.deepEqual(eventHeroImages(cover, gallery), [
+    cover,
+    'https://cdn.example.com/crowd.jpg',
+    'https://cdn.example.com/stage.jpg',
+  ])
+  assert.deepEqual(eventHeroImages(cover, []), [cover])
+  assert.deepEqual(eventHeroImages(cover, null), [cover])
+  assert.deepEqual(eventHeroImages(null, gallery), gallery)
+  assert.deepEqual(eventHeroImages('', ['', 'https://cdn.example.com/only.jpg']), ['https://cdn.example.com/only.jpg'])
+  assert.deepEqual(eventHeroImages(null, []), [])
+})
+
+test('the from price is the cheapest public tier all-in, using the sheet breakdown', () => {
+  const hiddenCheaper = [
+    { priceCents: 0, currency: 'usd', onSale: true, selectable: 20, visibility: 'public', kind: 'comp', admits: 1, bundleSize: 1, reason: null, requiresAccessCode: false },
+    { priceCents: 500, currency: 'usd', onSale: true, selectable: 20, visibility: 'hidden', kind: 'ga', admits: 1, bundleSize: 1, reason: null, requiresAccessCode: false },
+    { priceCents: 800, currency: 'usd', onSale: true, selectable: 20, visibility: 'public', kind: 'door', admits: 1, bundleSize: 1, reason: null, requiresAccessCode: false },
+    { priceCents: 1000, currency: 'usd', onSale: true, selectable: 20, visibility: 'public', kind: 'staff', admits: 1, bundleSize: 1, reason: null, requiresAccessCode: false },
+    { priceCents: 100, currency: 'usd', onSale: false, selectable: 0, visibility: 'public', kind: 'ga', admits: 1, bundleSize: 1, reason: 'Sold out', requiresAccessCode: false },
+    { priceCents: 400, currency: 'usd', onSale: true, selectable: 4, visibility: 'access_code', kind: 'ga', admits: 1, bundleSize: 1, reason: null, requiresAccessCode: true },
+    { priceCents: 2000, currency: 'usd', onSale: true, selectable: 8, visibility: 'public', kind: 'ga', admits: 1, bundleSize: 1, reason: null, requiresAccessCode: false },
+    { priceCents: 7500, currency: 'usd', onSale: true, selectable: 4, visibility: 'public', kind: 'vip', admits: 1, bundleSize: 1, reason: null, requiresAccessCode: false },
+  ]
+  const allIn = buyerFeeQuote(allInBreakdown(2000).allInCents, 1).totalCents
+  assert.equal(allIn, 2297)
+  assert.equal(publicFromCents(hiddenCheaper), allIn)
+  assert.equal(buyOffer({ salesMode: 'onsale', tiers: hiddenCheaper, fromCents: allIn }).label, 'Buy tickets from $22.97')
+  assert.equal(publicFromCents([]), null)
 })

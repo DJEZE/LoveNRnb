@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Bookmark, Share2 } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { ArrowLeft, Bookmark, Share2 } from 'lucide-react'
 
 const STORAGE_KEY = 'lovenrnb.savedEvents'
 
@@ -28,13 +29,19 @@ export function EventActions({
   slug,
   eventName,
   tagline,
+  overlay = false,
 }: {
   slug: string
   eventName: string
   tagline: string
+  overlay?: boolean
 }) {
+  const router = useRouter()
   const [saved, setSaved] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+  const iconButton = overlay
+    ? 'flex h-10 w-10 items-center justify-center border border-white/15 bg-black/60 text-white hover:border-white/40'
+    : 'flex h-10 w-10 items-center justify-center border border-white/15 text-white hover:border-white/40'
 
   useEffect(() => {
     setSaved(readSaved().includes(slug))
@@ -74,27 +81,43 @@ export function EventActions({
     }
   }
 
+  function onBack() {
+    if (window.history.length > 1) router.back()
+    else router.push('/')
+  }
+
+  const buttons = (
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        onClick={onSave}
+        aria-pressed={saved}
+        aria-label={saved ? 'Saved' : 'Save'}
+        className={iconButton}
+      >
+        <Bookmark size={16} fill={saved ? 'currentColor' : 'none'} />
+      </button>
+      <button
+        type="button"
+        onClick={onShare}
+        aria-label="Share"
+        className={iconButton}
+      >
+        <Share2 size={16} />
+      </button>
+    </div>
+  )
+
   return (
     <>
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={onSave}
-          aria-pressed={saved}
-          aria-label={saved ? 'Saved' : 'Save'}
-          className="flex h-10 w-10 items-center justify-center border border-white/15 text-white hover:border-white/40"
-        >
-          <Bookmark size={16} fill={saved ? 'currentColor' : 'none'} />
-        </button>
-        <button
-          type="button"
-          onClick={onShare}
-          aria-label="Share"
-          className="flex h-10 w-10 items-center justify-center border border-white/15 text-white hover:border-white/40"
-        >
-          <Share2 size={16} />
-        </button>
-      </div>
+      {overlay ? (
+        <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between p-3">
+          <button type="button" onClick={onBack} aria-label="Back" className={iconButton}>
+            <ArrowLeft size={16} />
+          </button>
+          {buttons}
+        </div>
+      ) : buttons}
       {toast ? (
         <p
           role="status"

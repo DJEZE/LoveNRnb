@@ -6,14 +6,17 @@ export function ImageCarousel({
   images,
   variant = 'hero',
   alt = '',
+  frame = 'hero',
 }: {
   images: string[]
   variant?: 'hero' | 'gallery'
   alt?: string
+  frame?: 'hero' | 'poster'
 }) {
   const [current, setCurrent] = useState(0)
   const ref = useRef<HTMLDivElement>(null)
   const gallery = variant === 'gallery'
+  const poster = frame === 'poster' && !gallery
 
   useEffect(() => {
     const el = ref.current
@@ -58,8 +61,8 @@ export function ImageCarousel({
           <div
             key={`${idx}-${url}`}
             data-idx={idx}
-            className={`shrink-0 w-full snap-center ${gallery ? 'h-64 sm:h-80' : ''}`}
-            style={gallery ? undefined : { height: '62vmax', maxHeight: '72vh', minHeight: '300px' }}
+            className={`shrink-0 w-full snap-center ${gallery ? 'h-64 sm:h-80' : ''} ${poster ? 'aspect-[4/5]' : ''}`}
+            style={gallery || poster ? undefined : { height: '62vmax', maxHeight: '72vh', minHeight: '300px' }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img

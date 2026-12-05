@@ -1,8 +1,35 @@
-import { formatCents, type PricedTier } from './money'
+import { buyerFeeQuote } from './buyer-fee'
+import { ticketsInBundle } from './bundle'
+import { allInBreakdown, formatCents, type PricedTier } from './money'
+import { publicVisible } from './visibility'
 
 export type OfferTier = PricedTier & {
   reason: string | null
   requiresAccessCode: boolean
+  kind?: string
+}
+
+export type FromPriceTier = PricedTier & {
+  kind?: string
+  admits?: number | null
+  bundleSize?: number | null
+}
+
+/**
+ * Lowest all-in price a buyer can pay for one purchase of an on-sale public tier.
+ * Comp, door, and staff passes are ignored even if a row is marked public.
+ * The total is buyerFeeQuote of allInBreakdown, the same split the ticket sheet quotes.
+ */
+export function publicFromCents(tiers: readonly FromPriceTier[]): number | null {
+  let best: number | null = null
+  for (const tier of tiers) {
+    if (tier.kind !== undefined && !publicVisible(tier.kind)) continue
+    if (tier.visibility !== 'public' || !tier.onSale || tier.selectable <= 0) continue
+    const face = allInBreakdown(tier.priceCents).allInCents
+    const total = buyerFeeQuote(face, ticketsInBundle(tier)).totalCents
+    if (best === null || total < best) best = total
+  }
+  return best
 }
 
 export function buyOffer(input: {
@@ -15,7 +42,10 @@ export function buyOffer(input: {
     return { label, enabled: false }
   }
   if (input.fromCents !== null) {
-    const currency = input.tiers.find((tier) => tier.visibility === 'public' && tier.onSale)?.currency ?? 'usd'
+    const currency = input.tiers.find((tier) => {
+      if (tier.kind !== undefined && !publicVisible(tier.kind)) return false
+      return tier.visibility === 'public' && tier.onSale && tier.selectable > 0
+    })?.currency ?? 'usd'
     return {
       label: `Buy tickets from ${formatCents(input.fromCents, currency)}`,
       enabled: true,
