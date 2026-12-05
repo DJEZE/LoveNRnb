@@ -83,9 +83,8 @@ export function parsePublicCheckout(body: {
 }
 
 /**
- * Card checkout uses the typed fields. A wallet sheet fills any field the buyer
- * left blank, so empty name and email fields do not block Apple Pay.
- * A field the buyer typed wins over the wallet sheet.
+ * A typed field wins. If the wallet sheet returns no name, email, or phone,
+ * the form field is used. If both are missing, payment is blocked.
  */
 export function buyerForPayment(
   step: {
@@ -111,6 +110,7 @@ export function checkoutBuyerMetadata(input: {
   name: string
   firstName?: string | null
   lastName?: string | null
+  email?: string | null
   phone?: string | null
   gender?: string | null
 }): Record<string, string> {
@@ -119,11 +119,13 @@ export function checkoutBuyerMetadata(input: {
   const split = splitPersonName(input.name)
   const firstName = explicitFirst || split.firstName
   const lastName = explicitLast || split.lastName
+  const email = clean(input.email).toLowerCase()
   const phone = clean(input.phone)
   const gender = parseBuyerGender(input.gender)
   const metadata: Record<string, string> = {}
   if (firstName) metadata.buyer_first_name = firstName.slice(0, 100)
   if (lastName) metadata.buyer_last_name = lastName.slice(0, 100)
+  if (email) metadata.buyer_email = email.slice(0, 200)
   if (phone) metadata.buyer_phone = phone.slice(0, 40)
   if (gender && gender !== 'invalid') metadata.buyer_gender = gender
   return metadata
@@ -139,26 +141,33 @@ export type StoredBuyer = {
   buyerGender: BuyerGender | null
 }
 
-/** Metadata wins. A missing name is split from the Stripe customer name, then the hold name. */
+/**
+ * Metadata from our checkout wins. Billing details on the PaymentIntent fill
+ * any name, email, or phone the metadata does not have. The hold is last.
+ */
 export function buyerForOrder(input: {
   email: string
   holdName: string
   holdPhone: string | null
   metadata: Record<string, string>
   stripeName?: string | null
+  billingName?: string | null
+  billingEmail?: string | null
+  billingPhone?: string | null
 }): StoredBuyer {
   let firstName = clean(input.metadata.buyer_first_name)
   let lastName = clean(input.metadata.buyer_last_name)
   if (!firstName && !lastName) {
-    const split = splitPersonName(input.stripeName || input.holdName || '')
+    const split = splitPersonName(clean(input.billingName) || clean(input.stripeName) || clean(input.holdName))
     firstName = split.firstName
     lastName = split.lastName
   }
   const gender = parseBuyerGender(input.metadata.buyer_gender)
-  const phone = clean(input.metadata.buyer_phone) || clean(input.holdPhone) || null
-  const name = [firstName, lastName].filter(Boolean).join(' ') || clean(input.holdName) || clean(input.stripeName)
+  const phone = clean(input.metadata.buyer_phone) || clean(input.billingPhone) || clean(input.holdPhone) || null
+  const email = clean(input.metadata.buyer_email) || clean(input.billingEmail) || clean(input.email)
+  const name = [firstName, lastName].filter(Boolean).join(' ') || clean(input.billingName) || clean(input.holdName) || clean(input.stripeName)
   return {
-    email: input.email.trim().toLowerCase(),
+    email: email.toLowerCase(),
     name,
     phone,
     buyerFirstName: firstName || null,

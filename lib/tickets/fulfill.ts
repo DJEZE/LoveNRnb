@@ -20,7 +20,18 @@ function storedBuyer(session: SessionSnapshot, hold: { buyerEmail: string; buyer
     holdPhone: hold.buyerPhone,
     metadata: session.metadata,
     stripeName: session.customerName,
+    billingName: session.billing?.name,
+    billingEmail: session.billing?.email,
+    billingPhone: session.billing?.phone,
   })
+}
+
+function ticketOwner(buyer: StoredBuyer, hold: { buyerEmail: string; buyerName: string }) {
+  return {
+    ownerEmail: buyer.email || hold.buyerEmail,
+    ownerName: buyer.name || hold.buyerName,
+    ownerPhone: buyer.phone,
+  }
 }
 
 function buyerColumns(buyer: StoredBuyer, fallbackName: string) {
@@ -35,7 +46,7 @@ function buyerColumns(buyer: StoredBuyer, fallbackName: string) {
   }
 }
 
-async function ensureBuyer(db: Pick<PrismaClient, 'order'> | Tx, orderId: string, buyer: StoredBuyer) {
+async function ensureBuyer(db: Pick<PrismaClient, 'order' | 'ticket'> | Tx, orderId: string, buyer: StoredBuyer) {
   const order = await db.order.findUnique({ where: { id: orderId } })
   if (!order) return
   const data: {
@@ -50,8 +61,15 @@ async function ensureBuyer(db: Pick<PrismaClient, 'order'> | Tx, orderId: string
   if (!order.buyerPhone && buyer.buyerPhone) data.buyerPhone = buyer.buyerPhone
   if (!order.buyerGender && buyer.buyerGender) data.buyerGender = buyer.buyerGender
   if (!order.phone && buyer.phone) data.phone = buyer.phone
-  if (Object.keys(data).length === 0) return
-  await db.order.update({ where: { id: orderId }, data })
+  if (Object.keys(data).length > 0) {
+    await db.order.update({ where: { id: orderId }, data })
+  }
+  if (buyer.phone) {
+    await db.ticket.updateMany({
+      where: { orderId, ownerPhone: null },
+      data: { ownerPhone: buyer.phone },
+    })
+  }
 }
 
 async function nextPublicNumber(tx: Tx, sample: boolean): Promise<string> {
@@ -243,8 +261,7 @@ export async function fulfillPaidSession(
             orderId: order.id,
             orderItemId: item.id,
             ticketTypeId: tier.id,
-            ownerEmail: hold.buyerEmail,
-            ownerName: hold.buyerName,
+            ...ticketOwner(buyer, hold),
             status: 'issued' as const,
             tokenVersion: 1,
           })),
@@ -287,7 +304,7 @@ export async function fulfillPaidSession(
     await completeOversellRefund(result.orderId, deps.payments, deps.sender)
   } else {
     await ensureTicketEmail(result.orderId, 'tickets', deps.sender)
-    void syncBuyerToLaylo({ email: hold.buyerEmail, name: hold.buyerName, phone: hold.buyerPhone })
+    void syncBuyerToLaylo({ email: buyer.email, name: buyer.name, phone: buyer.phone })
   }
   return result
 }
@@ -421,8 +438,7 @@ export async function fulfillMultiTierSession(
               orderId: order.id,
               orderItemId: item.id,
               ticketTypeId: hold.ticketTypeId,
-              ownerEmail: holds[0].buyerEmail,
-              ownerName: holds[0].buyerName,
+              ...ticketOwner(buyer, holds[0]),
               status: 'issued' as const,
               tokenVersion: 1,
             })),
@@ -460,7 +476,7 @@ export async function fulfillMultiTierSession(
     await completeOversellRefund(result.orderId, deps.payments, deps.sender)
   } else {
     await ensureTicketEmail(result.orderId, 'tickets', deps.sender)
-    void syncBuyerToLaylo({ email: holds[0].buyerEmail, name: holds[0].buyerName, phone: holds[0].buyerPhone })
+    void syncBuyerToLaylo({ email: buyer.email, name: buyer.name, phone: buyer.phone })
   }
   return result
 }
@@ -516,7 +532,8 @@ async function sessionForPaymentIntent(paymentIntent: PaymentIntentSnapshot): Pr
     currency: paymentIntent.currency,
     payment_intent: paymentIntent.id,
     metadata: paymentIntent.metadata,
-    customerName: name || null,
+    customerName: name || paymentIntent.billing?.name || null,
+    billing: paymentIntent.billing,
   }
 }
 

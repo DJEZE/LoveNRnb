@@ -8,6 +8,7 @@ import {
   GENDER_REQUIRED_ERROR,
   requireCheckoutGender,
 } from '../../lib/tickets/buyer'
+import { readPaymentBilling } from '../../lib/tickets/stripe-events'
 import {
   CHECKOUT_SECTION_ORDER,
   checkoutBillingDetails,
@@ -15,7 +16,7 @@ import {
   paymentContactGate,
   REDIRECT_PAYMENT_METHOD_IDS,
 } from '../../lib/tickets/checkout-fields'
-import { expressCheckoutOptions } from '../../lib/tickets/wallet-ui'
+import { expressCheckoutOptions, WALLET_PAYER_REQUEST } from '../../lib/tickets/wallet-ui'
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'
 const empty = { firstName: '', lastName: '', email: '', phone: '' }
@@ -99,6 +100,110 @@ test('typed fields win, and a wallet still fills blanks without a gender skip', 
   const card = buyerForPayment({ ...empty, gender: 'FEMALE' })
   assert.equal(card.ok, false)
   if (!card.ok) assert.match(card.error, /first name/)
+})
+
+test('a missing wallet name, email, or phone falls back to the form, and both missing blocks payment', () => {
+  const form = buyerForPayment({
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    email: 'ada@example.com',
+    phone: '7135550100',
+    gender: 'FEMALE',
+  }, { name: '', email: '', phone: '' })
+  assert.equal(form.ok, true)
+  if (!form.ok) return
+  assert.equal(form.buyer.firstName, 'Ada')
+  assert.equal(form.buyer.lastName, 'Lovelace')
+  assert.equal(form.buyer.email, 'ada@example.com')
+  assert.equal(form.buyer.phone, '7135550100')
+
+  const wallet = buyerForPayment({ ...empty, gender: 'MALE' }, {
+    name: 'Grace Hopper',
+    email: 'grace@wallet.test',
+    phone: '+1 713-555-0199',
+  })
+  assert.equal(wallet.ok, true)
+  if (!wallet.ok) return
+  assert.equal(wallet.buyer.name, 'Grace Hopper')
+  assert.equal(wallet.buyer.email, 'grace@wallet.test')
+  assert.equal(wallet.buyer.phone, '+1 713-555-0199')
+
+  const noName = buyerForPayment({ ...empty, email: 'ada@example.com', phone: '7135550100', gender: 'FEMALE' }, {})
+  assert.equal(noName.ok, false)
+  if (!noName.ok) assert.match(noName.error, /first name/)
+
+  const noEmail = buyerForPayment({
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    email: '',
+    phone: '7135550100',
+    gender: 'FEMALE',
+  }, { name: 'Ada Lovelace', phone: '7135550100' })
+  assert.equal(noEmail.ok, false)
+  if (!noEmail.ok) assert.match(noEmail.error, /email/)
+
+  const noPhone = buyerForPayment({
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    email: 'ada@example.com',
+    phone: '',
+    gender: 'FEMALE',
+  }, { name: 'Ada Lovelace', email: 'ada@example.com' })
+  assert.equal(noPhone.ok, false)
+  if (!noPhone.ok) assert.match(noPhone.error, /phone/)
+})
+
+test('webhook billing details fill a buyer when metadata does not, and metadata wins when it does', () => {
+  const billing = readPaymentBilling({
+    receipt_email: 'receipt@example.com',
+    charges: { data: [{ billing_details: { name: 'Grace Hopper', email: 'Grace@Wallet.test', phone: '+1 713-555-0199' } }] },
+  })
+  assert.deepEqual(billing, {
+    name: 'Grace Hopper',
+    email: 'Grace@Wallet.test',
+    phone: '+1 713-555-0199',
+  })
+  const fromBilling = buyerForOrder({
+    email: 'hold@example.com',
+    holdName: 'Hold Name',
+    holdPhone: '555-0100',
+    metadata: {},
+    billingName: billing.name,
+    billingEmail: billing.email,
+    billingPhone: billing.phone,
+  })
+  assert.equal(fromBilling.buyerFirstName, 'Grace')
+  assert.equal(fromBilling.buyerLastName, 'Hopper')
+  assert.equal(fromBilling.email, 'grace@wallet.test')
+  assert.equal(fromBilling.phone, '+1 713-555-0199')
+  assert.equal(fromBilling.name, 'Grace Hopper')
+
+  const fromMetadata = buyerForOrder({
+    email: 'hold@example.com',
+    holdName: 'Hold Name',
+    holdPhone: '555-0100',
+    metadata: {
+      buyer_first_name: 'Ada',
+      buyer_last_name: 'Lovelace',
+      buyer_email: 'Ada@Example.com',
+      buyer_phone: '7135550100',
+      buyer_gender: 'FEMALE',
+    },
+    billingName: 'Grace Hopper',
+    billingEmail: 'grace@wallet.test',
+    billingPhone: '+1 713-555-0199',
+  })
+  assert.equal(fromMetadata.buyerFirstName, 'Ada')
+  assert.equal(fromMetadata.buyerLastName, 'Lovelace')
+  assert.equal(fromMetadata.email, 'ada@example.com')
+  assert.equal(fromMetadata.phone, '7135550100')
+  assert.equal(fromMetadata.buyerGender, 'FEMALE')
+
+  const metadata = checkoutBuyerMetadata(fromMetadata)
+  assert.equal(metadata.buyer_email, 'ada@example.com')
+  assert.equal(WALLET_PAYER_REQUEST.requestPayerName, true)
+  assert.equal(WALLET_PAYER_REQUEST.requestPayerEmail, true)
+  assert.equal(WALLET_PAYER_REQUEST.requestPayerPhone, true)
 })
 
 test('Apple Pay is asked for an email and a phone number', () => {

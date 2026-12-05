@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { CARD_PAYMENT_OPTIONS, MORE_PAYMENT_METHODS, expressCheckoutOptions, uaFamily, walletCheckingLabel } from '../../lib/tickets/wallet-ui'
+import { CARD_PAYMENT_OPTIONS, MORE_PAYMENT_METHODS, WALLET_PAYER_REQUEST, expressCheckoutOptions, uaFamily, walletCheckingLabel } from '../../lib/tickets/wallet-ui'
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
@@ -42,6 +42,9 @@ test('iPhone shows Apple Pay, Android shows Google Pay, and Link is off', () => 
   assert.equal('billingAddressRequired' in iphone, false)
   assert.equal(iphone.emailRequired, true)
   assert.equal(iphone.phoneNumberRequired, true)
+  assert.equal(WALLET_PAYER_REQUEST.requestPayerName, true)
+  assert.equal(WALLET_PAYER_REQUEST.requestPayerEmail, true)
+  assert.equal(WALLET_PAYER_REQUEST.requestPayerPhone, true)
 })
 
 test('the payment row names what it is checking, and is never blank', () => {

@@ -15,7 +15,7 @@ import {
   type CheckoutFieldErrors,
 } from '@/lib/tickets/checkout-fields'
 import { formatCents } from '@/lib/tickets/money'
-import { CARD_PAYMENT_OPTIONS, MORE_PAYMENT_METHODS, uaFamily, walletCheckingLabel } from '@/lib/tickets/wallet-ui'
+import { CARD_PAYMENT_OPTIONS, MORE_PAYMENT_METHODS, uaFamily, WALLET_PAYER_REQUEST, walletCheckingLabel } from '@/lib/tickets/wallet-ui'
 
 const stripeCache = new Map<string, Promise<Stripe | null>>()
 
@@ -145,15 +145,14 @@ function CheckoutFields({
       country: 'US',
       currency: currency.toLowerCase(),
       total: { label: 'Total due', amount: amountCents },
-      requestPayerName: true,
-      requestPayerEmail: true,
-      requestPayerPhone: true,
+      ...WALLET_PAYER_REQUEST,
     })
     request.on('paymentmethod', (event) => {
+      const billing = event.paymentMethod?.billing_details
       const chosen = buyerForPayment(buyerRef.current, {
-        name: event.payerName,
-        email: event.payerEmail,
-        phone: event.payerPhone,
+        name: event.payerName || billing?.name,
+        email: event.payerEmail || billing?.email,
+        phone: event.payerPhone || billing?.phone,
       })
       if (!chosen.ok) {
         event.complete('fail')
