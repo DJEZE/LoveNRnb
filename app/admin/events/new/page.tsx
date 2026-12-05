@@ -9,6 +9,7 @@ import { AgeChoice } from '@/components/admin/AgeChoice'
 import { AddressSuggest } from '@/components/admin/AddressSuggest'
 import type { PlaceAddress } from '@/lib/places'
 import { formatAgePolicy, type AgeMinimum } from '@/lib/tickets/age'
+import { ReorderableGroupList } from '@/components/admin/ReorderableGroupList'
 import { SpotifyTrackField } from '@/components/admin/SpotifyTrackField'
 import { parseSpotifyTrackUrl } from '@/lib/spotify'
 
@@ -405,6 +406,7 @@ export default function NewEventPage() {
 
           <div className="mb-4 space-y-2">
             <p className="text-sm text-white font-medium">Ticket groups</p>
+            <p className="text-xs text-zinc-500">This order is how groups show on the event page. Inside a group, the cheapest ticket is listed first.</p>
             <div className="flex gap-2">
               <input
                 value={groupName}
@@ -426,9 +428,12 @@ export default function NewEventPage() {
                 Add group
               </button>
             </div>
-            {groups.map((group) => (
-              <p key={group.id} className="text-xs text-zinc-400">{group.name}</p>
-            ))}
+            <ReorderableGroupList
+              groups={groups}
+              label={(group) => group.name}
+              onReorder={setGroups}
+              renderGroup={(group) => <p className="flex min-h-11 items-center text-sm text-white">{group.name}</p>}
+            />
           </div>
           <div className="space-y-2 mb-3">
             {tiers.map((tier, idx) => (
