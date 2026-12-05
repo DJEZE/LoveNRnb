@@ -1,7 +1,8 @@
 /**
  * Express Checkout and Payment Element options for the public ticket sheet.
- * iPhone shows Apple Pay. Android shows Google Pay. Link is off.
- * The card accordion shows Card only. Cash App, Klarna, Afterpay, and Amazon Pay sit behind More.
+ * Apple Pay is the default wallet where the browser can show it.
+ * Google Pay sits in More with Cash App and the other methods. Link is off.
+ * The card accordion shows Card only. Stripe hides a method it cannot offer.
  */
 
 const EXPRESS_BASE = {
@@ -32,6 +33,14 @@ export function expressCheckoutOptions(userAgent: string) {
   }
 }
 
+export const MORE_PAYMENT_METHODS = [
+  { id: 'google_pay', label: 'Google Pay' },
+  { id: 'cashapp', label: 'Cash App Pay' },
+  { id: 'klarna', label: 'Klarna' },
+  { id: 'afterpay_clearpay', label: 'Afterpay' },
+  { id: 'amazon_pay', label: 'Amazon Pay' },
+] as const
+
 export const CARD_PAYMENT_OPTIONS = {
   layout: {
     type: 'accordion' as const,
@@ -39,7 +48,7 @@ export const CARD_PAYMENT_OPTIONS = {
     radios: 'never' as const,
     defaultCollapsed: false,
   },
-  paymentMethodOrder: ['card', 'cashapp', 'klarna', 'afterpay_clearpay', 'amazon_pay'],
+  paymentMethodOrder: ['card', 'google_pay', 'cashapp', 'klarna', 'afterpay_clearpay', 'amazon_pay'],
   wallets: { applePay: 'never' as const, googlePay: 'never' as const, link: 'never' as const },
 }
 
