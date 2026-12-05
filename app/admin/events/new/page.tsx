@@ -3,7 +3,8 @@
 import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { MultiImageUpload } from '@/components/admin/MultiImageUpload'
-import { DEFAULT_TICKET_KIND, TICKET_KIND_LABELS, TICKET_KINDS, longDescriptionError, shortDescriptionError, type TicketKindName } from '@/lib/admin/tickets'
+import { DEFAULT_TICKET_KIND, TICKET_KIND_LABELS, TICKET_KINDS, longDescriptionError, parseInventoryCap, shortDescriptionError, type TicketKindName } from '@/lib/admin/tickets'
+import { founderConfirmedAfter } from '@/lib/admin/event-form'
 import { EventDescriptionFields } from '@/components/admin/EventDescriptionFields'
 import { AgeChoice } from '@/components/admin/AgeChoice'
 import { AddressSuggest } from '@/components/admin/AddressSuggest'
@@ -12,6 +13,7 @@ import { formatAgePolicy, type AgeMinimum } from '@/lib/tickets/age'
 import { ReorderableGroupList } from '@/components/admin/ReorderableGroupList'
 import { SpotifyTrackField } from '@/components/admin/SpotifyTrackField'
 import { parseSpotifyTrackUrl } from '@/lib/spotify'
+import { EVENT_TIME_ZONE, zonedLocalToUtc } from '@/lib/tickets/zoned-time'
 
 function timezoneForState(state: string): string | null {
   const code = state.trim().toUpperCase()
@@ -86,10 +88,10 @@ export default function NewEventPage() {
       setError('Venue name, street address, city, state, and ZIP code are required.')
       return
     }
-    const startedTiers = tiers.filter((tier) => tier.name.trim() || tier.price.trim())
-    const tierReady = (tier: Tier) => tier.name.trim().length > 0 && tier.price.trim().length > 0 && Number.isFinite(Number(tier.price)) && Number(tier.price) >= 0
+    const startedTiers = tiers.filter((tier) => tier.name.trim() || tier.price.trim() || tier.cap.trim())
+    const tierReady = (tier: Tier) => tier.name.trim().length > 0 && tier.price.trim().length > 0 && Number.isFinite(Number(tier.price)) && Number(tier.price) >= 0 && parseInventoryCap(tier.cap) !== null
     if (startedTiers.length === 0 || startedTiers.some((tier) => !tierReady(tier))) {
-      setError('Each ticket tier needs a name and a price.')
+      setError('Each ticket tier needs a name, a price, and a capacity (a whole number of at least 1).')
       return
     }
     const copyError = shortDescriptionError(description) ?? longDescriptionError(longDescription)
@@ -100,13 +102,28 @@ export default function NewEventPage() {
       setError(spotify.error)
       return
     }
+    const startsAt = zonedLocalToUtc(`${startsDate}T${startsTime}`, EVENT_TIME_ZONE)
+    if (!startsAt) { setError('Enter a valid start date and time.'); return }
+    let endsAt: Date | null = null
+    if (endsDate || endsTime) {
+      if (!endsDate || !endsTime) { setError('Enter both an end date and an end time, or leave both empty.'); return }
+      endsAt = zonedLocalToUtc(`${endsDate}T${endsTime}`, EVENT_TIME_ZONE)
+      if (!endsAt) { setError('Enter a valid end date and time.'); return }
+    }
+    const tierCaps = new Map<string, number>()
+    for (const tier of startedTiers) {
+      const inventoryCap = parseInventoryCap(tier.cap)
+      if (inventoryCap === null) {
+        setError('Each ticket tier needs a capacity, as a whole number of at least 1.')
+        return
+      }
+      tierCaps.set(tier.id, inventoryCap)
+    }
 
     setPending(true)
     setError(null)
 
     try {
-      const startsAt = new Date(`${startsDate}T${startsTime}`)
-      const endsAt = endsDate && endsTime ? new Date(`${endsDate}T${endsTime}`) : null
 
       const venueRes = await fetch('/api/admin/venues', {
         method: 'POST',
@@ -135,7 +152,8 @@ export default function NewEventPage() {
           spotifyTrackUrl: spotify.url,
           status: 'draft',
           salesMode: 'onsale',
-          confirmation: 'unconfirmed',
+          // Image uploads cannot check this. Only a direct click can.
+          confirmation: founderConfirmedAfter(false, 'upload', true) ? 'founder_confirmed' : 'unconfirmed',
           feeMode: 'all_in',
         }),
       })
@@ -161,6 +179,8 @@ export default function NewEventPage() {
 
       const createdTierIds: string[] = []
       for (const tier of startedTiers) {
+        const inventoryCap = tierCaps.get(tier.id)
+        if (inventoryCap === undefined) throw new Error('Missing tier capacity')
         const tierRes = await fetch('/api/admin/ticket-types', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
@@ -169,7 +189,7 @@ export default function NewEventPage() {
             name: tier.name.trim(),
             kind: tier.kind,
             priceCents: Math.round(Number(tier.price) * 100),
-            inventoryCap: tier.cap ? Math.max(1, Math.round(Number(tier.cap))) : 500,
+            inventoryCap,
             admits: 1,
             groupId: tier.groupId ? groupIds.get(tier.groupId) ?? null : null,
             minPerOrder: 1,
@@ -199,9 +219,6 @@ export default function NewEventPage() {
       setPending(false)
     }
   }
-
-  const tzOffset = { 'America/New_York': 'GMT-5', 'America/Chicago': 'GMT-6', 'America/Denver': 'GMT-7', 'America/Los_Angeles': 'GMT-8' }
-  const tz = tzOffset[venueTimezone as keyof typeof tzOffset] ?? 'GMT'
 
   return (
     <form onSubmit={onSubmit} className="bg-black min-h-screen pb-64 md:pb-40">
@@ -284,7 +301,7 @@ export default function NewEventPage() {
           <div className="bg-zinc-900 rounded-2xl overflow-hidden border border-zinc-800">
             <div className="flex items-center px-4 py-3.5 gap-3">
               <span className="text-white text-sm font-medium w-12">Start</span>
-              <span className="text-zinc-500 text-xs flex-1">{tz}</span>
+              <span className="text-zinc-500 text-xs flex-1">Central</span>
               <input
                 type="date"
                 value={startsDate}
@@ -301,7 +318,7 @@ export default function NewEventPage() {
             <div className="border-t border-zinc-800" />
             <div className="flex items-center px-4 py-3.5 gap-3">
               <span className="text-white text-sm font-medium w-12">End</span>
-              <span className="text-zinc-500 text-xs flex-1">{tz}</span>
+              <span className="text-zinc-500 text-xs flex-1">Central</span>
               <input
                 type="date"
                 value={endsDate}
@@ -460,19 +477,6 @@ export default function NewEventPage() {
                       className="bg-transparent text-white text-sm font-medium focus:outline-none w-20 text-right placeholder-zinc-500"
                     />
                   </div>
-                  <div className="flex items-center gap-1">
-                    <input
-                      type="number"
-                      min="1"
-                      step="1"
-                      value={tier.cap}
-                      onChange={(e) => updateTier(tier.id, 'cap', e.target.value)}
-                      placeholder="Cap"
-                      aria-label={`Tier ${idx + 1} capacity`}
-                      className="bg-transparent text-zinc-400 text-sm focus:outline-none w-16 text-right placeholder-zinc-600"
-                    />
-                    <span className="text-zinc-600 text-xs">cap</span>
-                  </div>
                   {tiers.length > 1 && (
                     <button type="button" onClick={() => removeTier(tier.id)} aria-label={`Remove tier ${idx + 1}`} className="text-zinc-600 hover:text-zinc-400 transition-colors ml-1">
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -481,6 +485,22 @@ export default function NewEventPage() {
                     </button>
                   )}
                 </div>
+                <label className="flex items-center gap-2" htmlFor={`tier-${tier.id}-capacity`}>
+                  <span className="text-[11px] uppercase tracking-wider text-zinc-500 w-16 shrink-0">Capacity *</span>
+                  <input
+                    id={`tier-${tier.id}-capacity`}
+                    type="number"
+                    required
+                    min={1}
+                    step={1}
+                    inputMode="numeric"
+                    value={tier.cap}
+                    onChange={(e) => updateTier(tier.id, 'cap', e.target.value)}
+                    placeholder="100"
+                    aria-label={`Tier ${idx + 1} capacity`}
+                    className="w-24 bg-transparent text-white text-sm focus:outline-none placeholder-zinc-600"
+                  />
+                </label>
                 <label className="flex items-center gap-2">
                   <span className="text-[11px] uppercase tracking-wider text-zinc-500 w-10 shrink-0">Kind</span>
                   <select

@@ -5,6 +5,7 @@ import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
 import { displayNameFromEmail } from '@/lib/admin/display-name'
 import { getPrisma } from '@/lib/tickets/db'
 import { formatCents } from '@/lib/tickets/money'
+import { formatChicagoDate } from '@/lib/tickets/zoned-time'
 
 export const dynamic = 'force-dynamic'
 
@@ -168,7 +169,7 @@ export default async function AdminHomePage() {
                   <div className="absolute bottom-0 left-0 right-0 p-3">
                     <p className="text-white text-xs font-semibold leading-tight line-clamp-2">{event.name}</p>
                     <p className="text-zinc-400 text-xs mt-0.5">
-                      {new Date(event.startsAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                      {formatChicagoDate(new Date(event.startsAt), { month: 'short', day: 'numeric' })}
                     </p>
                   </div>
                   {/* Status badge */}

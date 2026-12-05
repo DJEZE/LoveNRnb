@@ -9,7 +9,7 @@ import { GENDER_LABELS, type BuyerGender } from '@/lib/tickets/buyer'
 import { MultiImageUpload } from '@/components/admin/MultiImageUpload'
 import { LineupEditor } from '@/components/admin/LineupEditor'
 import { ReorderableGroupList } from '@/components/admin/ReorderableGroupList'
-import { DEFAULT_TICKET_KIND, TICKET_KIND_LABELS, TICKET_KINDS, longDescriptionError, optionalText, shortDescriptionError } from '@/lib/admin/tickets'
+import { DEFAULT_TICKET_KIND, TICKET_KIND_LABELS, TICKET_KINDS, longDescriptionError, optionalText, parseInventoryCap, shortDescriptionError } from '@/lib/admin/tickets'
 import { EventDescriptionFields } from '@/components/admin/EventDescriptionFields'
 import { AgeChoice } from '@/components/admin/AgeChoice'
 import { ageMinimumFromStored, type AgeMinimum } from '@/lib/tickets/age'
@@ -662,6 +662,12 @@ function TicketsTab({
     e.preventDefault()
     setPending(true)
     setError(null)
+    const inventoryCap = parseInventoryCap(form.inventoryCap)
+    if (inventoryCap === null) {
+      setError('Capacity must be a whole number of at least 1.')
+      setPending(false)
+      return
+    }
     const res = await fetch('/api/admin/ticket-types', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -669,7 +675,7 @@ function TicketsTab({
         eventId,
         name: form.name,
         priceCents: Math.round(Number(form.priceCents) * 100),
-        inventoryCap: Number(form.inventoryCap),
+        inventoryCap,
         admits: Number(form.admits),
         bundleSize: Number(form.admits),
         minPerOrder: Number(form.minPerOrder),
@@ -865,7 +871,7 @@ function TicketsTab({
             </select>
           </label>
           <div className="grid grid-cols-3 gap-3">
-            <Field label="Capacity" value={form.inventoryCap} onChange={(v) => setForm({ ...form, inventoryCap: v })} type="number" required />
+            <Field label="Capacity" value={form.inventoryCap} onChange={(v) => setForm({ ...form, inventoryCap: v })} type="number" required min={1} step={1} inputMode="numeric" />
             <div>
               <Field label="Tickets per bundle" value={form.admits} onChange={(v) => setForm({ ...form, admits: v })} type="number" required />
               <p className="mt-1 text-[11px] text-zinc-500">
@@ -1119,13 +1125,16 @@ function CheckInTab() {
 }
 
 function Field({
-  label, value, onChange, type = 'text', required,
+  label, value, onChange, type = 'text', required, min, step, inputMode,
 }: {
   label: string
   value: string
   onChange: (v: string) => void
   type?: string
   required?: boolean
+  min?: number
+  step?: number
+  inputMode?: 'numeric' | 'decimal'
 }) {
   return (
     <label className="block">
@@ -1133,6 +1142,9 @@ function Field({
       <input
         type={type}
         required={required}
+        min={min}
+        step={step}
+        inputMode={inputMode ?? (type === 'number' ? 'decimal' : undefined)}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="w-full bg-zinc-900 border border-zinc-700 text-white px-3 py-2.5 text-sm focus:outline-none focus:border-[#CC0000]"

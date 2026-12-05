@@ -49,7 +49,7 @@ export function PublicEventPage({
 }) {
   const tagline = eventTagline(event.description)
   const shortDescription = event.description.trim()
-  const schedule = formatEventSchedule(event.startsAt, event.endsAt, event.venue.timezone)
+  const schedule = formatEventSchedule(event.startsAt, event.endsAt)
   const address = publicAddress(event.venue, { hideAddress: eventHidesAddress(event) })
   const images = eventHeroImages(event.heroImageUrl, event.extraImages)
   const fromCents = publicFromCents(event.tiers)

@@ -1,3 +1,13 @@
+/** Event dates are shown and entered in Central time. */
+export const EVENT_TIME_ZONE = 'America/Chicago'
+
+export function formatChicagoDate(
+  instant: Date,
+  options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' },
+): string {
+  return new Intl.DateTimeFormat('en-US', { ...options, timeZone: EVENT_TIME_ZONE }).format(instant)
+}
+
 function offsetMinutes(instant: Date, timeZone: string): number {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
