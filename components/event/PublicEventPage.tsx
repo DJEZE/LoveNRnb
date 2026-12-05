@@ -153,6 +153,8 @@ export function PublicEventPage({
 
             <EventAbout title={event.name} meta={aboutMeta} longDescription={event.longDescription} />
 
+            <EventSpotifySong trackUrl={event.spotifyTrackUrl} />
+
             <section className="mt-8 border-t border-white/10 pt-8">
               <h2 className="mb-3 font-body text-xs uppercase tracking-[0.22em] text-white/50">Location</h2>
               {embedUrl ? (
@@ -175,8 +177,6 @@ export function PublicEventPage({
                 <AddToCalendarButton filename={`${event.slug}.ics`} ics={ics} />
               </div>
             </section>
-
-            <EventSpotifySong trackUrl={event.spotifyTrackUrl} />
           </article>
 
           <aside className="hidden lg:block">
