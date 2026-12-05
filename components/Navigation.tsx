@@ -50,7 +50,7 @@ function DropdownMenu({ link }: { link: NavLink }) {
   )
 }
 
-export function Navigation() {
+export function Navigation({ topClassName = 'top-0' }: { topClassName?: string } = {}) {
   const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [mobileExpanded, setMobileExpanded] = useState<string | null>(null)
@@ -65,8 +65,12 @@ export function Navigation() {
   }, [handleScroll])
 
   useEffect(() => {
-    document.body.style.overflow = mobileOpen ? 'hidden' : ''
-    return () => { document.body.style.overflow = '' }
+    if (!mobileOpen) return
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = previous
+    }
   }, [mobileOpen])
 
   const scrollTo = (href: string) => {
@@ -80,7 +84,9 @@ export function Navigation() {
     <>
       <header
         className={cn(
-          'fixed top-0 left-0 right-0 z-50 transition-all duration-300',
+          'fixed left-0 right-0 transition-all duration-300',
+          topClassName,
+          mobileOpen ? 'z-[90]' : 'z-50',
           scrolled
             ? 'bg-black/95 backdrop-blur-md border-b border-white/10'
             : 'bg-transparent'
@@ -153,7 +159,7 @@ export function Navigation() {
       {/* Mobile fullscreen overlay */}
       <div
         className={cn(
-          'fixed inset-0 z-40 md:hidden bg-black transition-opacity duration-300 overflow-y-auto',
+          'fixed inset-0 z-[80] md:hidden bg-black transition-opacity duration-300 overflow-y-auto',
           mobileOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         )}
       >
