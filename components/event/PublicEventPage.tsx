@@ -20,7 +20,7 @@ import { buildEventIcs } from '@/lib/tickets/ics'
 import { buyOffer, publicFromCents } from '@/lib/tickets/offer'
 
 const HOST_NAME = 'LoveNRnB'
-const HOST_EMAIL = 'info@lovenrnb.com'
+const HOST_EMAIL = 'eze@lovenrnb.com'
 
 export function eventPageMetadata(view: EventView | null): Metadata {
   if (!view) return { title: 'Event' }
