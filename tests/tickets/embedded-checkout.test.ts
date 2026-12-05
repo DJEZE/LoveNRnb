@@ -44,6 +44,7 @@ function draft(index: number, tierId: string, key: string = crypto.randomUUID())
     lastName: 'Lovelace',
     email: `wallet${index}@example.com`,
     phone: '555-0100',
+    gender: 'FEMALE',
     idempotencyKey: key,
     rateSubject: `wallet-ip-${index}-${crypto.randomUUID()}`,
   }
@@ -67,6 +68,7 @@ function succeeded(id: string, holdId: string, amount: number, eventId = `evt_${
         buyer_first_name: 'Ada',
         buyer_last_name: 'Lovelace',
         buyer_phone: '555-0100',
+        buyer_gender: 'FEMALE',
       },
     },
   }
@@ -99,6 +101,7 @@ serial('embedded PaymentIntent amount equals the fee quote and retries reuse it'
     lastName: 'Lovelace',
     email: 'quote@example.com',
     phone: '555-0100',
+    gender: 'FEMALE',
     idempotencyKey: key,
     rateSubject: 'quote-ip',
   }
@@ -148,6 +151,8 @@ serial('duplicate payment_intent.succeeded issues tickets once', async () => {
   assert.equal(order.buyerFirstName, 'Ada')
   assert.equal(order.buyerLastName, 'Lovelace')
   assert.equal(order.phone, '555-0100')
+  assert.equal(order.buyerGender, 'FEMALE')
+  assert.equal(payments.createdIntents[0].metadata.buyer_gender, 'FEMALE')
   assert.equal((await getPrisma().inventoryHold.findUniqueOrThrow({ where: { id: hold.id } })).status, 'converted')
   assert.equal((await getPrisma().ticketType.findUniqueOrThrow({ where: { id: tier.id } })).soldCount, 1)
   assert.equal(mail.sent.length, 1)

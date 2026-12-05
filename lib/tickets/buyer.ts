@@ -2,6 +2,11 @@ export const BUYER_GENDERS = ['FEMALE', 'MALE', 'NON_BINARY', 'PREFER_NOT_TO_SAY
 
 export type BuyerGender = (typeof BUYER_GENDERS)[number]
 
+/** Choices a buyer can pick. Older orders may still store NON_BINARY. */
+export const CHECKOUT_GENDERS = ['FEMALE', 'MALE', 'PREFER_NOT_TO_SAY'] as const
+
+export type CheckoutGender = (typeof CHECKOUT_GENDERS)[number]
+
 export const GENDER_LABELS: Record<BuyerGender, string> = {
   FEMALE: 'Female',
   MALE: 'Male',
@@ -9,13 +14,15 @@ export const GENDER_LABELS: Record<BuyerGender, string> = {
   PREFER_NOT_TO_SAY: 'Prefer not to say',
 }
 
+export const GENDER_REQUIRED_ERROR = 'Choose a gender to pay.'
+
 export type CheckoutBuyer = {
   firstName: string
   lastName: string
   name: string
   email: string
   phone: string
-  gender: BuyerGender | null
+  gender: CheckoutGender
 }
 
 export function splitPersonName(name: string): { firstName: string; lastName: string } {
@@ -31,6 +38,16 @@ export function parseBuyerGender(value: string | null | undefined): BuyerGender 
   const upper = trimmed.toUpperCase()
   if ((BUYER_GENDERS as readonly string[]).includes(upper)) return upper as BuyerGender
   return 'invalid'
+}
+
+export function requireCheckoutGender(value: string | null | undefined):
+  | { ok: true; gender: CheckoutGender }
+  | { ok: false; error: string } {
+  const parsed = parseBuyerGender(value)
+  if (parsed === 'FEMALE' || parsed === 'MALE' || parsed === 'PREFER_NOT_TO_SAY') {
+    return { ok: true, gender: parsed }
+  }
+  return { ok: false, error: GENDER_REQUIRED_ERROR }
 }
 
 function clean(value: string | null | undefined): string {
@@ -49,25 +66,26 @@ export function parsePublicCheckout(body: {
   const lastName = clean(body.lastName)
   const email = clean(body.email).toLowerCase()
   const phone = clean(body.phone)
-  const gender = parseBuyerGender(body.gender)
+  const gender = requireCheckoutGender(body.gender)
   if (!firstName || firstName.length > 60) return { ok: false, error: 'Enter a first name.' }
   if (!lastName || lastName.length > 60) return { ok: false, error: 'Enter a last name.' }
   if (!email || email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { ok: false, error: 'Enter a valid email address.' }
   }
   if (!phone || phone.length > 40) return { ok: false, error: 'Enter a phone number.' }
-  if (gender === 'invalid') return { ok: false, error: 'Choose a gender or leave it blank.' }
+  if (!gender.ok) return gender
   const name = `${firstName} ${lastName}`
   if (name.length > 120) return { ok: false, error: 'That name is too long.' }
   return {
     ok: true,
-    buyer: { firstName, lastName, name, email, phone, gender },
+    buyer: { firstName, lastName, name, email, phone, gender: gender.gender },
   }
 }
 
 /**
- * Card checkout uses the step-2 fields. Apple Pay can fill any field the buyer
- * left blank, and a field they did type wins over the wallet sheet.
+ * Card checkout uses the typed fields. A wallet sheet fills any field the buyer
+ * left blank, so empty name and email fields do not block Apple Pay.
+ * A field the buyer typed wins over the wallet sheet.
  */
 export function buyerForPayment(
   step: {
@@ -79,7 +97,7 @@ export function buyerForPayment(
   },
   wallet?: { name?: string | null; email?: string | null; phone?: string | null },
 ) {
-  const walletName = splitPersonName(wallet?.name ?? '')
+  const walletName = splitPersonName(clean(wallet?.name))
   return parsePublicCheckout({
     firstName: clean(step.firstName) || walletName.firstName,
     lastName: clean(step.lastName) || walletName.lastName,

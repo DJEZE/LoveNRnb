@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { formatCents } from '@/lib/tickets/money'
+import { GENDER_LABELS, type BuyerGender } from '@/lib/tickets/buyer'
 import { MultiImageUpload } from '@/components/admin/MultiImageUpload'
 import { LineupEditor } from '@/components/admin/LineupEditor'
 import { ReorderableGroupList } from '@/components/admin/ReorderableGroupList'
@@ -43,6 +44,9 @@ type Order = {
   publicNumber: string
   name: string
   email: string
+  phone: string | null
+  buyerPhone: string | null
+  buyerGender: BuyerGender | null
   status: string
   totalCents: number
   createdAt: string
@@ -953,6 +957,8 @@ function OrdersTab({ orders }: { orders: Order[] }) {
             <th className="pb-2 pr-6 text-left">Order #</th>
             <th className="pb-2 pr-6 text-left">Name</th>
             <th className="pb-2 pr-6 text-left">Email</th>
+            <th className="pb-2 pr-6 text-left">Phone</th>
+            <th className="pb-2 pr-6 text-left">Gender</th>
             <th className="pb-2 pr-6 text-left">Status</th>
             <th className="pb-2 text-right">Total</th>
           </tr>
@@ -963,6 +969,8 @@ function OrdersTab({ orders }: { orders: Order[] }) {
               <td className="py-2.5 pr-6 font-mono text-zinc-300 text-xs">{order.publicNumber}</td>
               <td className="py-2.5 pr-6 text-white">{order.name}</td>
               <td className="py-2.5 pr-6 text-zinc-400 text-xs">{order.email}</td>
+              <td className="py-2.5 pr-6 text-zinc-300 text-xs">{order.buyerPhone || order.phone || '—'}</td>
+              <td className="py-2.5 pr-6 text-zinc-300 text-xs">{order.buyerGender ? GENDER_LABELS[order.buyerGender] : '—'}</td>
               <td className="py-2.5 pr-6">
                 <span className={`text-xs px-1.5 py-0.5 rounded ${
                   order.status === 'paid' ? 'bg-green-900/40 text-green-400' : 'bg-zinc-800 text-zinc-400'

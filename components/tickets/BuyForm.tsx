@@ -4,6 +4,8 @@ import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { formatCents } from '@/lib/tickets/money'
 import type { PublicTier } from '@/lib/tickets/catalog'
+import { GENDER_REQUIRED_ERROR, requireCheckoutGender } from '@/lib/tickets/buyer'
+import { GenderField } from '@/components/tickets/GenderField'
 
 type Selection = Record<string, number>
 
@@ -41,13 +43,17 @@ export function BuyForm({ tiers }: { tiers: PublicTier[] }) {
     e.preventDefault()
     const items = selectedItems()
     if (items.length === 0) return
+    if (!requireCheckoutGender(gender).ok) {
+      setError(GENDER_REQUIRED_ERROR)
+      return
+    }
     if (!idempotencyKey.current) idempotencyKey.current = crypto.randomUUID()
     setPending(true)
     setError(null)
     try {
       const isMulti = items.length > 1 || (items.length === 1 && items[0].quantity > 1 && onSaleTiers.length > 1)
       const url = isMulti ? '/api/tickets/checkout-multi' : '/api/tickets/checkout'
-      const contact = { firstName, lastName, email, phone, gender: gender || null }
+      const contact = { firstName, lastName, email, phone, gender }
       const body = isMulti
         ? JSON.stringify({ items, ...contact })
         : JSON.stringify({ ticketTypeId: items[0].ticketTypeId, quantity: items[0].quantity, ...contact })
@@ -177,18 +183,9 @@ export function BuyForm({ tiers }: { tiers: PublicTier[] }) {
               onChange={(e) => setPhone(e.target.value)}
               className="w-full border border-white/30 bg-transparent text-white px-3 py-3 text-sm placeholder:text-white/40 focus:outline-none focus:border-white mt-3"
             />
-            <select
-              value={gender}
-              onChange={(e) => setGender(e.target.value)}
-              aria-label="Gender"
-              className="w-full border border-white/30 bg-black text-white px-3 py-3 text-sm focus:outline-none focus:border-white mt-3"
-            >
-              <option value="">Gender (optional)</option>
-              <option value="FEMALE">Female</option>
-              <option value="MALE">Male</option>
-              <option value="NON_BINARY">Non-binary</option>
-              <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
-            </select>
+            <div className="mt-3">
+              <GenderField value={gender} onChange={setGender} />
+            </div>
           </div>
 
           <div className="flex items-center justify-between pt-1">
@@ -198,7 +195,7 @@ export function BuyForm({ tiers }: { tiers: PublicTier[] }) {
             </div>
             <button
               type="submit"
-              disabled={pending}
+              disabled={pending || !requireCheckoutGender(gender).ok}
               className="h-14 px-8 bg-[#CC0000] text-white font-body text-sm uppercase tracking-widest hover:bg-red-700 transition-colors disabled:opacity-40"
             >
               {pending ? 'Opening checkout…' : 'Get tickets'}

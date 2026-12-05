@@ -12,6 +12,7 @@ import {
   type DoorTicketState,
 } from '@/lib/admin/door-list'
 import { formatWallTime } from '@/lib/tickets/zoned-time'
+import { GENDER_LABELS } from '@/lib/tickets/buyer'
 
 const TICKET_LABEL: Record<DoorTicketState, string> = {
   scanned: 'Scanned',
@@ -267,6 +268,9 @@ export function DoorOrdersScreen({
                       {tab === 'scanned' && clock ? (
                         <span className="shrink-0 text-xs text-zinc-400">{clock}</span>
                       ) : null}
+                    </span>
+                    <span className="mt-0.5 block truncate text-xs text-zinc-500">
+                      {[order.phone, order.gender ? GENDER_LABELS[order.gender] : ''].filter(Boolean).join(' · ') || '—'}
                     </span>
                     <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-300">
                       <span className="font-mono text-zinc-400">{order.publicNumber}</span>

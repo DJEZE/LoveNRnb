@@ -1,5 +1,7 @@
 // Door list rules. No database access here so the phone UI can share the types.
 
+import type { BuyerGender } from '@/lib/tickets/buyer'
+
 export const DOOR_PAGE_SIZE = 40
 export const DOOR_MAX_LIMIT = 200
 export const DOOR_REFRESH_MS = 10_000
@@ -25,6 +27,8 @@ export type DoorOrderView = {
   publicNumber: string
   name: string
   email: string
+  phone: string | null
+  gender: BuyerGender | null
   createdAt: string
   ticketCount: number
   scannedCount: number
@@ -39,6 +43,9 @@ export type DoorOrderRecord = {
   publicNumber: string
   name: string
   email: string
+  phone?: string | null
+  buyerPhone?: string | null
+  buyerGender?: BuyerGender | null
   status: string
   createdAt: Date
   tickets: {
@@ -89,7 +96,7 @@ export function scannedCounts(tickets: { status: string }[]): { scanned: number;
 }
 
 export function matchesDoorSearch(
-  order: { name: string; email: string; publicNumber: string },
+  order: { name: string; email: string; publicNumber: string; phone?: string | null },
   query: string,
 ): boolean {
   const needle = query.trim().toLowerCase()
@@ -98,6 +105,7 @@ export function matchesDoorSearch(
     order.name.toLowerCase().includes(needle)
     || order.email.toLowerCase().includes(needle)
     || order.publicNumber.toLowerCase().includes(needle)
+    || (order.phone ?? '').toLowerCase().includes(needle)
   )
 }
 
@@ -132,6 +140,8 @@ export function toDoorOrder(order: DoorOrderRecord): DoorOrderView {
     publicNumber: order.publicNumber,
     name: order.name,
     email: order.email,
+    phone: (order.buyerPhone ?? order.phone)?.trim() || null,
+    gender: order.buyerGender ?? null,
     createdAt: order.createdAt.toISOString(),
     ticketCount: tickets.length,
     scannedCount: tickets.filter((ticket) => ticket.state === 'scanned').length,
