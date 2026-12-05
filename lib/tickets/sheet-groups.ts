@@ -16,3 +16,10 @@ export function publicSheetSections<T extends { id: string; priceCents?: number;
   if (loose.length > 0) sections.push({ id: 'tickets', label: 'Tickets', tiers: loose })
   return sections
 }
+
+/** General Admission starts open. With no GA group, the first section in sort order does. */
+export function initiallyOpenSectionId(sections: { id: string; label: string }[]): string | null {
+  if (sections.length === 0) return null
+  const ga = sections.find((section) => /general\s*admission/i.test(section.label))
+  return (ga ?? sections[0]).id
+}

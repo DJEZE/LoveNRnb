@@ -3,9 +3,9 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { Elements, ExpressCheckoutElement, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js'
 import { loadStripe, type Stripe, type StripeExpressCheckoutElementConfirmEvent } from '@stripe/stripe-js'
-import { splitPersonName } from '@/lib/tickets/buyer'
+import { buyerForPayment } from '@/lib/tickets/buyer'
 import { formatCents } from '@/lib/tickets/money'
-import { CARD_PAYMENT_OPTIONS, EXPRESS_CHECKOUT_OPTIONS, uaFamily } from '@/lib/tickets/wallet-ui'
+import { CARD_PAYMENT_OPTIONS, expressCheckoutOptions, uaFamily } from '@/lib/tickets/wallet-ui'
 
 const stripeCache = new Map<string, Promise<Stripe | null>>()
 
@@ -32,16 +32,16 @@ export function EmbeddedCheckout({
   amountCents,
   currency,
   items,
+  buyer,
   agreed,
-  onAgreedChange,
   onNeedAgreement,
 }: {
   publishableKey: string
   amountCents: number
   currency: string
   items: Item[]
+  buyer: Buyer
   agreed: boolean
-  onAgreedChange: (agreed: boolean) => void
   onNeedAgreement: () => void
 }) {
   const stripePromise = useMemo(() => stripeFor(publishableKey), [publishableKey])
@@ -68,8 +68,8 @@ export function EmbeddedCheckout({
         amountCents={amountCents}
         currency={currency}
         items={items}
+        buyer={buyer}
         agreed={agreed}
-        onAgreedChange={onAgreedChange}
         onNeedAgreement={onNeedAgreement}
       />
     </Elements>
@@ -80,15 +80,15 @@ function CheckoutFields({
   amountCents,
   currency,
   items,
+  buyer,
   agreed,
-  onAgreedChange,
   onNeedAgreement,
 }: {
   amountCents: number
   currency: string
   items: Item[]
+  buyer: Buyer
   agreed: boolean
-  onAgreedChange: (agreed: boolean) => void
   onNeedAgreement: () => void
 }) {
   const stripe = useStripe()
@@ -141,13 +141,12 @@ function CheckoutFields({
       }),
     }).catch(() => undefined)
   }
-  const [firstName, setFirstName] = useState('')
-  const [lastName, setLastName] = useState('')
-  const [email, setEmail] = useState('')
-  const [phone, setPhone] = useState('')
-  const [gender, setGender] = useState('')
+  const walletOptions = useMemo(
+    () => expressCheckoutOptions(typeof navigator === 'undefined' ? '' : navigator.userAgent),
+    [],
+  )
 
-  async function pay(buyer: Buyer, walletEvent?: StripeExpressCheckoutElementConfirmEvent) {
+  async function pay(payer: Buyer, walletEvent?: StripeExpressCheckoutElementConfirmEvent) {
     if (!stripe || !elements || busy.current) return
     busy.current = true
     setPending(true)
@@ -169,11 +168,11 @@ function CheckoutFields({
         },
         body: JSON.stringify({
           items,
-          firstName: buyer.firstName,
-          lastName: buyer.lastName,
-          email: buyer.email,
-          phone: buyer.phone,
-          gender: buyer.gender,
+          firstName: payer.firstName,
+          lastName: payer.lastName,
+          email: payer.email,
+          phone: payer.phone,
+          gender: payer.gender,
         }),
       })
       const data = await res.json().catch(() => ({})) as {
@@ -201,9 +200,9 @@ function CheckoutFields({
           return_url: `${window.location.origin}/buy/success`,
           payment_method_data: {
             billing_details: {
-              name: `${buyer.firstName} ${buyer.lastName}`,
-              email: buyer.email,
-              phone: buyer.phone,
+              name: `${payer.firstName} ${payer.lastName}`,
+              email: payer.email,
+              phone: payer.phone,
             },
           },
         },
@@ -237,23 +236,17 @@ function CheckoutFields({
       onNeedAgreement()
       return
     }
-    const name = event.billingDetails?.name?.trim() ?? ''
-    const emailAddress = event.billingDetails?.email?.trim() ?? ''
-    const phoneNumber = event.billingDetails?.phone?.trim() ?? ''
-    const split = splitPersonName(name)
-    if (!split.firstName || !split.lastName || !emailAddress || !phoneNumber) {
-      const message = 'The wallet needs a first and last name, email, and phone. Pay with card instead.'
-      event.paymentFailed({ reason: 'fail', message })
-      setError(message)
+    const chosen = buyerForPayment(buyer, {
+      name: event.billingDetails?.name,
+      email: event.billingDetails?.email,
+      phone: event.billingDetails?.phone,
+    })
+    if (!chosen.ok) {
+      event.paymentFailed({ reason: 'fail', message: chosen.error })
+      setError(chosen.error)
       return
     }
-    await pay({
-      firstName: split.firstName,
-      lastName: split.lastName,
-      email: emailAddress,
-      phone: phoneNumber,
-      gender: null,
-    }, event)
+    await pay(chosen.buyer, event)
   }
 
   function onCardSubmit(event: FormEvent) {
@@ -262,13 +255,12 @@ function CheckoutFields({
       onNeedAgreement()
       return
     }
-    void pay({
-      firstName: firstName.trim(),
-      lastName: lastName.trim(),
-      email: email.trim(),
-      phone: phone.trim(),
-      gender: gender || null,
-    })
+    const chosen = buyerForPayment(buyer)
+    if (!chosen.ok) {
+      setError(chosen.error)
+      return
+    }
+    void pay(chosen.buyer)
   }
 
   return (
@@ -280,7 +272,7 @@ function CheckoutFields({
       >
         {inView ? (
           <ExpressCheckoutElement
-            options={EXPRESS_CHECKOUT_OPTIONS}
+            options={walletOptions}
             onReady={(event) => {
               if (!event.availablePaymentMethods) return
               setWallets(Boolean(
@@ -318,23 +310,11 @@ function CheckoutFields({
         ) : null}
       </div>
 
-      <label className="mt-3 flex items-start gap-3">
-        <input
-          type="checkbox"
-          checked={agreed}
-          onChange={(event) => onAgreedChange(event.target.checked)}
-          className="mt-0.5 h-4 w-4 accent-gold"
-        />
-        <span className="font-body text-xs leading-relaxed text-white/60">
-          I agree to the{' '}
-          <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-white underline">Terms</a>
-          {' '}and{' '}
-          <a href="/refund-policy" target="_blank" rel="noopener noreferrer" className="text-white underline">Refund Policy</a>
-          . All sales are final unless we cancel or postpone.
-        </span>
-      </label>
+      {wallets !== false ? (
+        <p className="mb-2 mt-2 text-center font-body text-[11px] uppercase tracking-[0.14em] text-white/40">or pay with card</p>
+      ) : null}
 
-      <div className="mt-3" data-testid="card-payment">
+      <div data-testid="card-payment">
         <PaymentElement
           options={{
             layout: CARD_PAYMENT_OPTIONS.layout,
@@ -359,67 +339,15 @@ function CheckoutFields({
         />
       </div>
 
-      <form onSubmit={onCardSubmit} className="mt-3">
-        <div className="grid gap-2 sm:grid-cols-2">
-          <input
-            required
-            autoComplete="given-name"
-            placeholder="First name"
-            aria-label="First name"
-            value={firstName}
-            onChange={(event) => setFirstName(event.target.value)}
-            className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30"
-          />
-          <input
-            required
-            autoComplete="family-name"
-            placeholder="Last name"
-            aria-label="Last name"
-            value={lastName}
-            onChange={(event) => setLastName(event.target.value)}
-            className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30"
-          />
-          <input
-            required
-            type="email"
-            autoComplete="email"
-            placeholder="Email"
-            aria-label="Email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30 sm:col-span-2"
-          />
-          <input
-            required
-            type="tel"
-            autoComplete="tel"
-            placeholder="Phone"
-            aria-label="Phone"
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-            className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30 sm:col-span-2"
-          />
-          <select
-            value={gender}
-            onChange={(event) => setGender(event.target.value)}
-            aria-label="Gender"
-            className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white sm:col-span-2"
-          >
-            <option value="">Gender (optional)</option>
-            <option value="FEMALE">Female</option>
-            <option value="MALE">Male</option>
-            <option value="NON_BINARY">Non-binary</option>
-            <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
-          </select>
-        </div>
-        {error ? <p className="mt-3 font-body text-sm text-gold" role="alert">{error}</p> : null}
+      <form onSubmit={onCardSubmit}>
+        {error ? <p className="mt-2 font-body text-sm text-gold" role="alert">{error}</p> : null}
         <button
           type="submit"
           data-testid="pay-with-card"
           disabled={pending || !agreed || !stripe || !elements}
-          className="mt-4 h-12 w-full bg-gold font-body text-sm font-semibold uppercase tracking-[0.16em] text-white disabled:opacity-40"
+          className="mt-3 h-11 w-full rounded-full bg-[#CC0000] font-body text-sm font-semibold text-white disabled:opacity-40"
         >
-          {pending ? 'Paying…' : `Pay with card ${formatCents(amountCents, currency)}`}
+          {pending ? 'Paying…' : `Pay ${formatCents(amountCents, currency)}`}
         </button>
       </form>
     </div>

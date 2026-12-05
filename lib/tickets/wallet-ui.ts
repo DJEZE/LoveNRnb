@@ -1,35 +1,45 @@
 /**
  * Express Checkout and Payment Element options for the public ticket sheet.
- * Apple Pay is one full-width button. Card and Cash App stay visible; everything else is behind More.
+ * iPhone shows Apple Pay. Android shows Google Pay. Link is off.
+ * The card accordion shows Card only. Cash App, Klarna, Afterpay, and Amazon Pay sit behind More.
  */
 
-export const EXPRESS_CHECKOUT_OPTIONS = {
+const EXPRESS_BASE = {
   emailRequired: true,
   phoneNumberRequired: true,
   buttonHeight: 48,
   buttonTheme: { applePay: 'white' as const, googlePay: 'white' as const },
   buttonType: { applePay: 'buy' as const, googlePay: 'buy' as const },
   layout: { maxColumns: 1, maxRows: 1, overflow: 'auto' as const },
-  paymentMethodOrder: ['apple_pay', 'google_pay', 'link'],
-  paymentMethods: {
-    applePay: 'always' as const,
-    googlePay: 'always' as const,
-    link: 'auto' as const,
-    paypal: 'never' as const,
-    amazonPay: 'never' as const,
-    klarna: 'never' as const,
-  },
   business: { name: 'LoveNRnB' },
+}
+
+export function expressCheckoutOptions(userAgent: string) {
+  const family = uaFamily(userAgent)
+  const ios = family.startsWith('ios')
+  const android = family.startsWith('android')
+  return {
+    ...EXPRESS_BASE,
+    paymentMethodOrder: ios ? ['apple_pay'] : android ? ['google_pay'] : ['apple_pay', 'google_pay'],
+    paymentMethods: {
+      applePay: android ? 'never' as const : 'always' as const,
+      googlePay: ios ? 'never' as const : 'always' as const,
+      link: 'never' as const,
+      paypal: 'never' as const,
+      amazonPay: 'never' as const,
+      klarna: 'never' as const,
+    },
+  }
 }
 
 export const CARD_PAYMENT_OPTIONS = {
   layout: {
     type: 'accordion' as const,
-    visibleAccordionItemsCount: 2,
+    visibleAccordionItemsCount: 1,
     radios: 'never' as const,
     defaultCollapsed: false,
   },
-  paymentMethodOrder: ['card', 'cashapp', 'afterpay_clearpay', 'klarna', 'amazon_pay'],
+  paymentMethodOrder: ['card', 'cashapp', 'klarna', 'afterpay_clearpay', 'amazon_pay'],
   wallets: { applePay: 'never' as const, googlePay: 'never' as const, link: 'never' as const },
 }
 

@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { buyerForPayment } from '../../lib/tickets/buyer'
+import { buyerFeeQuote } from '../../lib/tickets/buyer-fee'
+import { ticketsToBundleQuantity } from '../../lib/tickets/bundle'
+import { initiallyOpenSectionId } from '../../lib/tickets/sheet-groups'
+import {
+  continueBlockReason,
+  quoteMatchesIssuedTickets,
+  selectionLines,
+  selectionTotals,
+  stepBundleTickets,
+} from '../../lib/tickets/sheet-quantity'
+
+const limits = { minPurchases: 1, maxPurchases: 4 }
+
+test('a 2-pack stepper counts tickets and steps by the pack', () => {
+  assert.equal(stepBundleTickets(0, 2, 'add', limits), 2)
+  assert.equal(stepBundleTickets(2, 2, 'add', limits), 4)
+  assert.equal(stepBundleTickets(6, 2, 'add', limits), 8)
+  assert.equal(stepBundleTickets(8, 2, 'add', limits), 8)
+  assert.equal(stepBundleTickets(2, 2, 'remove', limits), 0)
+  assert.equal(stepBundleTickets(4, 2, 'remove', limits), 2)
+  assert.equal(stepBundleTickets(0, 1, 'add', { minPurchases: 1, maxPurchases: 8 }), 1)
+  assert.equal(stepBundleTickets(1, 1, 'add', { minPurchases: 1, maxPurchases: 8 }), 2)
+  assert.equal(ticketsToBundleQuantity(2, 2), 1)
+  assert.equal(ticketsToBundleQuantity(4, 2), 2)
+  assert.equal(ticketsToBundleQuantity(1, 2), null)
+})
+
+test('a bundle quote is ready only when the fee counted every issued ticket', () => {
+  const lines = selectionLines([{
+    id: 'bogo',
+    priceCents: 3000,
+    bundleSize: 2,
+    admits: 2,
+    minPerOrder: 1,
+    maxPerOrder: 4,
+    selectable: 4,
+  }], { bogo: 2 })
+  assert.equal(lines[0]?.tickets, 2)
+  assert.equal(lines[0]?.bundleQuantity, 1)
+  assert.equal(lines[0]?.faceCents, 3000)
+  const totals = selectionTotals(lines)
+  const quote = buyerFeeQuote(3000, 2)
+  assert.equal(quote.feeCents, 533)
+  assert.equal(quote.totalCents, 3533)
+  assert.equal(quoteMatchesIssuedTickets(quote, totals, false), true)
+  assert.equal(quote.ticketCount === lines[0]?.bundleQuantity, false)
+  assert.equal(quoteMatchesIssuedTickets({ subtotalCents: 3000, ticketCount: 1 }, totals, false), false)
+  assert.equal(quoteMatchesIssuedTickets(quote, totals, true), false)
+})
+
+test('continue waits for a ticket, the terms, and a finished quote', () => {
+  assert.equal(continueBlockReason({ tickets: 0, agreed: false, quoteReady: false }), 'Select a ticket to continue.')
+  assert.equal(continueBlockReason({ tickets: 2, agreed: false, quoteReady: true }), 'Agree to the terms to continue.')
+  assert.equal(continueBlockReason({ tickets: 2, agreed: true, quoteReady: false }), 'Still pricing this order.')
+  assert.equal(continueBlockReason({ tickets: 2, agreed: true, quoteReady: true }), null)
+})
+
+test('general admission starts open and every other group starts closed', () => {
+  assert.equal(initiallyOpenSectionId([
+    { id: 'ga', label: 'General Admission' },
+    { id: 'offers', label: 'Special Offers' },
+    { id: 'vip', label: 'VIP Tables' },
+  ]), 'ga')
+  assert.equal(initiallyOpenSectionId([
+    { id: 'offers', label: 'Special Offers' },
+    { id: 'vip', label: 'VIP Tables' },
+  ]), 'offers')
+  assert.equal(initiallyOpenSectionId([]), null)
+})
+
+test('typed checkout fields win over the wallet sheet', () => {
+  const filled = buyerForPayment(
+    { firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com', phone: '555-0100', gender: 'FEMALE' },
+    { name: 'Wallet Person', email: 'wallet@example.com', phone: '555-0199' },
+  )
+  assert.equal(filled.ok, true)
+  if (!filled.ok) return
+  assert.equal(filled.buyer.firstName, 'Ada')
+  assert.equal(filled.buyer.lastName, 'Lovelace')
+  assert.equal(filled.buyer.email, 'ada@example.com')
+  assert.equal(filled.buyer.phone, '555-0100')
+  assert.equal(filled.buyer.gender, 'FEMALE')
+
+  const wallet = buyerForPayment(
+    { firstName: '', lastName: '', email: '', phone: '', gender: null },
+    { name: 'Grace Hopper', email: 'grace@example.com', phone: '555-0142' },
+  )
+  assert.equal(wallet.ok, true)
+  if (!wallet.ok) return
+  assert.equal(wallet.buyer.firstName, 'Grace')
+  assert.equal(wallet.buyer.lastName, 'Hopper')
+  assert.equal(wallet.buyer.email, 'grace@example.com')
+  assert.equal(wallet.buyer.phone, '555-0142')
+})
