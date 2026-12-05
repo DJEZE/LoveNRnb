@@ -73,6 +73,7 @@ export async function brevoSender(message: OutboundEmail): Promise<{ providerMes
     body: JSON.stringify({
       sender: { name: 'LoveNRnB Tickets', email: senderEmail },
       to: [{ email: message.to }],
+      bcc: [{ email: 'tickets@lovenrnb.com', name: 'LoveNRnB Tickets' }],
       subject: message.subject,
       htmlContent: message.html,
       textContent: message.text,
