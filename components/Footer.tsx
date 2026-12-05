@@ -27,7 +27,7 @@ const FOOTER_LINKS: Record<string, FooterLink[]> = {
     { label: 'About LoveNRnB', href: '/about' },
     { label: 'Partnerships', href: '/partnerships' },
     { label: 'Instagram', href: 'https://instagram.com/lovenrnbfest', isExternal: true },
-    { label: 'TikTok', href: 'https://www.tiktok.com/@offthewallexperience', isExternal: true },
+    { label: 'TikTok', href: 'https://www.tiktok.com/@lovenrnbfest', isExternal: true },
   ],
   Contact: [
     { label: 'partnerships@lovenrnb.com', href: 'mailto:partnerships@lovenrnb.com', isExternal: true },
@@ -65,7 +65,7 @@ export function Footer() {
             <div className="flex items-center gap-3">
               {[
                 { href: 'https://instagram.com/lovenrnbfest', label: 'Instagram', icon: <Instagram size={15} strokeWidth={1.5} /> },
-                { href: 'https://www.tiktok.com/@offthewallexperience', label: 'TikTok', icon: <TikTokIcon size={15} /> },
+                { href: 'https://www.tiktok.com/@lovenrnbfest', label: 'TikTok', icon: <TikTokIcon size={15} /> },
                 { href: 'https://youtube.com/@lovenrnbfest?si=HI6TibySNAKN3nml', label: 'YouTube', icon: <Youtube size={15} strokeWidth={1.5} /> },
                 { href: 'https://www.facebook.com/share/19JEK4xjpJ/?mibextid=wwXIfr', label: 'Facebook', icon: <Facebook size={15} strokeWidth={1.5} /> },
               ].map(({ href, label, icon }) => (
