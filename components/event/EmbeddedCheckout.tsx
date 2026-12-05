@@ -1,11 +1,13 @@
 'use client'
 
-import { FormEvent, useEffect, useMemo, useRef, useState } from 'react'
-import { Elements, ExpressCheckoutElement, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js'
-import { loadStripe, type Stripe, type StripeExpressCheckoutElementConfirmEvent } from '@stripe/stripe-js'
-import { splitPersonName } from '@/lib/tickets/buyer'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js'
+import { loadStripe, type PaymentRequest, type Stripe, type StripeExpressCheckoutElementConfirmEvent } from '@stripe/stripe-js'
+import { ChevronDown } from 'lucide-react'
+import { buyerForPayment } from '@/lib/tickets/buyer'
 import { formatCents } from '@/lib/tickets/money'
-import { CARD_PAYMENT_OPTIONS, EXPRESS_CHECKOUT_OPTIONS, uaFamily } from '@/lib/tickets/wallet-ui'
+import { CARD_PAYMENT_OPTIONS, uaFamily, walletCheckingLabel } from '@/lib/tickets/wallet-ui'
 
 const stripeCache = new Map<string, Promise<Stripe | null>>()
 
@@ -27,22 +29,33 @@ type Buyer = {
   gender: string | null
 }
 
+const MORE_METHODS = [
+  { id: 'cashapp', label: 'Cash App Pay' },
+  { id: 'klarna', label: 'Klarna' },
+  { id: 'afterpay_clearpay', label: 'Afterpay' },
+  { id: 'amazon_pay', label: 'Amazon Pay' },
+] as const
+
 export function EmbeddedCheckout({
   publishableKey,
   amountCents,
   currency,
   items,
+  buyer,
   agreed,
-  onAgreedChange,
+  payDock,
   onNeedAgreement,
+  onMode,
 }: {
   publishableKey: string
   amountCents: number
   currency: string
   items: Item[]
+  buyer: Buyer
   agreed: boolean
-  onAgreedChange: (agreed: boolean) => void
+  payDock: HTMLElement | null
   onNeedAgreement: () => void
+  onMode: (mode: 'wallet' | 'card' | 'more') => void
 }) {
   const stripePromise = useMemo(() => stripeFor(publishableKey), [publishableKey])
   const options = useMemo(() => ({
@@ -68,9 +81,11 @@ export function EmbeddedCheckout({
         amountCents={amountCents}
         currency={currency}
         items={items}
+        buyer={buyer}
         agreed={agreed}
-        onAgreedChange={onAgreedChange}
+        payDock={payDock}
         onNeedAgreement={onNeedAgreement}
+        onMode={onMode}
       />
     </Elements>
   )
@@ -80,51 +95,95 @@ function CheckoutFields({
   amountCents,
   currency,
   items,
+  buyer,
   agreed,
-  onAgreedChange,
+  payDock,
   onNeedAgreement,
+  onMode,
 }: {
   amountCents: number
   currency: string
   items: Item[]
+  buyer: Buyer
   agreed: boolean
-  onAgreedChange: (agreed: boolean) => void
+  payDock: HTMLElement | null
   onNeedAgreement: () => void
+  onMode: (mode: 'wallet' | 'card' | 'more') => void
 }) {
   const stripe = useStripe()
   const elements = useElements()
   const busy = useRef(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [wallets, setWallets] = useState<boolean | null>(null)
-  const [inView, setInView] = useState(false)
-  const walletSlot = useRef<HTMLDivElement>(null)
+  const [checking, setChecking] = useState(true)
+  const [wallet, setWallet] = useState<'apple_pay' | 'google_pay' | null>(null)
+  const [choice, setChoice] = useState<'wallet' | 'card' | 'more'>('wallet')
+  const [moreId, setMoreId] = useState<string>('cashapp')
+  const [menu, setMenu] = useState(false)
+  const walletRequest = useRef<PaymentRequest | null>(null)
   const reported = useRef(false)
+  const buyerRef = useRef(buyer)
+  const payWithMethodRef = useRef<(payer: Buyer, paymentMethodId: string, complete: (status: 'success' | 'fail') => void) => void>(() => {})
+  buyerRef.current = buyer
+  const checkingLabel = walletCheckingLabel(typeof navigator === 'undefined' ? '' : navigator.userAgent)
 
   useEffect(() => {
-    const node = walletSlot.current
-    if (!node) return
-    const mark = () => {
-      const box = node.getBoundingClientRect()
-      if (box.width >= 48 && box.bottom > 0 && box.top < window.innerHeight) setInView(true)
-    }
-    mark()
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting && entry.intersectionRect.width >= 48)) setInView(true)
-    }, { threshold: [0.01, 0.5, 1] })
-    observer.observe(node)
-    window.addEventListener('resize', mark)
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('resize', mark)
-    }
-  }, [])
+    if (!stripe) return
+    let cancelled = false
+    const request = stripe.paymentRequest({
+      country: 'US',
+      currency: currency.toLowerCase(),
+      total: { label: 'Total due', amount: amountCents },
+      requestPayerName: true,
+      requestPayerEmail: true,
+      requestPayerPhone: true,
+    })
+    request.on('paymentmethod', (event) => {
+      const chosen = buyerForPayment(buyerRef.current, {
+        name: event.payerName,
+        email: event.payerEmail,
+        phone: event.payerPhone,
+      })
+      if (!chosen.ok) {
+        event.complete('fail')
+        setError(chosen.error)
+        return
+      }
+      payWithMethodRef.current(chosen.buyer, event.paymentMethod.id, (status) => event.complete(status))
+    })
+    request.canMakePayment().then((result) => {
+      if (cancelled) return
+      const applePay = result?.applePay === true
+      const googlePay = result?.googlePay === true
+      reportWallets({ applePay, googlePay, link: false }, 'wallet_availability')
+      if (applePay || googlePay) {
+        walletRequest.current = request
+        setWallet(applePay ? 'apple_pay' : 'google_pay')
+        setChoice('wallet')
+      } else {
+        walletRequest.current = null
+        setWallet(null)
+        setChoice('card')
+      }
+      setChecking(false)
+    }).catch((err: unknown) => {
+      if (cancelled) return
+      reportWallets(undefined, 'load_error', err instanceof Error ? err.message : 'wallet unavailable')
+      setWallet(null)
+      setChoice('card')
+      setChecking(false)
+    })
+    return () => { cancelled = true }
+  }, [stripe, amountCents, currency])
+
+  useEffect(() => {
+    onMode(checking || (choice === 'wallet' && wallet) ? 'wallet' : choice === 'more' ? 'more' : 'card')
+  }, [checking, choice, wallet, onMode])
 
   function reportWallets(methods: { applePay?: boolean; googlePay?: boolean; link?: boolean } | undefined, kind: 'wallet_availability' | 'load_error', message?: string) {
     const applePay = methods?.applePay === true
     const googlePay = methods?.googlePay === true
     const link = methods?.link === true
-    if (kind === 'wallet_availability') setWallets(applePay || googlePay || link)
     if (kind === 'wallet_availability' && reported.current) return
     if (kind === 'wallet_availability') reported.current = true
     const family = uaFamily(typeof navigator === 'undefined' ? '' : navigator.userAgent)
@@ -141,13 +200,87 @@ function CheckoutFields({
       }),
     }).catch(() => undefined)
   }
-  const [firstName, setFirstName] = useState('')
-  const [lastName, setLastName] = useState('')
-  const [email, setEmail] = useState('')
-  const [phone, setPhone] = useState('')
-  const [gender, setGender] = useState('')
+  async function startIntent(payer: Buyer): Promise<{ clientSecret: string; paymentIntentId: string } | null> {
+    const idempotencyKey = crypto.randomUUID()
+    const res = await fetch('/api/tickets/payment-intent', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'idempotency-key': idempotencyKey,
+      },
+      body: JSON.stringify({
+        items,
+        firstName: payer.firstName,
+        lastName: payer.lastName,
+        email: payer.email,
+        phone: payer.phone,
+        gender: payer.gender,
+      }),
+    })
+    const data = await res.json().catch(() => ({})) as {
+      error?: string
+      clientSecret?: string
+      paymentIntentId?: string
+      amountCents?: number
+    }
+    if (!res.ok || !data.clientSecret || !data.paymentIntentId) {
+      setError(data.error ?? 'Payment could not start.')
+      return null
+    }
+    if (data.amountCents !== amountCents) {
+      setError('The price changed. Reload the page and try again.')
+      return null
+    }
+    return { clientSecret: data.clientSecret, paymentIntentId: data.paymentIntentId }
+  }
 
-  async function pay(buyer: Buyer, walletEvent?: StripeExpressCheckoutElementConfirmEvent) {
+  async function payWithMethod(payer: Buyer, paymentMethodId: string, complete: (status: 'success' | 'fail') => void) {
+    if (!stripe || busy.current) {
+      complete('fail')
+      return
+    }
+    busy.current = true
+    setPending(true)
+    setError(null)
+    try {
+      const data = await startIntent(payer)
+      if (!data) {
+        complete('fail')
+        return
+      }
+      const result = await stripe.confirmPayment({
+        clientSecret: data.clientSecret,
+        confirmParams: {
+          return_url: `${window.location.origin}/buy/success`,
+          payment_method: paymentMethodId,
+        },
+        redirect: 'if_required',
+      })
+      if (result.error) {
+        setError(result.error.message ?? 'Payment failed.')
+        complete('fail')
+        return
+      }
+      complete('success')
+      const status = result.paymentIntent?.status
+      if (status === 'succeeded' || status === 'processing') {
+        const id = result.paymentIntent?.id ?? data.paymentIntentId
+        window.location.assign(`/buy/success?payment_intent=${encodeURIComponent(id)}`)
+        return
+      }
+      setError('Payment was not completed.')
+    } catch {
+      setError('Could not reach payment. Try again.')
+      complete('fail')
+    } finally {
+      busy.current = false
+      setPending(false)
+    }
+  }
+
+  payWithMethodRef.current = payWithMethod
+
+  async function pay(payer: Buyer, walletEvent?: StripeExpressCheckoutElementConfirmEvent) {
     if (!stripe || !elements || busy.current) return
     busy.current = true
     setPending(true)
@@ -160,38 +293,9 @@ function CheckoutFields({
         setError(message)
         return
       }
-      const idempotencyKey = crypto.randomUUID()
-      const res = await fetch('/api/tickets/payment-intent', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'idempotency-key': idempotencyKey,
-        },
-        body: JSON.stringify({
-          items,
-          firstName: buyer.firstName,
-          lastName: buyer.lastName,
-          email: buyer.email,
-          phone: buyer.phone,
-          gender: buyer.gender,
-        }),
-      })
-      const data = await res.json().catch(() => ({})) as {
-        error?: string
-        clientSecret?: string
-        paymentIntentId?: string
-        amountCents?: number
-      }
-      if (!res.ok || !data.clientSecret || !data.paymentIntentId) {
-        const message = data.error ?? 'Payment could not start.'
-        walletEvent?.paymentFailed({ reason: 'fail', message })
-        setError(message)
-        return
-      }
-      if (data.amountCents !== amountCents) {
-        const message = 'The price changed. Reload the page and try again.'
-        walletEvent?.paymentFailed({ reason: 'fail', message })
-        setError(message)
+      const data = await startIntent(payer)
+      if (!data) {
+        walletEvent?.paymentFailed({ reason: 'fail', message: 'Payment could not start.' })
         return
       }
       const result = await stripe.confirmPayment({
@@ -201,9 +305,9 @@ function CheckoutFields({
           return_url: `${window.location.origin}/buy/success`,
           payment_method_data: {
             billing_details: {
-              name: `${buyer.firstName} ${buyer.lastName}`,
-              email: buyer.email,
-              phone: buyer.phone,
+              name: `${payer.firstName} ${payer.lastName}`,
+              email: payer.email,
+              phone: payer.phone,
             },
           },
         },
@@ -231,197 +335,113 @@ function CheckoutFields({
     }
   }
 
-  async function onWalletConfirm(event: StripeExpressCheckoutElementConfirmEvent) {
+  function onPay() {
     if (!agreed) {
-      event.paymentFailed({ reason: 'fail', message: 'Agree to the terms to pay.' })
       onNeedAgreement()
       return
     }
-    const name = event.billingDetails?.name?.trim() ?? ''
-    const emailAddress = event.billingDetails?.email?.trim() ?? ''
-    const phoneNumber = event.billingDetails?.phone?.trim() ?? ''
-    const split = splitPersonName(name)
-    if (!split.firstName || !split.lastName || !emailAddress || !phoneNumber) {
-      const message = 'The wallet needs a first and last name, email, and phone. Pay with card instead.'
-      event.paymentFailed({ reason: 'fail', message })
-      setError(message)
+    if (choice === 'wallet' && walletRequest.current) {
+      try {
+        walletRequest.current.show()
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Apple Pay could not open.')
+      }
       return
     }
-    await pay({
-      firstName: split.firstName,
-      lastName: split.lastName,
-      email: emailAddress,
-      phone: phoneNumber,
-      gender: null,
-    }, event)
+    const chosen = buyerForPayment(buyer)
+    if (!chosen.ok) {
+      setError(chosen.error)
+      return
+    }
+    void pay(chosen.buyer)
   }
 
-  function onCardSubmit(event: FormEvent) {
-    event.preventDefault()
-    if (!agreed) {
-      onNeedAgreement()
-      return
-    }
-    void pay({
-      firstName: firstName.trim(),
-      lastName: lastName.trim(),
-      email: email.trim(),
-      phone: phone.trim(),
-      gender: gender || null,
-    })
-  }
+  const methodLabel = checking
+    ? checkingLabel
+    : choice === 'card' || !wallet
+      ? 'Pay with card'
+      : choice === 'more'
+        ? (MORE_METHODS.find((item) => item.id === moreId)?.label ?? 'More')
+        : wallet === 'google_pay' ? 'Google Pay' : 'Apple Pay'
+  const showCardForm = !checking && (choice === 'card' || choice === 'more' || !wallet)
+  const methodOrder = choice === 'more'
+    ? [moreId, 'card', ...MORE_METHODS.map((item) => item.id).filter((id) => id !== moreId)]
+    : ['card', ...CARD_PAYMENT_OPTIONS.paymentMethodOrder.filter((id) => id !== 'card')]
 
   return (
-    <div data-testid="embedded-checkout">
-      <div
-        ref={walletSlot}
-        data-testid="express-checkout"
-        className={wallets === false ? 'h-0 overflow-hidden' : 'min-h-12 w-full'}
+    <div data-testid="embedded-checkout" className="mt-3">
+      <p className="font-body text-xs text-white/45">Payment method</p>
+      <button
+        type="button"
+        data-testid="payment-method"
+        aria-expanded={menu}
+        onClick={() => setMenu((open) => !open)}
+        className="mt-1 flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-white/15 px-3 text-left"
       >
-        {inView ? (
-          <ExpressCheckoutElement
-            options={EXPRESS_CHECKOUT_OPTIONS}
-            onReady={(event) => {
-              if (!event.availablePaymentMethods) return
-              setWallets(Boolean(
-                event.availablePaymentMethods.applePay
-                || event.availablePaymentMethods.googlePay
-                || event.availablePaymentMethods.link,
-              ))
-            }}
-            onAvailablePaymentMethodsChange={(event) => {
-              const methods = event.paymentMethods
-              reportWallets(methods ? {
-                applePay: methods.applePay?.available,
-                googlePay: methods.googlePay?.available,
-                link: methods.link?.available,
-              } : undefined, 'wallet_availability')
-            }}
-            onLoadError={(event) => {
-              reportWallets(undefined, 'load_error', event.error?.message)
-              setError(event.error?.message ?? 'Apple Pay could not load.')
-            }}
-            onClick={(event) => {
-              if (!agreed) {
-                event.reject()
-                onNeedAgreement()
-                return
-              }
-              if (busy.current) {
-                event.reject()
-                return
-              }
-              event.resolve()
-            }}
-            onConfirm={(event) => onWalletConfirm(event)}
-          />
-        ) : null}
-      </div>
-
-      <label className="mt-3 flex items-start gap-3">
-        <input
-          type="checkbox"
-          checked={agreed}
-          onChange={(event) => onAgreedChange(event.target.checked)}
-          className="mt-0.5 h-4 w-4 accent-gold"
-        />
-        <span className="font-body text-xs leading-relaxed text-white/60">
-          I agree to the{' '}
-          <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-white underline">Terms</a>
-          {' '}and{' '}
-          <a href="/refund-policy" target="_blank" rel="noopener noreferrer" className="text-white underline">Refund Policy</a>
-          . All sales are final unless we cancel or postpone.
-        </span>
-      </label>
-
-      <div className="mt-3" data-testid="card-payment">
-        <PaymentElement
-          options={{
-            layout: CARD_PAYMENT_OPTIONS.layout,
-            paymentMethodOrder: CARD_PAYMENT_OPTIONS.paymentMethodOrder,
-            wallets: CARD_PAYMENT_OPTIONS.wallets,
-            fields: {
-              billingDetails: {
-                name: 'never',
-                email: 'never',
-                phone: 'never',
-                address: {
-                  country: 'never',
-                  postalCode: 'auto',
-                  state: 'never',
-                  city: 'never',
-                  line1: 'never',
-                  line2: 'never',
+        <span className="font-body text-sm text-white">{methodLabel}</span>
+        {checking ? (
+          <span className="h-3 w-12 animate-pulse rounded-full bg-white/30" aria-hidden />
+        ) : (
+          <ChevronDown size={16} className="text-white/50" aria-hidden />
+        )}
+      </button>
+      {menu && !checking ? (
+        <div className="mt-1 overflow-hidden rounded-xl border border-white/15">
+          {wallet ? (
+            <button type="button" onClick={() => { setChoice('wallet'); setMenu(false) }} className="block w-full px-3 py-2 text-left font-body text-sm text-white">
+              {wallet === 'google_pay' ? 'Google Pay' : 'Apple Pay'}
+            </button>
+          ) : null}
+          <button type="button" onClick={() => { setChoice('card'); setMenu(false) }} className="block w-full px-3 py-2 text-left font-body text-sm text-white">
+            Pay with card
+          </button>
+          <button type="button" onClick={() => { setChoice('more'); setMenu(true) }} className="block w-full px-3 py-2 text-left font-body text-sm text-white/70">
+            More
+          </button>
+          {choice === 'more' ? MORE_METHODS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => { setMoreId(item.id); setChoice('more'); setMenu(false) }}
+              className="block w-full px-3 py-2 pl-6 text-left font-body text-sm text-white/80"
+            >
+              {item.label}
+            </button>
+          )) : null}
+        </div>
+      ) : null}
+      {showCardForm ? (
+        <div className="mt-2" data-testid="card-payment">
+          <PaymentElement
+            options={{
+              layout: { ...CARD_PAYMENT_OPTIONS.layout, visibleAccordionItemsCount: 1 },
+              paymentMethodOrder: methodOrder,
+              wallets: CARD_PAYMENT_OPTIONS.wallets,
+              fields: {
+                billingDetails: {
+                  name: 'never',
+                  email: 'never',
+                  phone: 'never',
+                  address: { country: 'never', postalCode: 'auto', state: 'never', city: 'never', line1: 'never', line2: 'never' },
                 },
               },
-            },
-          }}
-        />
-      </div>
-
-      <form onSubmit={onCardSubmit} className="mt-3">
-        <div className="grid gap-2 sm:grid-cols-2">
-          <input
-            required
-            autoComplete="given-name"
-            placeholder="First name"
-            aria-label="First name"
-            value={firstName}
-            onChange={(event) => setFirstName(event.target.value)}
-            className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30"
+            }}
           />
-          <input
-            required
-            autoComplete="family-name"
-            placeholder="Last name"
-            aria-label="Last name"
-            value={lastName}
-            onChange={(event) => setLastName(event.target.value)}
-            className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30"
-          />
-          <input
-            required
-            type="email"
-            autoComplete="email"
-            placeholder="Email"
-            aria-label="Email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30 sm:col-span-2"
-          />
-          <input
-            required
-            type="tel"
-            autoComplete="tel"
-            placeholder="Phone"
-            aria-label="Phone"
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-            className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30 sm:col-span-2"
-          />
-          <select
-            value={gender}
-            onChange={(event) => setGender(event.target.value)}
-            aria-label="Gender"
-            className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white sm:col-span-2"
-          >
-            <option value="">Gender (optional)</option>
-            <option value="FEMALE">Female</option>
-            <option value="MALE">Male</option>
-            <option value="NON_BINARY">Non-binary</option>
-            <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
-          </select>
         </div>
-        {error ? <p className="mt-3 font-body text-sm text-gold" role="alert">{error}</p> : null}
+      ) : null}
+      {error ? <p className="mt-2 font-body text-sm text-gold" role="alert">{error}</p> : null}
+      {payDock ? createPortal(
         <button
-          type="submit"
-          data-testid="pay-with-card"
-          disabled={pending || !agreed || !stripe || !elements}
-          className="mt-4 h-12 w-full bg-gold font-body text-sm font-semibold uppercase tracking-[0.16em] text-white disabled:opacity-40"
+          type="button"
+          data-testid="pay-total"
+          onClick={onPay}
+          disabled={pending || !agreed || !stripe || (showCardForm && !elements)}
+          className="h-12 w-full rounded-full bg-[#CC0000] font-body text-base font-semibold text-white disabled:opacity-40"
         >
-          {pending ? 'Paying…' : `Pay with card ${formatCents(amountCents, currency)}`}
-        </button>
-      </form>
+          {pending ? 'Paying…' : `Pay ${formatCents(amountCents, currency)}`}
+        </button>,
+        payDock,
+      ) : null}
     </div>
   )
 }

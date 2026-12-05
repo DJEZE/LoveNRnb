@@ -34,6 +34,16 @@ export function feeUnitsPerPurchase(tier: TierSize): number {
   return ticketsInBundle(tier)
 }
 
+/**
+ * Stepper values are tickets. Quote and checkout `quantity` is whole bundles.
+ * A count that is not a multiple of the pack is not a valid order.
+ */
+export function ticketsToBundleQuantity(tickets: number, perBundle: number): number | null {
+  const size = Math.max(perBundle, 1)
+  if (!Number.isInteger(tickets) || tickets < 0 || tickets % size !== 0) return null
+  return tickets / size
+}
+
 export function feeTicketCount(quantity: number, perPurchase: number): number {
   return quantity * Math.max(perPurchase, 1)
 }

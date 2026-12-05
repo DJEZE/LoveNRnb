@@ -65,6 +65,30 @@ export function parsePublicCheckout(body: {
   }
 }
 
+/**
+ * Card checkout uses the step-2 fields. Apple Pay can fill any field the buyer
+ * left blank, and a field they did type wins over the wallet sheet.
+ */
+export function buyerForPayment(
+  step: {
+    firstName?: string | null
+    lastName?: string | null
+    email?: string | null
+    phone?: string | null
+    gender?: string | null
+  },
+  wallet?: { name?: string | null; email?: string | null; phone?: string | null },
+) {
+  const walletName = splitPersonName(wallet?.name ?? '')
+  return parsePublicCheckout({
+    firstName: clean(step.firstName) || walletName.firstName,
+    lastName: clean(step.lastName) || walletName.lastName,
+    email: clean(step.email) || clean(wallet?.email),
+    phone: clean(step.phone) || clean(wallet?.phone),
+    gender: step.gender,
+  })
+}
+
 export function checkoutBuyerMetadata(input: {
   name: string
   firstName?: string | null

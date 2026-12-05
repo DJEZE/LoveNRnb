@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import { formatWhen } from './money'
 import { publicVisible } from './visibility'
-import { ticketsIssuedPerPurchase } from './bundle'
+import { isTableTier, ticketsInBundle, ticketsIssuedPerPurchase } from './bundle'
 import { publicLineup, type PublicPerformer } from './performers'
 import { sortTiersCheapestFirst } from './tier-order'
 import { canonicalSpotifyTrackUrl } from '../spotify'
@@ -125,6 +125,7 @@ function presentTier(tier: TierRow, held: number, timeZone: string, now: Date): 
 }
 
 function base(tier: TierRow, remaining: number) {
+  const pack = isTableTier(tier) ? ticketsIssuedPerPurchase(tier) : ticketsInBundle(tier)
   return {
     id: tier.id,
     name: tier.name,
@@ -132,8 +133,11 @@ function base(tier: TierRow, remaining: number) {
     kind: tier.kind,
     priceCents: tier.priceCents,
     currency: tier.currency,
-    admits: ticketsIssuedPerPurchase(tier),
-    bundleSize: tier.bundleSize ?? 1,
+    admits: pack,
+    // One number for the sheet. A row saved before bundle_size existed can still
+    // have admits = 2 and bundle_size = 1; both public fields follow the pack.
+    // A table is one ticket, even when the stored admits count was the guest count.
+    bundleSize: pack,
     isTable: tier.isTable === true,
     minPerOrder: tier.minPerOrder,
     maxPerOrder: tier.maxPerOrder,
