@@ -7,7 +7,7 @@ import { loadStripe, type PaymentRequest, type Stripe, type StripeExpressCheckou
 import { ChevronDown } from 'lucide-react'
 import { buyerForPayment, GENDER_REQUIRED_ERROR, requireCheckoutGender } from '@/lib/tickets/buyer'
 import { formatCents } from '@/lib/tickets/money'
-import { CARD_PAYMENT_OPTIONS, uaFamily, walletCheckingLabel } from '@/lib/tickets/wallet-ui'
+import { CARD_PAYMENT_OPTIONS, MORE_PAYMENT_METHODS, uaFamily, walletCheckingLabel } from '@/lib/tickets/wallet-ui'
 
 const stripeCache = new Map<string, Promise<Stripe | null>>()
 
@@ -28,13 +28,6 @@ type Buyer = {
   phone: string
   gender: string | null
 }
-
-const MORE_METHODS = [
-  { id: 'cashapp', label: 'Cash App Pay' },
-  { id: 'klarna', label: 'Klarna' },
-  { id: 'afterpay_clearpay', label: 'Afterpay' },
-  { id: 'amazon_pay', label: 'Amazon Pay' },
-] as const
 
 export function EmbeddedCheckout({
   publishableKey,
@@ -122,6 +115,7 @@ function CheckoutFields({
   const [error, setError] = useState<string | null>(null)
   const [checking, setChecking] = useState(true)
   const [wallet, setWallet] = useState<'apple_pay' | 'google_pay' | null>(null)
+  const [googlePayAvailable, setGooglePayAvailable] = useState(false)
   const [choice, setChoice] = useState<'wallet' | 'card' | 'more'>('wallet')
   const [moreId, setMoreId] = useState<string>('cashapp')
   const [menu, setMenu] = useState(false)
@@ -164,6 +158,7 @@ function CheckoutFields({
       const applePay = result?.applePay === true
       const googlePay = result?.googlePay === true
       reportWallets({ applePay, googlePay, link: false }, 'wallet_availability')
+      setGooglePayAvailable(googlePay)
       if (applePay || googlePay) {
         walletRequest.current = request
         setWallet(applePay ? 'apple_pay' : 'google_pay')
@@ -177,6 +172,7 @@ function CheckoutFields({
     }).catch((err: unknown) => {
       if (cancelled) return
       reportWallets(undefined, 'load_error', err instanceof Error ? err.message : 'wallet unavailable')
+      setGooglePayAvailable(false)
       setWallet(null)
       setChoice('card')
       setChecking(false)
@@ -356,7 +352,19 @@ function CheckoutFields({
       try {
         walletRequest.current.show()
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Apple Pay could not open.')
+        setError(err instanceof Error ? err.message : 'The wallet could not open.')
+      }
+      return
+    }
+    if (choice === 'more' && moreId === 'google_pay') {
+      if (!googlePayAvailable || !walletRequest.current) {
+        setError('Google Pay is not available on this device.')
+        return
+      }
+      try {
+        walletRequest.current.show()
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Google Pay could not open.')
       }
       return
     }
@@ -368,17 +376,18 @@ function CheckoutFields({
     void pay(chosen.buyer)
   }
 
+  const moreMethods = MORE_PAYMENT_METHODS
   const methodLabel = checking
     ? checkingLabel
     : choice === 'card' || !wallet
       ? 'Pay with card'
       : choice === 'more'
-        ? (MORE_METHODS.find((item) => item.id === moreId)?.label ?? 'More')
+        ? (moreMethods.find((item) => item.id === moreId)?.label ?? 'More')
         : wallet === 'google_pay' ? 'Google Pay' : 'Apple Pay'
-  const showCardForm = !checking && (choice === 'card' || choice === 'more' || !wallet)
+  const showCardForm = !checking && (choice === 'card' || (choice === 'more' && moreId !== 'google_pay') || !wallet)
   const methodOrder = choice === 'more'
-    ? [moreId, 'card', ...MORE_METHODS.map((item) => item.id).filter((id) => id !== moreId)]
-    : ['card', ...CARD_PAYMENT_OPTIONS.paymentMethodOrder.filter((id) => id !== 'card')]
+    ? [moreId, 'card', ...moreMethods.map((item) => item.id).filter((id) => id !== moreId && id !== 'google_pay')]
+    : ['card', ...CARD_PAYMENT_OPTIONS.paymentMethodOrder.filter((id) => id !== 'card' && id !== 'google_pay')]
 
   return (
     <div data-testid="embedded-checkout" className="mt-3">
@@ -407,10 +416,10 @@ function CheckoutFields({
           <button type="button" onClick={() => { setChoice('card'); setMenu(false) }} className="block w-full px-3 py-2 text-left font-body text-sm text-white">
             Pay with card
           </button>
-          <button type="button" onClick={() => { setChoice('more'); setMenu(true) }} className="block w-full px-3 py-2 text-left font-body text-sm text-white/70">
+          <button type="button" data-testid="payment-more" onClick={() => { setChoice('more'); setMenu(true) }} className="block w-full px-3 py-2 text-left font-body text-sm text-white/70">
             More
           </button>
-          {choice === 'more' ? MORE_METHODS.map((item) => (
+          {choice === 'more' ? moreMethods.map((item) => (
             <button
               key={item.id}
               type="button"
