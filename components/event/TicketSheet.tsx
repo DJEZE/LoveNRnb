@@ -658,7 +658,7 @@ export function TicketSheet({
                     <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-white underline">Terms</a>
                     {' '}and{' '}
                     <a href="/refund-policy" target="_blank" rel="noopener noreferrer" className="text-white underline">Refund Policy</a>
-                    . All sales are final unless we cancel or postpone.
+                    . All sales are final unless we cancel or postpone. By purchasing, you agree to receive email and text communications from LoveNRnB regarding future events and updates.
                   </span>
                 </label>
                 {continueHint ? <p className="mb-2 font-body text-xs text-gold" role="status">{continueHint}</p> : null}
