@@ -1,3 +1,5 @@
+'use client'
+
 import Link from 'next/link'
 import Image from 'next/image'
 import { Instagram, Youtube, Facebook } from 'lucide-react'
@@ -10,10 +12,27 @@ function TikTokIcon({ size = 16 }: { size?: number }) {
   )
 }
 
+const TIKTOK_WEB = 'https://www.tiktok.com/@lovenrnbfest'
+
+function openTikTok(e: React.MouseEvent) {
+  e.preventDefault()
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent)
+  const isAndroid = /android/i.test(navigator.userAgent)
+  if (isIOS) {
+    window.location.href = 'snssdk1233://user/profile/lovenrnbfest'
+    setTimeout(() => { window.location.href = TIKTOK_WEB }, 1000)
+  } else if (isAndroid) {
+    window.location.href = `intent://www.tiktok.com/@lovenrnbfest#Intent;package=com.zhiliaoapp.musically;scheme=https;end`
+  } else {
+    window.open(TIKTOK_WEB, '_blank', 'noopener,noreferrer')
+  }
+}
+
 interface FooterLink {
   label: string
   href: string
   isExternal?: boolean
+  isTikTok?: boolean
 }
 
 const FOOTER_LINKS: Record<string, FooterLink[]> = {
@@ -27,7 +46,7 @@ const FOOTER_LINKS: Record<string, FooterLink[]> = {
     { label: 'About LoveNRnB', href: '/about' },
     { label: 'Partnerships', href: '/partnerships' },
     { label: 'Instagram', href: 'https://instagram.com/lovenrnbfest', isExternal: true },
-    { label: 'TikTok', href: 'https://www.tiktok.com/@lovenrnbfest', isExternal: true },
+    { label: 'TikTok', href: TIKTOK_WEB, isExternal: true, isTikTok: true },
   ],
   Contact: [
     { label: 'partnerships@lovenrnb.com', href: 'mailto:partnerships@lovenrnb.com', isExternal: true },
@@ -65,16 +84,17 @@ export function Footer() {
             <div className="flex items-center gap-3">
               {[
                 { href: 'https://instagram.com/lovenrnbfest', label: 'Instagram', icon: <Instagram size={15} strokeWidth={1.5} /> },
-                { href: 'https://www.tiktok.com/@lovenrnbfest', label: 'TikTok', icon: <TikTokIcon size={15} /> },
+                { href: TIKTOK_WEB, label: 'TikTok', icon: <TikTokIcon size={15} />, onClick: openTikTok },
                 { href: 'https://youtube.com/@lovenrnbfest?si=HI6TibySNAKN3nml', label: 'YouTube', icon: <Youtube size={15} strokeWidth={1.5} /> },
                 { href: 'https://www.facebook.com/share/19JEK4xjpJ/?mibextid=wwXIfr', label: 'Facebook', icon: <Facebook size={15} strokeWidth={1.5} /> },
-              ].map(({ href, label, icon }) => (
+              ].map(({ href, label, icon, onClick }) => (
                 <a
                   key={label}
                   href={href}
-                  target="_blank"
+                  target={onClick ? undefined : '_blank'}
                   rel="noopener noreferrer"
                   aria-label={label}
+                  onClick={onClick}
                   className="w-9 h-9 flex items-center justify-center border border-white/10 text-white/40 hover:text-gold hover:border-gold/40 transition-all duration-200"
                 >
                   {icon}
@@ -94,8 +114,9 @@ export function Footer() {
                   <li key={link.label}>
                     <a
                       href={link.href}
-                      target={link.isExternal ? '_blank' : undefined}
+                      target={link.isExternal && !link.isTikTok ? '_blank' : undefined}
                       rel={link.isExternal ? 'noopener noreferrer' : undefined}
+                      onClick={link.isTikTok ? openTikTok : undefined}
                       className="font-body text-sm text-white/40 hover:text-white transition-colors duration-150"
                     >
                       {link.label}
