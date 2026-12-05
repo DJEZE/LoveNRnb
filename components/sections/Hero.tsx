@@ -3,6 +3,7 @@
 import { motion } from 'framer-motion'
 import Image from 'next/image'
 import { CountdownTimer } from '@/components/ui/CountdownTimer'
+import { FESTIVAL_TICKETS_HREF } from '@/lib/site-links'
 import type { Event } from '@/lib/types'
 
 interface HeroProps {
@@ -116,7 +117,7 @@ export function Hero({ event }: HeroProps) {
           transition={{ duration: 0.6, delay: 0.65 }}
         >
           <a
-            href="https://posh.vip/e/lovenrnb-festival"
+            href={FESTIVAL_TICKETS_HREF}
             className="inline-flex items-center justify-center h-14 px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
           >
             Get Tickets

@@ -1,4 +1,5 @@
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
+import { FESTIVAL_TICKETS_HREF } from '@/lib/site-links'
 
 export function FinalCTA() {
   return (
@@ -44,9 +45,7 @@ export function FinalCTA() {
           </p>
 
           <a
-            href="https://posh.vip/e/lovenrnb-festival"
-            target="_blank"
-            rel="noopener noreferrer"
+            href={FESTIVAL_TICKETS_HREF}
             className="inline-flex items-center justify-center h-16 px-14 font-body text-sm font-bold uppercase tracking-[0.25em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
           >
             Get Your Tickets Now

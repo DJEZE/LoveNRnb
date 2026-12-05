@@ -286,7 +286,7 @@ export default function ValentinesPage() {
                   Be in<br /><span className="text-gold">the Room.</span>
                 </h2>
                 <p className="font-body text-base text-white/50 leading-relaxed mb-10">
-                  Houston, TX. Tickets available now via Posh.
+                  Houston, TX. Tickets available now.
                 </p>
                 <a
                   href="/e/lovenrnb-the-valentine-s-experience"

@@ -1,3 +1,5 @@
+import { stripPoshUrls, usableExternalUrl } from './posh'
+
 const NAME_MAX = 80
 const ROLE_MAX = 40
 
@@ -52,6 +54,12 @@ export function orderedPerformerIds(currentIds: string[], nextIds: string[]): { 
   return nextIds.map((id, sortOrder) => ({ id, sortOrder }))
 }
 
+function shownText(value: string, fallback: string): string {
+  const stripped = stripPoshUrls(value)
+  if (stripped === value) return value
+  return stripped.trim() || fallback
+}
+
 export function publicLineup(rows: {
   id: string
   name: string
@@ -65,9 +73,9 @@ export function publicLineup(rows: {
     .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
     .map((row) => ({
       id: row.id,
-      name: row.name,
-      role: row.role,
-      photoUrl: row.photoUrl,
-      linkUrl: row.linkUrl,
+      name: shownText(row.name, 'Performer'),
+      role: shownText(row.role, 'Artist'),
+      photoUrl: usableExternalUrl(row.photoUrl),
+      linkUrl: usableExternalUrl(row.linkUrl),
     }))
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { FESTIVAL_TICKETS_HREF } from '@/lib/site-links'
 
 export const metadata: Metadata = {
   title: 'Press & Media Credentials',
@@ -14,14 +15,12 @@ export default function PressPage() {
           <Link href="/" className="font-display font-black text-xl uppercase text-white hover:text-gold transition-colors">
             LoveN<span className="text-gold">Rnb</span>
           </Link>
-          <a
-            href="https://posh.vip/e/lovenrnb-festival"
-            target="_blank"
-            rel="noopener noreferrer"
+          <Link
+            href={FESTIVAL_TICKETS_HREF}
             className="inline-flex items-center h-9 px-5 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors"
           >
             Get Tickets
-          </a>
+          </Link>
         </div>
       </div>
 

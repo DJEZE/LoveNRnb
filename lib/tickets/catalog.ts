@@ -6,6 +6,7 @@ import { isTableTier, ticketsInBundle, ticketsIssuedPerPurchase } from './bundle
 import { publicLineup, type PublicPerformer } from './performers'
 import { sortTiersCheapestFirst } from './tier-order'
 import { canonicalSpotifyTrackUrl } from '../spotify'
+import { isPoshVipUrl, stripPoshUrls, usableExternalUrl } from './posh'
 import { getPrisma } from './db'
 import { lockTicketType, releaseSignaledHolds } from './inventory'
 
@@ -209,21 +210,23 @@ function toPublicEvent(
     .filter((tier): tier is PublicTier => tier !== null)
 
   let extraImages: string[] = []
-  if (event.flyerUrl) {
+  if (event.flyerUrl && !isPoshVipUrl(event.flyerUrl)) {
     try {
       const parsed = JSON.parse(event.flyerUrl) as unknown
-      if (Array.isArray(parsed)) extraImages = parsed as string[]
+      if (Array.isArray(parsed)) {
+        extraImages = parsed.filter((item): item is string => typeof item === 'string' && !isPoshVipUrl(item))
+      }
     } catch { /* stored as plain string — ignore */ }
   }
 
   return {
     id: event.id,
     slug: event.slug,
-    name: event.name,
-    description: event.description,
-    longDescription: event.longDescription ?? null,
-    agePolicy: event.agePolicy,
-    heroImageUrl: event.heroImageUrl,
+    name: shownText(event.name, 'Event'),
+    description: stripPoshUrls(event.description),
+    longDescription: shownOptional(event.longDescription),
+    agePolicy: shownText(event.agePolicy, ''),
+    heroImageUrl: usableExternalUrl(event.heroImageUrl),
     extraImages,
     isSample: event.isSample,
     salesMode: event.salesMode,
@@ -232,12 +235,32 @@ function toPublicEvent(
     doorsAt: event.doorsAt.toISOString(),
     doorsLabel: formatWhen(event.doorsAt, EVENT_TIME_ZONE),
     showLabel: formatWhen(event.startsAt, EVENT_TIME_ZONE),
-    venue: event.venue,
+    venue: {
+      name: shownText(event.venue.name, 'Venue'),
+      address: stripPoshUrls(event.venue.address),
+      city: shownText(event.venue.city, ''),
+      state: shownText(event.venue.state, ''),
+      postalCode: event.venue.postalCode,
+      timezone: event.venue.timezone,
+    },
     tiers,
     groups: publicGroups(event.ticketGroups ?? [], tiers),
     lineup: publicLineup(event.performers ?? []),
     spotifyTrackUrl: canonicalSpotifyTrackUrl(event.spotifyTrackUrl),
   }
+}
+
+function shownText(value: string, fallback: string): string {
+  const stripped = stripPoshUrls(value)
+  if (stripped === value) return value
+  return stripped.trim() || fallback
+}
+
+function shownOptional(value: string | null): string | null {
+  if (value == null) return null
+  const stripped = stripPoshUrls(value)
+  if (stripped === value) return value
+  return stripped.trim() ? stripped : null
 }
 
 function publicGroups(

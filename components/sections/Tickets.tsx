@@ -4,10 +4,8 @@ import { Check, AlertCircle } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { AnimatedSection, StaggerContainer, staggerChild } from '@/components/ui/AnimatedSection'
 import { getAvailabilityLabel, cn } from '@/lib/utils'
+import { FESTIVAL_TICKETS_HREF } from '@/lib/site-links'
 import type { TicketTier } from '@/lib/types'
-
-const POSH_URL = 'https://posh.vip/e/lovenrnb-festival'
-const VIP_URL = 'https://wl.eventim.us/event/kaash-paige/708839?afflky=RichsHouston'
 
 interface TicketsProps {
   tiers: TicketTier[]
@@ -95,9 +93,7 @@ function TierCard({ tier }: { tier: TicketTier }) {
         </div>
 
         <a
-          href={soldOut ? undefined : (tier.id === 'tier-vip-table' ? VIP_URL : POSH_URL)}
-          target="_blank"
-          rel="noopener noreferrer"
+          href={soldOut ? undefined : FESTIVAL_TICKETS_HREF}
           className={cn(
             'flex items-center justify-center h-12 font-body text-xs font-semibold uppercase tracking-[0.15em] transition-all duration-200',
             soldOut

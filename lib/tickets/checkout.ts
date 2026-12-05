@@ -7,6 +7,7 @@ import { heldAdmissions, lockTicketType, releaseExpiredEmbeddedHolds, releaseSig
 import { consumeRateLimit } from './rate-limit'
 import { stripePayments, type TicketPayments } from './payments'
 import { checkoutBuyerMetadata } from './buyer'
+import { usableExternalUrl } from './posh'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const IDEMPOTENCY = /^[A-Za-z0-9_-]{8,200}$/
@@ -77,7 +78,8 @@ export async function createTicketCheckout(
     if (prior.ticketTypeId !== input.ticketTypeId || prior.quantity !== input.quantity || prior.buyerEmail !== email) {
       return { ok: false, status: 409, error: 'This checkout was already used for a different order. Reload the page and try again.' }
     }
-    if (prior.checkoutUrl && prior.status === 'active') return { ok: true, url: prior.checkoutUrl }
+    const priorUrl = usableExternalUrl(prior.checkoutUrl)
+    if (priorUrl && prior.status === 'active') return { ok: true, url: priorUrl }
     if (prior.status !== 'active') {
       return { ok: false, status: 409, error: 'This checkout expired. Reload the page and try again.' }
     }
@@ -207,7 +209,8 @@ async function reserveHold(input: {
 
 async function openStripeSession(hold: HoldRecord, payments: TicketPayments, buyerMetadata: Record<string, string>): Promise<CheckoutResult> {
   const prisma = getPrisma()
-  if (hold.checkoutUrl && hold.stripeCheckoutSessionId) return { ok: true, url: hold.checkoutUrl }
+  const existingUrl = usableExternalUrl(hold.checkoutUrl)
+  if (existingUrl && hold.stripeCheckoutSessionId) return { ok: true, url: existingUrl }
 
   const tier = await prisma.ticketType.findUnique({
     where: { id: hold.ticketTypeId },
