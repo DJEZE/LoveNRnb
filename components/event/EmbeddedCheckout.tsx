@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js'
 import { loadStripe, type PaymentRequest, type Stripe, type StripeExpressCheckoutElementConfirmEvent } from '@stripe/stripe-js'
 import { ChevronDown } from 'lucide-react'
-import { buyerForPayment } from '@/lib/tickets/buyer'
+import { buyerForPayment, GENDER_REQUIRED_ERROR, requireCheckoutGender } from '@/lib/tickets/buyer'
 import { formatCents } from '@/lib/tickets/money'
 import { CARD_PAYMENT_OPTIONS, uaFamily, walletCheckingLabel } from '@/lib/tickets/wallet-ui'
 
@@ -46,6 +46,7 @@ export function EmbeddedCheckout({
   payDock,
   onNeedAgreement,
   onMode,
+  onBuyer,
 }: {
   publishableKey: string
   amountCents: number
@@ -56,6 +57,7 @@ export function EmbeddedCheckout({
   payDock: HTMLElement | null
   onNeedAgreement: () => void
   onMode: (mode: 'wallet' | 'card' | 'more') => void
+  onBuyer?: (buyer: Buyer) => void
 }) {
   const stripePromise = useMemo(() => stripeFor(publishableKey), [publishableKey])
   const options = useMemo(() => ({
@@ -86,6 +88,7 @@ export function EmbeddedCheckout({
         payDock={payDock}
         onNeedAgreement={onNeedAgreement}
         onMode={onMode}
+        onBuyer={onBuyer}
       />
     </Elements>
   )
@@ -100,6 +103,7 @@ function CheckoutFields({
   payDock,
   onNeedAgreement,
   onMode,
+  onBuyer,
 }: {
   amountCents: number
   currency: string
@@ -109,6 +113,7 @@ function CheckoutFields({
   payDock: HTMLElement | null
   onNeedAgreement: () => void
   onMode: (mode: 'wallet' | 'card' | 'more') => void
+  onBuyer?: (buyer: Buyer) => void
 }) {
   const stripe = useStripe()
   const elements = useElements()
@@ -123,8 +128,10 @@ function CheckoutFields({
   const walletRequest = useRef<PaymentRequest | null>(null)
   const reported = useRef(false)
   const buyerRef = useRef(buyer)
+  const onBuyerRef = useRef(onBuyer)
   const payWithMethodRef = useRef<(payer: Buyer, paymentMethodId: string, complete: (status: 'success' | 'fail') => void) => void>(() => {})
   buyerRef.current = buyer
+  onBuyerRef.current = onBuyer
   const checkingLabel = walletCheckingLabel(typeof navigator === 'undefined' ? '' : navigator.userAgent)
 
   useEffect(() => {
@@ -149,6 +156,7 @@ function CheckoutFields({
         setError(chosen.error)
         return
       }
+      onBuyerRef.current?.(chosen.buyer)
       payWithMethodRef.current(chosen.buyer, event.paymentMethod.id, (status) => event.complete(status))
     })
     request.canMakePayment().then((result) => {
@@ -336,6 +344,10 @@ function CheckoutFields({
   }
 
   function onPay() {
+    if (!requireCheckoutGender(buyer.gender).ok) {
+      setError(GENDER_REQUIRED_ERROR)
+      return
+    }
     if (!agreed) {
       onNeedAgreement()
       return
@@ -435,7 +447,7 @@ function CheckoutFields({
           type="button"
           data-testid="pay-total"
           onClick={onPay}
-          disabled={pending || !agreed || !stripe || (showCardForm && !elements)}
+          disabled={pending || !agreed || !stripe || !requireCheckoutGender(buyer.gender).ok || (showCardForm && !elements)}
           className="h-12 w-full rounded-full bg-[#CC0000] font-body text-base font-semibold text-white disabled:opacity-40"
         >
           {pending ? 'Paying…' : `Pay ${formatCents(amountCents, currency)}`}

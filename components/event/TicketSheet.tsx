@@ -6,10 +6,11 @@ import type { FormEvent, KeyboardEvent } from 'react'
 import { ArrowLeft, ChevronDown, ChevronUp, ShoppingCart } from 'lucide-react'
 import type { PublicTier } from '@/lib/tickets/catalog'
 import { buyerFeeQuote } from '@/lib/tickets/buyer-fee'
-import { parsePublicCheckout } from '@/lib/tickets/buyer'
+import { parsePublicCheckout, requireCheckoutGender } from '@/lib/tickets/buyer'
 import { feeUnitsPerPurchase, ticketsInBundle } from '@/lib/tickets/bundle'
 import { groupFromLabel, initialCollapsedGroups, publicSheetSections } from '@/lib/tickets/sheet-groups'
 import { continueBlockReason, quoteMatchesIssuedTickets, selectionLines, selectionTotals, stepBundleTickets, ticketButtonLabel } from '@/lib/tickets/sheet-quantity'
+import { GenderField } from '@/components/tickets/GenderField'
 import { formatCents } from '@/lib/tickets/money'
 import { tierSaleLabel, tierSaleState } from '@/lib/tickets/offer'
 
@@ -189,23 +190,19 @@ function BuyerFields({
   lastName,
   email,
   phone,
-  gender,
   onFirstName,
   onLastName,
   onEmail,
   onPhone,
-  onGender,
 }: {
   firstName: string
   lastName: string
   email: string
   phone: string
-  gender: string
   onFirstName: (value: string) => void
   onLastName: (value: string) => void
   onEmail: (value: string) => void
   onPhone: (value: string) => void
-  onGender: (value: string) => void
 }) {
   return (
     <div className="mt-3 grid grid-cols-2 gap-1.5">
@@ -213,13 +210,6 @@ function BuyerFields({
       <input required autoComplete="family-name" placeholder="Last name" aria-label="Last name" value={lastName} onChange={(event) => onLastName(event.target.value)} className={fieldClass} />
       <input required type="email" autoComplete="email" placeholder="Email" aria-label="Email" value={email} onChange={(event) => onEmail(event.target.value)} className={`${fieldClass} col-span-2`} />
       <input required type="tel" autoComplete="tel" placeholder="Phone" aria-label="Phone" value={phone} onChange={(event) => onPhone(event.target.value)} className={`${fieldClass} col-span-2`} />
-      <select value={gender} onChange={(event) => onGender(event.target.value)} aria-label="Gender" className={`${fieldClass} col-span-2`}>
-        <option value="">Gender (optional)</option>
-        <option value="FEMALE">Female</option>
-        <option value="MALE">Male</option>
-        <option value="NON_BINARY">Non-binary</option>
-        <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
-      </select>
     </div>
   )
 }
@@ -593,6 +583,12 @@ export function TicketSheet({
                       payDock={payDock}
                       onNeedAgreement={() => setError('Agree to the terms to pay.')}
                       onMode={setPayMode}
+                      onBuyer={(next) => {
+                        setFirstName(next.firstName)
+                        setLastName(next.lastName)
+                        setEmail(next.email)
+                        setPhone(next.phone)
+                      }}
                     />
                   ) : null}
                   {surface === 'hosted' ? (
@@ -607,12 +603,10 @@ export function TicketSheet({
                       lastName={lastName}
                       email={email}
                       phone={phone}
-                      gender={gender}
                       onFirstName={setFirstName}
                       onLastName={setLastName}
                       onEmail={setEmail}
                       onPhone={setPhone}
-                      onGender={setGender}
                     />
                   ) : null}
 
@@ -628,19 +622,22 @@ export function TicketSheet({
             </div>
 
             {step === 'checkout' ? (
-              <div ref={setPayDock} className="shrink-0 border-t border-white/10 px-4 pb-3 pt-2">
+              <div className="shrink-0 border-t border-white/10 px-4 pb-3 pt-2">
+                <GenderField value={gender} onChange={(value) => { setGender(value); setError(null) }} />
                 {surface === 'hosted' ? (
-                  <form onSubmit={onCheckout}>
+                  <form onSubmit={onCheckout} className="mt-2">
                     <button
                       type="submit"
                       data-testid="pay-total"
-                      disabled={!enabled || pending || !agreed || !quoteReady}
+                      disabled={!enabled || pending || !agreed || !quoteReady || !requireCheckoutGender(gender).ok}
                       className="h-12 w-full rounded-full bg-[#CC0000] font-body text-base font-semibold text-white disabled:opacity-40"
                     >
                       {pending ? 'Paying…' : `Pay ${quote ? formatCents(quote.totalCents, quote.currency) : ''}`}
                     </button>
                   </form>
-                ) : null}
+                ) : (
+                  <div ref={setPayDock} className="mt-2" />
+                )}
               </div>
             ) : null}
 

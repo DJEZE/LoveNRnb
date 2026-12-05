@@ -202,6 +202,7 @@ serial('the backfill marks VIP Tables, and checkout issues one QR per table', as
     lastName: 'Pair',
     email: 'table-two@example.com',
     phone: '555-0100',
+    gender: 'FEMALE',
     idempotencyKey: 'vip-table-two-embedded',
     rateSubject: 'vip-table-embedded-ip',
   }, { payments: payments.payments })

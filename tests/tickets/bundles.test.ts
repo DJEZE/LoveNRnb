@@ -61,6 +61,7 @@ serial('a $30 2-pack quotes two tickets, charges that total, and cannot oversell
     lastName: 'Lovelace',
     email: 'bogo@example.com',
     phone: '555-0100',
+    gender: 'FEMALE',
     idempotencyKey: `bogo-${crypto.randomUUID()}`,
     rateSubject: `bogo-ip-${crypto.randomUUID()}`,
   }, { payments: payments.payments })
@@ -82,6 +83,7 @@ serial('a $30 2-pack quotes two tickets, charges that total, and cannot oversell
     lastName: 'Hopper',
     email: 'second@example.com',
     phone: '555-0101',
+    gender: 'MALE',
     idempotencyKey: `bogo-2-${crypto.randomUUID()}`,
     rateSubject: `bogo-ip-2-${crypto.randomUUID()}`,
   }, { payments: payments.payments })
@@ -120,6 +122,7 @@ serial('a $30 2-pack quotes two tickets, charges that total, and cannot oversell
     lastName: 'Hopper',
     email: 'third@example.com',
     phone: '555-0102',
+    gender: 'PREFER_NOT_TO_SAY',
     idempotencyKey: `bogo-3-${crypto.randomUUID()}`,
     rateSubject: `bogo-ip-3-${crypto.randomUUID()}`,
   }, { payments: payments.payments })

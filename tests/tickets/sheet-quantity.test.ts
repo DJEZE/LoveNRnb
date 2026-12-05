@@ -130,7 +130,7 @@ test('typed checkout fields win over the wallet sheet', () => {
   assert.equal(filled.buyer.gender, 'FEMALE')
 
   const wallet = buyerForPayment(
-    { firstName: '', lastName: '', email: '', phone: '', gender: null },
+    { firstName: '', lastName: '', email: '', phone: '', gender: 'FEMALE' },
     { name: 'Grace Hopper', email: 'grace@example.com', phone: '555-0142' },
   )
   assert.equal(wallet.ok, true)
@@ -139,4 +139,11 @@ test('typed checkout fields win over the wallet sheet', () => {
   assert.equal(wallet.buyer.lastName, 'Hopper')
   assert.equal(wallet.buyer.email, 'grace@example.com')
   assert.equal(wallet.buyer.phone, '555-0142')
+  assert.equal(wallet.buyer.gender, 'FEMALE')
+
+  const missingGender = buyerForPayment(
+    { firstName: '', lastName: '', email: '', phone: '', gender: null },
+    { name: 'Grace Hopper', email: 'grace@example.com', phone: '555-0142' },
+  )
+  assert.equal(missingGender.ok, false)
 })

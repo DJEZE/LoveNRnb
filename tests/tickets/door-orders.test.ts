@@ -40,6 +40,7 @@ test('scanned and not-scanned split on none, partial, and all, and search matche
   assert.equal(matchesDoorSearch(ada, 'lnr-100'), true)
   assert.equal(matchesDoorSearch(ada, 'grace'), false)
   assert.equal(matchesDoorSearch(ada, '   '), true)
+  assert.equal(matchesDoorSearch({ ...ada, phone: '555-0199' }, '0199'), true)
 
   const scannedAt = new Date('2026-06-15T02:41:00.000Z')
   const view = toDoorOrder({
@@ -47,6 +48,8 @@ test('scanned and not-scanned split on none, partial, and all, and search matche
     publicNumber: 'LNR-200',
     name: 'Grace Hopper',
     email: 'grace@example.com',
+    phone: '555-0100',
+    buyerGender: 'FEMALE',
     status: 'paid',
     createdAt: new Date('2026-06-01T18:00:00.000Z'),
     tickets: [
@@ -73,6 +76,8 @@ test('scanned and not-scanned split on none, partial, and all, and search matche
       },
     ],
   })
+  assert.equal(view.phone, '555-0100')
+  assert.equal(view.gender, 'FEMALE')
   assert.equal(view.scannedCount, 2)
   assert.equal(view.ticketCount, 3)
   assert.equal(view.comp, true)

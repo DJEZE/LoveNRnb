@@ -15,7 +15,7 @@ import { consumeRateLimit } from './rate-limit'
  * EmbeddedPaymentDraft
  *   items: { ticketTypeId, quantity }[]   // same shape as hosted multi checkout
  *   firstName, lastName, email, phone     // wallet sheet or our buyer form
- *   gender?: FEMALE | MALE | NON_BINARY | PREFER_NOT_TO_SAY | null
+ *   gender: FEMALE | MALE | PREFER_NOT_TO_SAY
  *   idempotencyKey                        // retries reuse the same holds and PaymentIntent
  *   rateSubject                           // client IP, same limiter as hosted checkout
  *
