@@ -631,6 +631,76 @@ function GroupNameEditor({
   )
 }
 
+function TierPriceEditor({
+  tier,
+  onSaved,
+}: {
+  tier: Tier
+  onSaved: () => Promise<void>
+}) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(String(tier.priceCents / 100))
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        onClick={() => { setDraft(String(tier.priceCents / 100)); setError(null); setEditing(true) }}
+        className="text-zinc-300 hover:text-white underline decoration-dotted underline-offset-2 text-sm text-right w-full"
+        title="Click to edit price"
+      >
+        {formatCents(tier.priceCents)}
+      </button>
+    )
+  }
+
+  async function save() {
+    const cents = Math.round(Number(draft) * 100)
+    if (isNaN(cents) || cents < 0) { setError('Invalid price'); return }
+    if (cents === tier.priceCents) { setEditing(false); return }
+    setSaving(true)
+    setError(null)
+    try {
+      const res = await fetch(`/api/admin/ticket-types/${tier.id}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ priceCents: cents }),
+      })
+      if (!res.ok) { setError('Could not update price'); return }
+      await onSaved()
+      setEditing(false)
+    } catch {
+      setError('Could not update price')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <div className="flex items-center gap-1">
+        <span className="text-zinc-400 text-sm">$</span>
+        <input
+          type="number"
+          min="0"
+          step="0.01"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') void save(); if (e.key === 'Escape') setEditing(false) }}
+          disabled={saving}
+          autoFocus
+          className="w-20 bg-zinc-800 border border-zinc-600 text-white text-sm px-2 py-1 text-right"
+        />
+        <button type="button" onClick={() => void save()} disabled={saving} className="text-xs text-green-400 hover:text-green-300 disabled:opacity-40">Save</button>
+        <button type="button" onClick={() => setEditing(false)} disabled={saving} className="text-xs text-zinc-500 hover:text-white disabled:opacity-40">✕</button>
+      </div>
+      {error && <p className="text-red-400 text-xs">{error}</p>}
+    </div>
+  )
+}
+
 function TicketsTab({
   eventId,
   tiers,
@@ -976,7 +1046,7 @@ function TicketsTab({
                   </div>
                 </td>
                 <td className="py-2.5 pr-6 text-zinc-400 text-xs">{tier.visibility}</td>
-                <td className="py-2.5 pr-6 text-right text-zinc-300">{formatCents(tier.priceCents)}</td>
+                <td className="py-2.5 pr-6 text-right"><TierPriceEditor tier={tier} onSaved={onReload} /></td>
                 <td className="py-2.5 pr-6 text-right text-zinc-300">{tier.soldCount}</td>
                 <td className="py-2.5 text-right text-zinc-400">{tier.inventoryCap}</td>
               </tr>
