@@ -10,6 +10,7 @@ import {
   selectionLines,
   selectionTotals,
   stepBundleTickets,
+  ticketButtonLabel,
 } from '../../lib/tickets/sheet-quantity'
 
 const limits = { minPurchases: 1, maxPurchases: 4 }
@@ -49,6 +50,13 @@ test('a bundle quote is ready only when the fee counted every issued ticket', ()
   assert.equal(quote.ticketCount === lines[0]?.bundleQuantity, false)
   assert.equal(quoteMatchesIssuedTickets({ subtotalCents: 3000, ticketCount: 1 }, totals, false), false)
   assert.equal(quoteMatchesIssuedTickets(quote, totals, true), false)
+})
+
+test('the ticket button says Select tickets until one is picked', () => {
+  assert.equal(ticketButtonLabel(0, null, false), 'Select tickets')
+  assert.equal(ticketButtonLabel(0, '$35.33', false), 'Select tickets')
+  assert.equal(ticketButtonLabel(2, null, true), 'Pricing…')
+  assert.equal(ticketButtonLabel(2, '$35.33', false), 'Continue · $35.33')
 })
 
 test('continue waits for a ticket, the terms, and a finished quote', () => {

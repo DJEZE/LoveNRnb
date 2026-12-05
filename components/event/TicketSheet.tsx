@@ -9,7 +9,7 @@ import { buyerFeeQuote } from '@/lib/tickets/buyer-fee'
 import { parsePublicCheckout } from '@/lib/tickets/buyer'
 import { ticketsInBundle } from '@/lib/tickets/bundle'
 import { groupFromLabel, initialCollapsedGroups, publicSheetSections } from '@/lib/tickets/sheet-groups'
-import { continueBlockReason, quoteMatchesIssuedTickets, selectionLines, selectionTotals, stepBundleTickets } from '@/lib/tickets/sheet-quantity'
+import { continueBlockReason, quoteMatchesIssuedTickets, selectionLines, selectionTotals, stepBundleTickets, ticketButtonLabel } from '@/lib/tickets/sheet-quantity'
 import { formatCents } from '@/lib/tickets/money'
 import { tierSaleLabel, tierSaleState } from '@/lib/tickets/offer'
 
@@ -119,7 +119,7 @@ function TierCard({
           {size} pack
         </p>
       ) : null}
-      {tier.description ? <p className="mt-2 font-body text-xs leading-relaxed text-white/45">{tier.description}</p> : null}
+      {tier.description ? <p className="mt-2 truncate font-body text-xs text-white/45">{tier.description}</p> : null}
       {!tier.onSale && tier.reason ? <p className="mt-2 font-body text-xs text-white/40">{tier.reason}</p> : null}
     </div>
   )
@@ -257,6 +257,8 @@ export function TicketSheet({
   const [unlocking, setUnlocking] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [continueHint, setContinueHint] = useState<string | null>(null)
+  const [payMode, setPayMode] = useState<'wallet' | 'card' | 'more'>('wallet')
+  const [payDock, setPayDock] = useState<HTMLDivElement | null>(null)
   const [quote, setQuote] = useState<FeeQuote | null>(null)
   const [quoting, setQuoting] = useState(false)
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -560,70 +562,87 @@ export function TicketSheet({
               ) : (
                 <div data-testid="checkout-step">
                   <div data-testid="order-summary">
-                    <ul className="space-y-0.5">
+                    <ul className="space-y-2">
                       {lines.map((line) => {
                         const tier = tiers.find((item) => item.id === line.ticketTypeId)
                         return (
-                          <li key={line.ticketTypeId} className="flex justify-between gap-3 font-body text-sm text-white">
-                            <span>{tier?.name} · {line.tickets} {line.tickets === 1 ? 'ticket' : 'tickets'}</span>
+                          <li key={line.ticketTypeId} className="flex items-center justify-between gap-3 font-body text-sm text-white">
+                            <span className="flex min-w-0 items-center gap-2">
+                              <span className="truncate">{tier?.name}</span>
+                              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white/15 px-1.5 text-xs tabular-nums">{line.tickets}</span>
+                            </span>
                             <span className="shrink-0 tabular-nums">{formatCents(line.faceCents, tier?.currency ?? currency)}</span>
                           </li>
                         )
                       })}
                     </ul>
-                    <div className="mt-1 flex justify-between gap-3 font-body text-xs text-white/55">
+                    <div className="mt-2 flex justify-between gap-3 font-body text-sm text-white/60">
                       <span>Service fee (incl. sales tax)</span>
                       <span className="tabular-nums">{quoteReady && quote ? formatCents(quote.feeCents, quote.currency) : '—'}</span>
                     </div>
-                    <div className="mt-1 flex justify-between gap-3 font-body text-sm font-semibold text-white">
-                      <span>Total</span>
-                      <span className="tabular-nums">{quoteReady && quote ? formatCents(quote.totalCents, quote.currency) : '—'}</span>
-                    </div>
                   </div>
 
-                  <BuyerFields
-                    firstName={firstName}
-                    lastName={lastName}
-                    email={email}
-                    phone={phone}
-                    gender={gender}
-                    onFirstName={setFirstName}
-                    onLastName={setLastName}
-                    onEmail={setEmail}
-                    onPhone={setPhone}
-                    onGender={setGender}
-                  />
-
-                  {error ? <p className="mt-2 font-body text-sm text-gold" role="alert">{error}</p> : null}
-
-                  {surface === 'pricing' ? <p className="mt-3 font-body text-sm text-white/50">Pricing…</p> : null}
-                  {surface === 'embedded' && quote ? (
-                    <div className="mt-3">
-                      <EmbeddedCheckout
-                        publishableKey={publishableKey}
-                        amountCents={quote.totalCents}
-                        currency={quote.currency}
-                        items={apiItems}
-                        buyer={buyer}
-                        agreed={agreed}
-                        onNeedAgreement={() => setError('Agree to the terms to pay.')}
-                      />
-                    </div>
+                  {surface === 'embedded' && quote && payDock ? (
+                    <EmbeddedCheckout
+                      publishableKey={publishableKey}
+                      amountCents={quote.totalCents}
+                      currency={quote.currency}
+                      items={apiItems}
+                      buyer={buyer}
+                      agreed={agreed}
+                      payDock={payDock}
+                      onNeedAgreement={() => setError('Agree to the terms to pay.')}
+                      onMode={setPayMode}
+                    />
                   ) : null}
                   {surface === 'hosted' ? (
-                    <form onSubmit={onCheckout} className="mt-3">
-                      <button
-                        type="submit"
-                        disabled={!enabled || pending || !agreed || !quoteReady}
-                        className="h-11 w-full rounded-full bg-[#CC0000] font-body text-sm font-semibold text-white disabled:opacity-40"
-                      >
-                        {pending ? 'Opening checkout…' : quoting ? 'Pricing…' : `Pay ${quote ? formatCents(quote.totalCents, quote.currency) : ''}`}
-                      </button>
-                    </form>
+                    <div className="mt-3" data-testid="payment-method">
+                      <p className="font-body text-xs text-white/45">Payment method</p>
+                      <p className="mt-1 flex h-11 items-center rounded-xl border border-white/15 px-3 font-body text-sm text-white">Pay with card</p>
+                    </div>
                   ) : null}
+                  {surface !== 'embedded' || payMode !== 'wallet' ? (
+                    <BuyerFields
+                      firstName={firstName}
+                      lastName={lastName}
+                      email={email}
+                      phone={phone}
+                      gender={gender}
+                      onFirstName={setFirstName}
+                      onLastName={setLastName}
+                      onEmail={setEmail}
+                      onPhone={setPhone}
+                      onGender={setGender}
+                    />
+                  ) : null}
+
+                  {error ? <p className="mt-2 font-body text-sm text-gold" role="alert">{error}</p> : null}
+                  {surface === 'pricing' ? <p className="mt-3 font-body text-sm text-white/50">Pricing…</p> : null}
+
+                  <div className="mt-3 flex justify-between gap-3 font-body text-base font-semibold text-white">
+                    <span>Total due</span>
+                    <span className="tabular-nums">{quoteReady && quote ? formatCents(quote.totalCents, quote.currency) : '—'}</span>
+                  </div>
                 </div>
               )}
             </div>
+
+            {step === 'checkout' ? (
+              <div ref={setPayDock} className="shrink-0 border-t border-white/10 px-4 pb-3 pt-2">
+                {surface === 'hosted' ? (
+                  <form onSubmit={onCheckout}>
+                    <button
+                      type="submit"
+                      data-testid="pay-total"
+                      disabled={!enabled || pending || !agreed || !quoteReady}
+                      className="h-12 w-full rounded-full bg-[#CC0000] font-body text-base font-semibold text-white disabled:opacity-40"
+                    >
+                      {pending ? 'Paying…' : `Pay ${quote ? formatCents(quote.totalCents, quote.currency) : ''}`}
+                    </button>
+                  </form>
+                ) : null}
+              </div>
+            ) : null}
 
             {step === 'tickets' ? (
               <div className="shrink-0 border-t border-white/10 px-4 pb-3 pt-2">
@@ -654,7 +673,11 @@ export function TicketSheet({
                   onClick={tryContinue}
                   className={`h-12 w-full rounded-full bg-[#CC0000] font-body text-base font-semibold text-white ${canContinue ? '' : 'opacity-40'}`}
                 >
-                  {quoteReady && quote ? `Continue · ${formatCents(quote.totalCents, quote.currency)}` : quoting ? 'Pricing…' : 'Continue'}
+                  {ticketButtonLabel(
+                    totals.issuedTickets,
+                    quoteReady && quote ? formatCents(quote.totalCents, quote.currency) : null,
+                    quoting,
+                  )}
                 </button>
               </div>
             ) : null}

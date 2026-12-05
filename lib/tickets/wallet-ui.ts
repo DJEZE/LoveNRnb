@@ -43,6 +43,14 @@ export const CARD_PAYMENT_OPTIONS = {
   wallets: { applePay: 'never' as const, googlePay: 'never' as const, link: 'never' as const },
 }
 
+/** Shown in the payment row while the wallet is probed. Never an empty pill. */
+export function walletCheckingLabel(userAgent: string): string {
+  const family = uaFamily(userAgent)
+  if (family.startsWith('ios')) return 'Checking Apple Pay…'
+  if (family.startsWith('android')) return 'Checking Google Pay…'
+  return 'Checking payment…'
+}
+
 export function uaFamily(userAgent: string): string {
   const ua = userAgent.toLowerCase()
   if (ua.includes('iphone') || ua.includes('ipad') || ua.includes('ipod')) {

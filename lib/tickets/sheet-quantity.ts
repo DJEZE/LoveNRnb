@@ -72,6 +72,13 @@ export function selectionTotals(lines: SheetLine[]): { faceCents: number; issued
  * stepper counted bundles. A 2-pack quote (ticketCount 2) never matched a stepper
  * of 1, so the fee and total stayed blank and payment never opened.
  */
+/** Sticky ticket button. Nothing selected yet reads "Select tickets". */
+export function ticketButtonLabel(tickets: number, totalLabel: string | null, quoting: boolean): string {
+  if (tickets < 1) return 'Select tickets'
+  if (!totalLabel || quoting) return 'Pricing…'
+  return `Continue · ${totalLabel}`
+}
+
 /** Why Continue stays put. Null means the buyer can open checkout. */
 export function continueBlockReason(input: {
   tickets: number
