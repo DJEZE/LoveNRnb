@@ -1,5 +1,6 @@
 import { importPKCS8, SignJWT } from 'jose'
 import { SAMPLE_BANNER, siteOrigin } from './config'
+import { isPoshVipUrl } from './posh'
 import { getPrisma } from './db'
 import { loadSigningKeys, signTicketToken } from './qr'
 
@@ -110,8 +111,9 @@ export async function googleWalletSaveUrl(order: WalletOrder, tickets = order.ti
       }
     })
 
-    const hero = order.event.heroImageUrl?.startsWith('https://')
-      ? { heroImage: { sourceUri: { uri: order.event.heroImageUrl } } }
+    const heroUrl = order.event.heroImageUrl
+    const hero = heroUrl?.startsWith('https://') && !isPoshVipUrl(heroUrl)
+      ? { heroImage: { sourceUri: { uri: heroUrl } } }
       : {}
 
     const payload = {

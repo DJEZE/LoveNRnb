@@ -1,5 +1,6 @@
 import { SAMPLE_BANNER, SUPPORT_EMAIL } from './config'
 import { publicAddress } from './event-display'
+import { isPoshVipUrl } from './posh'
 import { buildEventIcs, googleCalendarUrl, type CalendarEvent } from './ics'
 import { escapeHtml, formatCents } from './money'
 
@@ -65,6 +66,7 @@ export type TicketEmailInput = {
   totalCents: number
   tickets: EmailTicketCard[]
   walletUrl: string | null
+  buyer?: { name: string; email: string; phone?: string | null }
   logoSrc?: string
   stampedAt?: Date
 }
@@ -175,6 +177,9 @@ export function buildTicketEmail(input: TicketEmailInput): RenderedTicketEmail {
     '',
     `Age: ${input.agePolicy}`,
     `Order ${input.publicNumber}`,
+    input.buyer?.name ? `Buyer: ${input.buyer.name}` : '',
+    input.buyer?.email ?? '',
+    input.buyer?.phone ?? '',
     '',
     'Your order',
     ...input.lines.map((line) => `${line.label} — ${money(line.amountCents)}`),
@@ -215,6 +220,10 @@ export function buildTicketEmail(input: TicketEmailInput): RenderedTicketEmail {
       <p style="margin:2px 0 0;font-family:${FONT};font-size:15px;line-height:21px;color:${CREAM};">${escapeHtml(input.agePolicy)}</p>
       <p style="margin:16px 0 0;font-family:${FONT};font-size:13px;line-height:18px;letter-spacing:0.08em;text-transform:uppercase;color:${MUTED};">Order</p>
       <p style="margin:2px 0 0;font-family:${FONT};font-size:18px;line-height:24px;font-weight:700;color:${INK};">${escapeHtml(input.publicNumber)}</p>
+      ${input.buyer ? `<p style="margin:16px 0 0;font-family:${FONT};font-size:13px;line-height:18px;letter-spacing:0.08em;text-transform:uppercase;color:${MUTED};">Buyer</p>
+      <p style="margin:2px 0 0;font-family:${FONT};font-size:15px;line-height:21px;color:${CREAM};">${escapeHtml(input.buyer.name)}</p>
+      <p style="margin:2px 0 0;font-family:${FONT};font-size:15px;line-height:21px;color:${CREAM};">${escapeHtml(input.buyer.email)}</p>
+      ${input.buyer.phone ? `<p style="margin:2px 0 0;font-family:${FONT};font-size:15px;line-height:21px;color:${CREAM};">${escapeHtml(input.buyer.phone)}</p>` : ''}` : ''}
     `),
     contentRow(breakdownTable(input.lines, input.totalCents, money), '0 24px 8px'),
     hasTickets ? contentRow(`
@@ -342,6 +351,7 @@ function usableHttpUrl(value: string | null | undefined): string | null {
   const trimmed = value.trim()
   if (!trimmed || /[\s<>"']/.test(trimmed)) return null
   if (!/^https?:\/\//i.test(trimmed)) return null
+  if (isPoshVipUrl(trimmed)) return null
   return trimmed
 }
 

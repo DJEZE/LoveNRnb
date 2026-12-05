@@ -26,6 +26,8 @@ export type EmailSender = (message: OutboundEmail) => Promise<{ providerMessageI
 type LoadedOrder = Omit<WalletOrder, 'tickets' | 'event'> & {
   id: string
   name: string
+  phone: string | null
+  buyerPhone: string | null
   totalCents: number
   faceCents: number
   buyerFeeCents: number
@@ -136,6 +138,11 @@ async function renderTickets(order: LoadedOrder): Promise<OutboundEmail> {
     totalCents: order.totalCents,
     tickets: cards,
     walletUrl,
+    buyer: {
+      name: order.name,
+      email: order.email,
+      phone: order.buyerPhone || order.phone,
+    },
   })
   attachments.push({ name: message.icsFilename, content: Buffer.from(message.ics, 'utf8') })
 

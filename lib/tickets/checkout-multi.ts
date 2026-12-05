@@ -7,6 +7,7 @@ import { heldAdmissions, lockTicketType, releaseExpiredEmbeddedHolds, releaseSig
 import { consumeRateLimit } from './rate-limit'
 import { stripePayments, type TicketPayments } from './payments'
 import { checkoutBuyerMetadata } from './buyer'
+import { usableExternalUrl } from './posh'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const IDEMPOTENCY = /^[A-Za-z0-9_-]{8,200}$/
@@ -233,7 +234,7 @@ export async function createMultiTicketCheckout(
   // Hosted Checkout is the server fallback. The event page does not send buyers here.
   const existingSessionId = holds[0]?.stripeCheckoutSessionId
   if (existingSessionId && holds.every((hold) => hold.stripeCheckoutSessionId === existingSessionId)) {
-    const url = holds[0].checkoutUrl
+    const url = usableExternalUrl(holds[0].checkoutUrl)
     if (url) return { ok: true, url }
   }
 

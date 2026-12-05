@@ -2,11 +2,11 @@
 
 import dynamic from 'next/dynamic'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { FormEvent, KeyboardEvent } from 'react'
+import type { FormEvent, InputHTMLAttributes, KeyboardEvent } from 'react'
 import { ArrowLeft, ChevronDown, ChevronUp, ShoppingCart } from 'lucide-react'
 import type { PublicTier } from '@/lib/tickets/catalog'
 import { buyerFeeQuote } from '@/lib/tickets/buyer-fee'
-import { parsePublicCheckout, requireCheckoutGender } from '@/lib/tickets/buyer'
+import { paymentContactGate, type CheckoutField, type CheckoutFieldErrors } from '@/lib/tickets/checkout-fields'
 import { feeUnitsPerPurchase, ticketsInBundle } from '@/lib/tickets/bundle'
 import { groupFromLabel, initialCollapsedGroups, publicSheetSections } from '@/lib/tickets/sheet-groups'
 import { continueBlockReason, quoteMatchesIssuedTickets, selectionLines, selectionTotals, stepBundleTickets, ticketButtonLabel } from '@/lib/tickets/sheet-quantity'
@@ -40,7 +40,11 @@ type FeeQuote = {
   currency: string
 }
 
-const fieldClass = 'h-9 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30'
+const fieldClass = 'h-9 w-full border bg-black px-3 font-body text-sm text-white placeholder:text-white/30'
+
+function buyerInputClass(invalid: boolean) {
+  return `${fieldClass} ${invalid ? 'border-gold' : 'border-white/15'}`
+}
 
 function TierCard({
   tier,
@@ -185,11 +189,38 @@ function TierGroups({
   )
 }
 
+function BuyerField({
+  field,
+  error,
+  className,
+  ...props
+}: {
+  field: CheckoutField
+  error?: string
+  className?: string
+} & InputHTMLAttributes<HTMLInputElement>) {
+  const errorId = `${field}-error`
+  return (
+    <div className={className ? `min-w-0 ${className}` : 'min-w-0'}>
+      <input
+        {...props}
+        data-checkout-field={field}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
+        aria-required="true"
+        className={buyerInputClass(Boolean(error))}
+      />
+      {error ? <p id={errorId} className="mt-1 font-body text-xs text-gold" role="alert">{error}</p> : null}
+    </div>
+  )
+}
+
 function BuyerFields({
   firstName,
   lastName,
   email,
   phone,
+  errors,
   onFirstName,
   onLastName,
   onEmail,
@@ -199,17 +230,18 @@ function BuyerFields({
   lastName: string
   email: string
   phone: string
+  errors: CheckoutFieldErrors
   onFirstName: (value: string) => void
   onLastName: (value: string) => void
   onEmail: (value: string) => void
   onPhone: (value: string) => void
 }) {
   return (
-    <div className="mt-3 grid grid-cols-2 gap-1.5">
-      <input required autoComplete="given-name" placeholder="First name" aria-label="First name" value={firstName} onChange={(event) => onFirstName(event.target.value)} className={fieldClass} />
-      <input required autoComplete="family-name" placeholder="Last name" aria-label="Last name" value={lastName} onChange={(event) => onLastName(event.target.value)} className={fieldClass} />
-      <input required type="email" autoComplete="email" placeholder="Email" aria-label="Email" value={email} onChange={(event) => onEmail(event.target.value)} className={`${fieldClass} col-span-2`} />
-      <input required type="tel" autoComplete="tel" placeholder="Phone" aria-label="Phone" value={phone} onChange={(event) => onPhone(event.target.value)} className={`${fieldClass} col-span-2`} />
+    <div className="mt-3 grid grid-cols-2 gap-1.5" data-testid="buyer-fields">
+      <BuyerField field="firstName" error={errors.firstName} autoComplete="given-name" placeholder="First name" aria-label="First name" value={firstName} onChange={(event) => onFirstName(event.target.value)} />
+      <BuyerField field="lastName" error={errors.lastName} autoComplete="family-name" placeholder="Last name" aria-label="Last name" value={lastName} onChange={(event) => onLastName(event.target.value)} />
+      <BuyerField field="email" error={errors.email} className="col-span-2" type="email" inputMode="email" autoComplete="email" placeholder="Email" aria-label="Email" value={email} onChange={(event) => onEmail(event.target.value)} />
+      <BuyerField field="phone" error={errors.phone} className="col-span-2" type="tel" inputMode="tel" autoComplete="tel" placeholder="Phone" aria-label="Phone" value={phone} onChange={(event) => onPhone(event.target.value)} />
     </div>
   )
 }
@@ -246,8 +278,8 @@ export function TicketSheet({
   const [unlockError, setUnlockError] = useState<string | null>(null)
   const [unlocking, setUnlocking] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<CheckoutFieldErrors>({})
   const [continueHint, setContinueHint] = useState<string | null>(null)
-  const [payMode, setPayMode] = useState<'wallet' | 'card' | 'more'>('wallet')
   const [payDock, setPayDock] = useState<HTMLDivElement | null>(null)
   const [quote, setQuote] = useState<FeeQuote | null>(null)
   const [quoting, setQuoting] = useState(false)
@@ -413,18 +445,52 @@ export function TicketSheet({
     gender: gender || null,
   }
 
+  function clearField(field: CheckoutField) {
+    setFieldErrors((current) => {
+      if (!current[field]) return current
+      const next = { ...current }
+      delete next[field]
+      return next
+    })
+  }
+
+  function showFieldErrors(errors: CheckoutFieldErrors, field: CheckoutField) {
+    setFieldErrors(errors)
+    setError(null)
+    requestAnimationFrame(() => {
+      const scroller = scrollerRef.current
+      const target = scroller?.querySelector<HTMLElement>(`[data-checkout-field="${field}"]`)
+      if (!target || !scroller) return
+      const top = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - 12
+      scroller.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
+      const focusable = target.matches('input, select, textarea')
+        ? target
+        : target.querySelector<HTMLElement>('input, select, textarea')
+      focusable?.focus({ preventScroll: true })
+    })
+  }
+
   async function onCheckout(event: FormEvent) {
     event.preventDefault()
-    if (!enabled || !agreed) return
-    const parsed = parsePublicCheckout(buyer)
-    if (!parsed.ok) {
-      setError(parsed.error)
+    if (!enabled) return
+    const gate = paymentContactGate(buyer, 'confirm')
+    if (!gate.ok || !gate.buyer) {
+      if (!gate.ok) showFieldErrors(gate.errors, gate.field)
+      return
+    }
+    if (!agreed) {
+      setError('Agree to the terms to pay.')
+      return
+    }
+    if (!quoteReady) {
+      setError('Still pricing this order.')
       return
     }
     if (apiItems.length === 0) return
     if (!idempotencyKey.current) idempotencyKey.current = crypto.randomUUID()
     setPending(true)
     setError(null)
+    setFieldErrors({})
     try {
       const res = await fetch('/api/tickets/checkout-multi', {
         method: 'POST',
@@ -434,11 +500,11 @@ export function TicketSheet({
         },
         body: JSON.stringify({
           items: apiItems,
-          firstName: parsed.buyer.firstName,
-          lastName: parsed.buyer.lastName,
-          email: parsed.buyer.email,
-          phone: parsed.buyer.phone,
-          gender: parsed.buyer.gender,
+          firstName: gate.buyer.firstName,
+          lastName: gate.buyer.lastName,
+          email: gate.buyer.email,
+          phone: gate.buyer.phone,
+          gender: gate.buyer.gender,
         }),
       })
       const data = await res.json().catch(() => ({})) as { error?: string; url?: string }
@@ -572,6 +638,25 @@ export function TicketSheet({
                     </div>
                   </div>
 
+                  <BuyerFields
+                    firstName={firstName}
+                    lastName={lastName}
+                    email={email}
+                    phone={phone}
+                    errors={fieldErrors}
+                    onFirstName={(value) => { setFirstName(value); clearField('firstName') }}
+                    onLastName={(value) => { setLastName(value); clearField('lastName') }}
+                    onEmail={(value) => { setEmail(value); clearField('email') }}
+                    onPhone={(value) => { setPhone(value); clearField('phone') }}
+                  />
+                  <div className="mt-3" data-testid="attendee-questions">
+                    <GenderField
+                      value={gender}
+                      error={fieldErrors.gender}
+                      onChange={(value) => { setGender(value); clearField('gender'); setError(null) }}
+                    />
+                  </div>
+
                   {surface === 'embedded' && quote && payDock ? (
                     <EmbeddedCheckout
                       publishableKey={publishableKey}
@@ -582,12 +667,13 @@ export function TicketSheet({
                       agreed={agreed}
                       payDock={payDock}
                       onNeedAgreement={() => setError('Agree to the terms to pay.')}
-                      onMode={setPayMode}
+                      onContactInvalid={showFieldErrors}
                       onBuyer={(next) => {
                         setFirstName(next.firstName)
                         setLastName(next.lastName)
                         setEmail(next.email)
                         setPhone(next.phone)
+                        setFieldErrors({})
                       }}
                     />
                   ) : null}
@@ -597,23 +683,11 @@ export function TicketSheet({
                       <p className="mt-1 flex h-11 items-center rounded-xl border border-white/15 px-3 font-body text-sm text-white">Pay with card</p>
                     </div>
                   ) : null}
-                  {surface !== 'embedded' || payMode !== 'wallet' ? (
-                    <BuyerFields
-                      firstName={firstName}
-                      lastName={lastName}
-                      email={email}
-                      phone={phone}
-                      onFirstName={setFirstName}
-                      onLastName={setLastName}
-                      onEmail={setEmail}
-                      onPhone={setPhone}
-                    />
-                  ) : null}
 
                   {error ? <p className="mt-2 font-body text-sm text-gold" role="alert">{error}</p> : null}
                   {surface === 'pricing' ? <p className="mt-3 font-body text-sm text-white/50">Pricing…</p> : null}
 
-                  <div className="mt-3 flex justify-between gap-3 font-body text-base font-semibold text-white">
+                  <div className="mt-3 flex justify-between gap-3 font-body text-base font-semibold text-white" data-testid="total-due">
                     <span>Total due</span>
                     <span className="tabular-nums">{quoteReady && quote ? formatCents(quote.totalCents, quote.currency) : '—'}</span>
                   </div>
@@ -622,21 +696,20 @@ export function TicketSheet({
             </div>
 
             {step === 'checkout' ? (
-              <div className="shrink-0 border-t border-white/10 px-4 pb-3 pt-2">
-                <GenderField value={gender} onChange={(value) => { setGender(value); setError(null) }} />
+              <div className="sticky bottom-0 z-10 shrink-0 border-t border-white/10 bg-black px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
                 {surface === 'hosted' ? (
-                  <form onSubmit={onCheckout} className="mt-2">
+                  <form onSubmit={onCheckout} noValidate>
                     <button
                       type="submit"
                       data-testid="pay-total"
-                      disabled={!enabled || pending || !agreed || !quoteReady || !requireCheckoutGender(gender).ok}
+                      disabled={!enabled || pending}
                       className="h-12 w-full rounded-full bg-[#CC0000] font-body text-base font-semibold text-white disabled:opacity-40"
                     >
                       {pending ? 'Paying…' : `Pay ${quote ? formatCents(quote.totalCents, quote.currency) : ''}`}
                     </button>
                   </form>
                 ) : (
-                  <div ref={setPayDock} className="mt-2" />
+                  <div ref={setPayDock} data-testid="pay-dock" />
                 )}
               </div>
             ) : null}

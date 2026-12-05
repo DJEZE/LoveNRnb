@@ -11,7 +11,7 @@ npx prisma migrate deploy
 SEED_SAMPLE_EVENT=yes npx tsx prisma/seed.ts
 ```
 
-The seed refuses to run unless `SEED_SAMPLE_EVENT=yes`. Run it against the preview database. It upserts one fake event, `SAMPLE EVENT - not real`, at `/buy/sample-example-hall`. That page is not linked from the homepage or the nav. `/tickets` is still the Posh embed.
+The seed refuses to run unless `SEED_SAMPLE_EVENT=yes`. Run it against the preview database. It upserts one fake event, `SAMPLE EVENT - not real`, at `/buy/sample-example-hall`. That page is not linked from the homepage or the nav. `/tickets` redirects to `/events`.
 
 Venue and Event ids are cuid strings. The event image is `hero_image_url`, a plain URL. Phase 5 can add Post, Media, and Comment that reference those ids, and a future Artist id is the same string type. This phase does not pick a storage vendor and does not store file bytes.
 

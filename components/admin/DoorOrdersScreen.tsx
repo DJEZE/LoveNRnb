@@ -294,7 +294,7 @@ export function DoorOrdersScreen({
                                 <span className="rounded-full bg-amber-950 px-2 py-0.5 text-[11px] font-semibold text-amber-200">Comp</span>
                               ) : null}
                             </span>
-                            <span className="block truncate text-xs text-zinc-400">{ticket.ownerName}</span>
+                            <span className="block truncate text-xs text-zinc-400">{ticket.ownerName}{ticket.ownerPhone ? ` · ${ticket.ownerPhone}` : ''}</span>
                           </span>
                           <span className="shrink-0 text-right">
                             <span className={`block text-xs font-semibold ${ticket.state === 'scanned' ? 'text-green-300' : 'text-zinc-300'}`}>
