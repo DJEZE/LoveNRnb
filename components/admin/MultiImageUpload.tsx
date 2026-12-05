@@ -1,7 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { put } from '@vercel/blob/client'
+import { imageUrlsAfterUpload } from '@/lib/admin/event-form'
 
 interface Props {
   images: string[]
@@ -66,6 +67,7 @@ async function shrinkLargePhoto(file: File): Promise<File> {
 }
 
 export function MultiImageUpload({ images, onChange, onUploading }: Props) {
+  const inputId = useId()
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -119,7 +121,7 @@ export function MultiImageUpload({ images, onChange, onUploading }: Props) {
           break
         }
       }
-      if (uploaded.length > 0) onChange([...images, ...uploaded])
+      if (uploaded.length > 0) onChange(imageUrlsAfterUpload(images, uploaded))
     } finally {
       setBusy(false)
     }
@@ -178,16 +180,20 @@ export function MultiImageUpload({ images, onChange, onUploading }: Props) {
         </div>
       )}
 
-      <label className={`block border-2 border-dashed rounded-xl transition-colors cursor-pointer ${uploading ? 'border-zinc-700 opacity-60' : 'border-zinc-700 hover:border-[#CC0000]'}`}>
+      <label htmlFor={inputId} className={`block border-2 border-dashed rounded-xl transition-colors cursor-pointer ${uploading ? 'border-zinc-700 opacity-60' : 'border-zinc-700 hover:border-[#CC0000]'}`}>
         <input
+          id={inputId}
           type="file"
           accept="image/jpeg,image/png,image/webp,image/gif"
           multiple
           className="sr-only"
           disabled={uploading}
+          autoComplete="off"
           onChange={(e) => {
-            if (e.target.files?.length) void handleFiles(e.target.files)
+            e.stopPropagation()
+            const files = e.target.files
             e.target.value = ''
+            if (files?.length) void handleFiles(files)
           }}
         />
         <div className="flex flex-col items-center justify-center gap-2 py-5 text-zinc-500">

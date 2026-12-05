@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import { formatWhen } from './money'
+import { EVENT_TIME_ZONE } from './zoned-time'
 import { publicVisible } from './visibility'
 import { isTableTier, ticketsInBundle, ticketsIssuedPerPurchase } from './bundle'
 import { publicLineup, type PublicPerformer } from './performers'
@@ -204,7 +205,7 @@ function toPublicEvent(
   const tiers = event.ticketTypes
     .slice()
     .sort((a, b) => a.sortOrder - b.sortOrder)
-    .map((tier) => presentTier(tier, heldByTier.get(tier.id) ?? 0, event.venue.timezone, now))
+    .map((tier) => presentTier(tier, heldByTier.get(tier.id) ?? 0, EVENT_TIME_ZONE, now))
     .filter((tier): tier is PublicTier => tier !== null)
 
   let extraImages: string[] = []
@@ -229,8 +230,8 @@ function toPublicEvent(
     startsAt: event.startsAt.toISOString(),
     endsAt: event.endsAt?.toISOString() ?? null,
     doorsAt: event.doorsAt.toISOString(),
-    doorsLabel: formatWhen(event.doorsAt, event.venue.timezone),
-    showLabel: formatWhen(event.startsAt, event.venue.timezone),
+    doorsLabel: formatWhen(event.doorsAt, EVENT_TIME_ZONE),
+    showLabel: formatWhen(event.startsAt, EVENT_TIME_ZONE),
     venue: event.venue,
     tiers,
     groups: publicGroups(event.ticketGroups ?? [], tiers),
@@ -335,6 +336,6 @@ export async function unlockAccessTiers(slug: string, code: string, now = new Da
   return matched
     .slice()
     .sort((a, b) => a.sortOrder - b.sortOrder)
-    .map((tier) => presentTier(tier, heldByTier.get(tier.id) ?? 0, event.venue.timezone, now))
+    .map((tier) => presentTier(tier, heldByTier.get(tier.id) ?? 0, EVENT_TIME_ZONE, now))
     .filter((tier): tier is PublicTier => tier !== null)
 }

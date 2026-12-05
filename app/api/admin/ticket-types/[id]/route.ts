@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
-import { isTicketKind, optionalText } from '@/lib/admin/tickets'
+import { isTicketKind, optionalText, parseInventoryCap } from '@/lib/admin/tickets'
 import { parseBundleSize } from '@/lib/tickets/bundle'
 import { getPrisma } from '@/lib/tickets/db'
 
@@ -28,7 +28,13 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     updateData.kind = body.kind
   }
   if ('priceCents' in body) updateData.priceCents = Number(body.priceCents)
-  if ('inventoryCap' in body) updateData.inventoryCap = Number(body.inventoryCap)
+  if ('inventoryCap' in body) {
+    const inventoryCap = parseInventoryCap(body.inventoryCap)
+    if (inventoryCap === null) {
+      return NextResponse.json({ error: 'Capacity must be a whole number of at least 1.' }, { status: 400 })
+    }
+    updateData.inventoryCap = inventoryCap
+  }
   if ('bundleSize' in body || 'admits' in body) {
     const bundleSize = parseBundleSize('bundleSize' in body ? body.bundleSize : body.admits)
     if (!bundleSize) {

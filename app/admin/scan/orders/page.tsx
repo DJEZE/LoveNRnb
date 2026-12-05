@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { getPrisma } from '@/lib/tickets/db'
+import { formatChicagoDate } from '@/lib/tickets/zoned-time'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,7 +13,7 @@ export default async function ScanOrdersPickerPage() {
       id: true,
       name: true,
       startsAt: true,
-      venue: { select: { name: true, city: true, timezone: true } },
+      venue: { select: { name: true, city: true } },
     },
   })
 
@@ -37,12 +38,7 @@ export default async function ScanOrdersPickerPage() {
         ) : (
           <ul className="flex flex-col gap-2">
             {events.map((event) => {
-              const when = event.startsAt.toLocaleDateString('en-US', {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-                timeZone: event.venue.timezone,
-              })
+              const when = formatChicagoDate(event.startsAt)
               return (
                 <li key={event.id}>
                   <Link

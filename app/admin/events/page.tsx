@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { getPrisma } from '@/lib/tickets/db'
 import { formatCents } from '@/lib/tickets/money'
+import { formatChicagoDate } from '@/lib/tickets/zoned-time'
 
 export const dynamic = 'force-dynamic'
 
@@ -56,10 +57,7 @@ export default async function AdminEventsPage() {
                       </Link>
                     </td>
                     <td className="py-3 pr-6 text-zinc-400">
-                      {new Date(event.startsAt).toLocaleDateString('en-US', {
-                        month: 'short', day: 'numeric', year: 'numeric',
-                        timeZone: event.venue?.timezone ?? 'America/Chicago',
-                      })}
+                      {formatChicagoDate(new Date(event.startsAt))}
                     </td>
                     <td className="py-3 pr-6 text-zinc-400">
                       {event.venue ? `${event.venue.name}, ${event.venue.city}` : '—'}
