@@ -8,7 +8,7 @@ import { EventLineup } from '@/components/event/EventLineup'
 import { EventSpotifySong } from '@/components/event/EventSpotifySong'
 import { AddToCalendarButton } from '@/components/event/AddToCalendarButton'
 import { EventActions } from '@/components/event/EventActions'
-import { EventTopBar } from '@/components/event/EventTopBar'
+import { Navigation } from '@/components/Navigation'
 import { TicketSheet } from '@/components/event/TicketSheet'
 import { SampleBanner } from '@/components/tickets/SampleBanner'
 import { ImageCarousel } from '@/components/tickets/ImageCarousel'
@@ -89,8 +89,9 @@ export function PublicEventPage({
           Draft preview: not public yet
         </div>
       ) : null}
+      <Navigation topClassName={draftPreview ? 'top-9' : undefined} />
+      <div className="pt-20 lg:pt-36">
       {event.isSample ? <SampleBanner /> : null}
-      <EventTopBar belowBanner={draftPreview} />
       <main className={`mx-auto w-full max-w-6xl px-5 pb-8 lg:px-8 ${images.length > 0 ? 'pt-0 lg:pt-6' : 'pt-6'}`}>
         {canceled ? (
           <p className="mb-6 border border-white/15 px-4 py-3 font-body text-sm text-white/70">
@@ -196,6 +197,7 @@ export function PublicEventPage({
       </main>
       <div className="pb-28">
         <Footer />
+      </div>
       </div>
       <TicketSheet
         slug={event.slug}
