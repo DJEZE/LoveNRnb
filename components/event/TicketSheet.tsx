@@ -4,9 +4,10 @@ import dynamic from 'next/dynamic'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
 import type { PublicTier } from '@/lib/tickets/catalog'
+import { feeUnitsForSelection } from '@/lib/tickets/bundle'
 import { publicSheetSections } from '@/lib/tickets/sheet-groups'
 import { formatCents } from '@/lib/tickets/money'
-import { tierSaleLabel, tierSaleState } from '@/lib/tickets/offer'
+import { publicFromCents, tierFeeLabel, tierSaleLabel, tierSaleState } from '@/lib/tickets/offer'
 
 const EmbeddedCheckout = dynamic(
   () => import('./EmbeddedCheckout').then((mod) => mod.EmbeddedCheckout),
@@ -69,10 +70,10 @@ function TierRow({
           ) : null}
         </div>
         {tier.description ? <p className="mt-0.5 font-body text-xs text-white/45">{tier.description}</p> : null}
-        <p className="mt-1 font-body text-sm text-white">{formatCents(tier.priceCents, tier.currency)}</p>
-        {tier.admits > 1 ? (
+        <p className="mt-1 font-body text-sm text-white">{tierFeeLabel(tier)}</p>
+        {tier.isTable || tier.admits <= 1 ? null : (
           <p className="font-body text-xs text-white/45">{tier.admits} tickets</p>
-        ) : null}
+        )}
         {!tier.onSale && tier.reason ? <p className="mt-1 font-body text-xs text-white/40">{tier.reason}</p> : null}
       </div>
       {canAdd && max > 0 ? (
@@ -114,6 +115,13 @@ function TierRow({
   )
 }
 
+function groupFromText(tiers: PublicTier[]): string | null {
+  const fromCents = publicFromCents(tiers)
+  if (fromCents == null) return null
+  const currency = tiers.find((tier) => tier.onSale && tier.selectable > 0)?.currency ?? 'usd'
+  return `from ${formatCents(fromCents, currency)}`
+}
+
 function TierGroups({
   tiers,
   groups,
@@ -136,15 +144,21 @@ function TierGroups({
     <div>
       {sections.map((group) => {
         const open = collapsed[group.id] !== true
+        const fromText = groupFromText(group.tiers)
         return (
           <section key={group.id} className="border-b border-white/10">
             <button
               type="button"
               aria-expanded={open}
               onClick={() => setCollapsed((current) => ({ ...current, [group.id]: open }))}
-              className="flex w-full items-center justify-between py-3 text-left"
+              className="flex w-full items-center justify-between gap-3 py-3 text-left"
             >
-              <span className="font-body text-xs uppercase tracking-[0.18em] text-white/60">{group.label}</span>
+              <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                <span className="font-body text-xs uppercase tracking-[0.18em] text-white/60">{group.label}</span>
+                {fromText == null ? null : (
+                  <span className="font-body text-xs tabular-nums text-white/45">{fromText}</span>
+                )}
+              </span>
               <span aria-hidden className="text-white/50">{open ? '−' : '+'}</span>
             </button>
             {open ? group.tiers.map((tier) => (
@@ -207,12 +221,16 @@ export function TicketSheet({
   const selected = tiers.filter((tier) => (quantities[tier.id] ?? 0) > 0)
   const totalItems = selected.reduce((sum, tier) => sum + (quantities[tier.id] ?? 0), 0)
   const faceCents = selected.reduce((sum, tier) => sum + tier.priceCents * (quantities[tier.id] ?? 0), 0)
+  const feeUnits = feeUnitsForSelection(selected.map((tier) => ({
+    ...tier,
+    quantity: quantities[tier.id] ?? 0,
+  })))
   const selectionKey = JSON.stringify(selected.map((tier) => ({
     ticketTypeId: tier.id,
     quantity: quantities[tier.id] ?? 0,
   })))
   const quoteReady = Boolean(
-    quote && quote.subtotalCents === faceCents && quote.ticketCount === totalItems && !quoting,
+    quote && quote.subtotalCents === faceCents && quote.ticketCount === feeUnits && !quoting,
   )
 
   useEffect(() => {
