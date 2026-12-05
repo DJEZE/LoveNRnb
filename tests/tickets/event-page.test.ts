@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buyerFeeQuote } from '../../lib/tickets/buyer-fee'
+import { publicEventUrl } from '../../lib/tickets/public-url'
 import { lowestAllIn } from '../../lib/tickets/money'
 import { buyOffer } from '../../lib/tickets/offer'
 import { buildEventIcs } from '../../lib/tickets/ics'
@@ -12,6 +13,20 @@ const sampleTiers = [
   { priceCents: 2500, currency: 'usd', onSale: true, selectable: 6, visibility: 'public', reason: null, requiresAccessCode: false },
   { priceCents: 500, currency: 'usd', onSale: true, selectable: 2, visibility: 'access_code', reason: null, requiresAccessCode: true },
 ]
+
+test('the public link uses NEXT_PUBLIC_SITE_URL, then the browser origin', () => {
+  const previous = process.env.NEXT_PUBLIC_SITE_URL
+  process.env.NEXT_PUBLIC_SITE_URL = 'https://www.lovenrnb.com'
+  assert.equal(publicEventUrl('friday-night', 'http://localhost:3000'), 'https://www.lovenrnb.com/e/friday-night')
+  process.env.NEXT_PUBLIC_SITE_URL = 'https://www.lovenrnb.com/'
+  assert.equal(publicEventUrl('friday-night', 'http://localhost:3000'), 'https://www.lovenrnb.com/e/friday-night')
+  process.env.NEXT_PUBLIC_SITE_URL = ''
+  assert.equal(publicEventUrl('friday-night', 'http://localhost:3000'), 'http://localhost:3000/e/friday-night')
+  process.env.NEXT_PUBLIC_SITE_URL = 'not a url'
+  assert.equal(publicEventUrl('friday-night', 'http://localhost:3000'), 'http://localhost:3000/e/friday-night')
+  if (previous === undefined) delete process.env.NEXT_PUBLIC_SITE_URL
+  else process.env.NEXT_PUBLIC_SITE_URL = previous
+})
 
 test('the from price is one ticket of the cheapest public tier, plus the service fee', () => {
   const from = lowestAllIn(sampleTiers)

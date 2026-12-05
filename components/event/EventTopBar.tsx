@@ -30,7 +30,7 @@ function MenuLink({ link, onNavigate }: { link: NavLink; onNavigate: () => void 
   )
 }
 
-export function EventTopBar() {
+export function EventTopBar({ belowBanner = false }: { belowBanner?: boolean }) {
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
@@ -43,7 +43,7 @@ export function EventTopBar() {
   }, [open])
 
   return (
-    <header className="sticky top-0 z-50 border-b border-white/10 bg-black/95 backdrop-blur-md">
+    <header className={`sticky ${belowBanner ? 'top-9' : 'top-0'} z-50 border-b border-white/10 bg-black/95 backdrop-blur-md`}>
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 lg:px-8">
         <Link href="/" aria-label="LoveNRnB" className="shrink-0">
           <Image
@@ -74,7 +74,7 @@ export function EventTopBar() {
       </div>
 
       {open ? (
-        <nav className="md:hidden fixed inset-x-0 top-16 bottom-0 z-40 bg-black overflow-y-auto px-6 py-8" aria-label="Site">
+        <nav className={`md:hidden fixed inset-x-0 ${belowBanner ? 'top-[6.25rem]' : 'top-16'} bottom-0 z-40 bg-black overflow-y-auto px-6 py-8`} aria-label="Site">
           <ul className="flex flex-col gap-6">
             {NAV_LINKS.map((link) => (
               <li key={link.label}>

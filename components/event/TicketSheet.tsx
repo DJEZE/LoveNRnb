@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { KeyboardEvent } from 'react'
+import type { FormEvent, KeyboardEvent } from 'react'
 import type { PublicTier } from '@/lib/tickets/catalog'
 import { publicSheetSections } from '@/lib/tickets/sheet-groups'
 import { formatCents } from '@/lib/tickets/money'
@@ -12,6 +12,19 @@ const EmbeddedCheckout = dynamic(
   () => import('./EmbeddedCheckout').then((mod) => mod.EmbeddedCheckout),
   { ssr: false, loading: () => <p className="mt-4 font-body text-sm text-white/50">Loading payment…</p> },
 )
+
+/** Embedded wallet/card when the publishable key is set. Hosted Checkout otherwise, so buying still works before that key exists. */
+export function paymentSurface(input: {
+  allowEmbedded: boolean
+  publishableKey: string
+  totalCents: number | null
+  quoteReady: boolean
+}): 'embedded' | 'hosted' | 'pricing' {
+  if (!input.allowEmbedded || !input.publishableKey.trim()) return 'hosted'
+  if (!input.quoteReady || input.totalCents == null) return 'pricing'
+  if (input.totalCents < 50) return 'hosted'
+  return 'embedded'
+}
 
 type FeeQuote = {
   subtotalCents: number
@@ -168,7 +181,14 @@ export function TicketSheet({
   const [open, setOpen] = useState(false)
   const [extra, setExtra] = useState<PublicTier[]>([])
   const [quantities, setQuantities] = useState<Record<string, number>>({})
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
+  const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
+  const [gender, setGender] = useState('')
+  const [pending, setPending] = useState(false)
   const [agreed, setAgreed] = useState(false)
+  const idempotencyKey = useRef<string | null>(null)
   const [code, setCode] = useState('')
   const [unlockError, setUnlockError] = useState<string | null>(null)
   const [unlocking, setUnlocking] = useState(false)
@@ -243,6 +263,7 @@ export function TicketSheet({
 
   function setQty(id: string, qty: number) {
     setQuantities((current) => ({ ...current, [id]: qty }))
+    idempotencyKey.current = null
     setError(null)
   }
 
@@ -301,6 +322,50 @@ export function TicketSheet({
     ticketTypeId: tier.id,
     quantity: quantities[tier.id] ?? 0,
   }))
+  const surface = paymentSurface({
+    allowEmbedded: embeddedCheckout,
+    publishableKey,
+    totalCents: quote?.totalCents ?? null,
+    quoteReady,
+  })
+
+  async function onCheckout(event: FormEvent) {
+    event.preventDefault()
+    if (!enabled) return
+    const items = checkoutItems
+    if (items.length === 0 || !agreed) return
+    if (!idempotencyKey.current) idempotencyKey.current = crypto.randomUUID()
+    setPending(true)
+    setError(null)
+    try {
+      const res = await fetch('/api/tickets/checkout-multi', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'idempotency-key': idempotencyKey.current,
+        },
+        body: JSON.stringify({
+          items,
+          firstName,
+          lastName,
+          email,
+          phone,
+          gender: gender || null,
+        }),
+      })
+      const data = await res.json().catch(() => ({})) as { error?: string; url?: string }
+      if (!res.ok || !data.url) {
+        if (res.status !== 429) idempotencyKey.current = null
+        setError(data.error ?? 'Checkout failed')
+        setPending(false)
+        return
+      }
+      window.location.assign(data.url)
+    } catch {
+      setError('Could not reach checkout. Try again.')
+      setPending(false)
+    }
+  }
 
   return (
     <>
@@ -422,21 +487,79 @@ export function TicketSheet({
                 </label>
 
                 {error ? <p className="mt-3 font-body text-sm text-gold" role="alert">{error}</p> : null}
-                {quoting ? <p className="mt-3 font-body text-sm text-white/50">Pricing…</p> : null}
-
-                {embeddedCheckout && quoteReady && quote && quote.totalCents >= 50 ? (
-                  publishableKey ? (
-                    <EmbeddedCheckout
-                      publishableKey={publishableKey}
-                      amountCents={quote.totalCents}
-                      currency={quote.currency}
-                      items={checkoutItems}
-                      agreed={agreed}
-                      onNeedAgreement={() => setError('Agree to the terms to pay.')}
-                    />
-                  ) : (
-                    <p className="mt-4 font-body text-sm text-gold" role="alert">Card payment is not configured on this page yet.</p>
-                  )
+                {surface === 'pricing' ? <p className="mt-3 font-body text-sm text-white/50">Pricing…</p> : null}
+                {surface === 'embedded' && quote ? (
+                  <EmbeddedCheckout
+                    publishableKey={publishableKey}
+                    amountCents={quote.totalCents}
+                    currency={quote.currency}
+                    items={checkoutItems}
+                    agreed={agreed}
+                    onNeedAgreement={() => setError('Agree to the terms to pay.')}
+                  />
+                ) : null}
+                {surface === 'hosted' ? (
+                  <form onSubmit={onCheckout} className="mt-4">
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <input
+                        required
+                        autoComplete="given-name"
+                        placeholder="First name"
+                        aria-label="First name"
+                        value={firstName}
+                        onChange={(event) => setFirstName(event.target.value)}
+                        className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30"
+                      />
+                      <input
+                        required
+                        autoComplete="family-name"
+                        placeholder="Last name"
+                        aria-label="Last name"
+                        value={lastName}
+                        onChange={(event) => setLastName(event.target.value)}
+                        className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30"
+                      />
+                      <input
+                        required
+                        type="email"
+                        autoComplete="email"
+                        placeholder="Email"
+                        aria-label="Email"
+                        value={email}
+                        onChange={(event) => setEmail(event.target.value)}
+                        className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30 sm:col-span-2"
+                      />
+                      <input
+                        required
+                        type="tel"
+                        autoComplete="tel"
+                        placeholder="Phone"
+                        aria-label="Phone"
+                        value={phone}
+                        onChange={(event) => setPhone(event.target.value)}
+                        className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30 sm:col-span-2"
+                      />
+                      <select
+                        value={gender}
+                        onChange={(event) => setGender(event.target.value)}
+                        aria-label="Gender"
+                        className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white sm:col-span-2"
+                      >
+                        <option value="">Gender (optional)</option>
+                        <option value="FEMALE">Female</option>
+                        <option value="MALE">Male</option>
+                        <option value="NON_BINARY">Non-binary</option>
+                        <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
+                      </select>
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={!enabled || pending || !agreed || !quoteReady}
+                      className="mt-4 h-12 w-full bg-gold font-body text-sm font-semibold uppercase tracking-[0.16em] text-white disabled:opacity-40"
+                    >
+                      {pending ? 'Opening checkout…' : quoting ? 'Pricing…' : 'Checkout'}
+                    </button>
+                  </form>
                 ) : null}
               </div>
             ) : null}

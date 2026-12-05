@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import { test } from 'node:test'
 import crypto from 'node:crypto'
+import { paymentSurface } from '../../components/event/TicketSheet'
 import { buyerFeeQuote } from '../../lib/tickets/buyer-fee'
 import { createMultiTicketCheckout } from '../../lib/tickets/checkout-multi'
 import { createEmbeddedPayment } from '../../lib/tickets/embedded-payment'
@@ -7,6 +9,33 @@ import { getPrisma } from '../../lib/tickets/db'
 import { processTicketWebhook } from '../../lib/tickets/webhook'
 import type { PaymentIntentSnapshot } from '../../lib/tickets/stripe-events'
 import { buyer, capturingSender, createTier, fakePayments, paidSession, resetDb, serial } from './helpers'
+
+test('a missing publishable key keeps hosted Checkout, and a set key uses the wallet sheet', () => {
+  assert.equal(paymentSurface({
+    allowEmbedded: true,
+    publishableKey: '',
+    totalCents: 4872,
+    quoteReady: true,
+  }), 'hosted')
+  assert.equal(paymentSurface({
+    allowEmbedded: true,
+    publishableKey: 'pk_test_example',
+    totalCents: 4872,
+    quoteReady: true,
+  }), 'embedded')
+  assert.equal(paymentSurface({
+    allowEmbedded: false,
+    publishableKey: 'pk_test_example',
+    totalCents: 4872,
+    quoteReady: true,
+  }), 'hosted')
+  assert.equal(paymentSurface({
+    allowEmbedded: true,
+    publishableKey: 'pk_test_example',
+    totalCents: null,
+    quoteReady: false,
+  }), 'pricing')
+})
 
 function draft(index: number, tierId: string, key: string = crypto.randomUUID()) {
   return {
