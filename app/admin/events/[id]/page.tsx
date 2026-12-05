@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { formatCents } from '@/lib/tickets/money'
 import { MultiImageUpload } from '@/components/admin/MultiImageUpload'
 import { LineupEditor } from '@/components/admin/LineupEditor'
+import { ReorderableGroupList } from '@/components/admin/ReorderableGroupList'
 import { DEFAULT_TICKET_KIND, TICKET_KIND_LABELS, TICKET_KINDS, longDescriptionError, optionalText, shortDescriptionError } from '@/lib/admin/tickets'
 import { EventDescriptionFields } from '@/components/admin/EventDescriptionFields'
 import { AgeChoice } from '@/components/admin/AgeChoice'
@@ -639,7 +640,17 @@ function TicketsTab({
   const [groupName, setGroupName] = useState('')
   const [form, setForm] = useState({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND, groupId: '' })
   const [pending, setPending] = useState(false)
+  const [ordering, setOrdering] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const orderedGroups = useMemo(
+    () => [...groups].sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id)),
+    [groups],
+  )
+  const [rows, setRows] = useState(orderedGroups)
+  const saveToken = useRef(0)
+  useEffect(() => {
+    setRows(orderedGroups)
+  }, [orderedGroups])
 
   async function createTier(e: FormEvent) {
     e.preventDefault()
@@ -702,14 +713,29 @@ function TicketsTab({
     await onReload()
   }
 
-  async function moveGroup(index: number, direction: -1 | 1) {
-    const ordered = [...groups].sort((a, b) => a.sortOrder - b.sortOrder)
-    const next = index + direction
-    if (next < 0 || next >= ordered.length) return
-    const current = ordered[index]
-    const swap = ordered[next]
-    await patchGroup(current.id, { sortOrder: swap.sortOrder })
-    await patchGroup(swap.id, { sortOrder: current.sortOrder })
+  async function saveOrder(next: TicketGroupRow[]) {
+    const token = ++saveToken.current
+    setOrdering(true)
+    setError(null)
+    try {
+      const res = await fetch('/api/admin/ticket-groups/reorder', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ eventId, ids: next.map((group) => group.id) }),
+      })
+      if (token !== saveToken.current) return
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({})) as { error?: string }
+        setError(body.error ?? 'Could not save the group order')
+      }
+      await onReload()
+    } catch {
+      if (token !== saveToken.current) return
+      setError('Could not save the group order')
+      await onReload()
+    } finally {
+      if (token === saveToken.current) setOrdering(false)
+    }
   }
 
   async function deleteGroup(group: TicketGroupRow) {
@@ -755,12 +781,11 @@ function TicketsTab({
     await onReload()
   }
 
-  const orderedGroups = [...groups].sort((a, b) => a.sortOrder - b.sortOrder)
-
   return (
     <div className="pb-16">
       <section className="mb-6 space-y-3">
         <h2 className="text-sm font-semibold text-white">Ticket groups</h2>
+        <p className="text-xs text-zinc-500">This order is how groups show on the event page. Inside a group, the cheapest ticket is listed first.</p>
         <div className="flex gap-2">
           <input
             value={groupName}
@@ -773,22 +798,29 @@ function TicketsTab({
             Add group
           </button>
         </div>
-        {orderedGroups.map((group, index) => (
-          <div key={group.id} className="border border-zinc-800 bg-zinc-900 px-3 py-3">
-            <GroupNameEditor group={group} eventId={eventId} onSaved={onReload} />
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" aria-label={`Move ${group.name} up`} onClick={() => void moveGroup(index, -1)} className="min-h-11 border border-zinc-700 px-3 text-sm text-zinc-300">Up</button>
-              <button type="button" aria-label={`Move ${group.name} down`} onClick={() => void moveGroup(index, 1)} className="min-h-11 border border-zinc-700 px-3 text-sm text-zinc-300">Down</button>
-              <button type="button" aria-label={group.isHidden ? `Show ${group.name}` : `Hide ${group.name}`} onClick={() => void patchGroup(group.id, { isHidden: !group.isHidden })} className="min-h-11 border border-zinc-700 px-3 text-sm text-zinc-300">
-                {group.isHidden ? 'Show' : 'Hide'}
+        <ReorderableGroupList
+          groups={rows}
+          label={(group) => group.name}
+          disabled={ordering}
+          onReorder={(next, persist) => {
+            setRows(next)
+            if (persist) void saveOrder(next)
+          }}
+          renderGroup={(group) => (
+            <>
+              <GroupNameEditor group={group} eventId={eventId} onSaved={onReload} />
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" aria-label={group.isHidden ? `Show ${group.name}` : `Hide ${group.name}`} onClick={() => void patchGroup(group.id, { isHidden: !group.isHidden })} className="min-h-11 border border-zinc-700 px-3 text-sm text-zinc-300">
+                  {group.isHidden ? 'Show' : 'Hide'}
+                </button>
+                <button type="button" aria-label={`Delete ${group.name}`} onClick={() => void deleteGroup(group)} className="min-h-11 border border-zinc-700 px-3 text-sm text-red-300">Delete</button>
+              </div>
+              <button type="button" aria-label={`Add a ticket to ${group.name}`} onClick={() => { setForm((current) => ({ ...current, groupId: group.id })); setShowNew(true) }} className="mt-1 inline-flex min-h-11 items-center text-sm uppercase tracking-wider text-[#CC0000]">
+                Add ticket
               </button>
-              <button type="button" aria-label={`Delete ${group.name}`} onClick={() => void deleteGroup(group)} className="min-h-11 border border-zinc-700 px-3 text-sm text-red-300">Delete</button>
-            </div>
-            <button type="button" aria-label={`Add a ticket to ${group.name}`} onClick={() => { setForm((current) => ({ ...current, groupId: group.id })); setShowNew(true) }} className="mt-1 inline-flex min-h-11 items-center text-sm uppercase tracking-wider text-[#CC0000]">
-              Add ticket
-            </button>
-          </div>
-        ))}
+            </>
+          )}
+        />
       </section>
       <div className="mb-4 flex justify-end">
         <button onClick={() => setShowNew(!showNew)} className="fixed bottom-20 right-4 z-40 md:static bg-[#CC0000] text-white px-4 py-2 text-xs uppercase tracking-wider">
@@ -848,7 +880,7 @@ function TicketsTab({
               className="w-full bg-zinc-800 border border-zinc-700 text-white px-3 py-2.5 text-sm focus:outline-none focus:border-[#CC0000]"
             >
               <option value="">Ungrouped</option>
-              {orderedGroups.map((group) => (
+              {rows.map((group) => (
                 <option key={group.id} value={group.id}>{group.name}</option>
               ))}
             </select>
@@ -892,7 +924,7 @@ function TicketsTab({
                       className="bg-zinc-900 border border-zinc-700 text-zinc-300 text-[10px] px-1 py-0.5"
                     >
                       <option value="">Ungrouped</option>
-                      {orderedGroups.map((group) => (
+                      {rows.map((group) => (
                         <option key={group.id} value={group.id}>{group.name}</option>
                       ))}
                     </select>

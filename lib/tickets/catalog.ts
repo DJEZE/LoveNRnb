@@ -3,6 +3,7 @@ import { formatWhen } from './money'
 import { publicVisible } from './visibility'
 import { ticketsInBundle } from './bundle'
 import { publicLineup, type PublicPerformer } from './performers'
+import { sortTiersCheapestFirst } from './tier-order'
 import { canonicalSpotifyTrackUrl } from '../spotify'
 import { getPrisma } from './db'
 import { lockTicketType, releaseSignaledHolds } from './inventory'
@@ -179,6 +180,7 @@ function toPublicEvent(
       description: string | null
       sortOrder: number
       isHidden: boolean
+      createdAt?: Date
     }[]
     performers?: {
       id: string
@@ -231,22 +233,19 @@ function toPublicEvent(
 }
 
 function publicGroups(
-  groups: { id: string; name: string; description: string | null; sortOrder: number; isHidden: boolean }[],
+  groups: { id: string; name: string; description: string | null; sortOrder: number; isHidden: boolean; createdAt?: Date }[],
   tiers: PublicTier[],
 ): PublicTicketGroup[] {
   return groups
     .filter((group) => !group.isHidden)
     .slice()
-    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .sort((a, b) => a.sortOrder - b.sortOrder || (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0))
     .map((group) => ({
       id: group.id,
       name: group.name,
       description: group.description,
       sortOrder: group.sortOrder,
-      tiers: tiers
-        .filter((tier) => tier.groupId === group.id)
-        .slice()
-        .sort((a, b) => a.sortOrder - b.sortOrder),
+      tiers: sortTiersCheapestFirst(tiers.filter((tier) => tier.groupId === group.id)),
     }))
     .filter((group) => group.tiers.length > 0)
 }
@@ -255,7 +254,7 @@ export async function listPublicEvents(now = new Date()): Promise<PublicEvent[]>
   const prisma = getPrisma()
   const events = await prisma.event.findMany({
     where: publicEventWhere,
-    include: { venue: true, ticketTypes: true, ticketGroups: { orderBy: { sortOrder: 'asc' } }, performers: { orderBy: { sortOrder: 'asc' } } },
+    include: { venue: true, ticketTypes: true, ticketGroups: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] }, performers: { orderBy: { sortOrder: 'asc' } } },
     orderBy: { startsAt: 'asc' },
   })
   for (const event of events) {
@@ -277,7 +276,7 @@ async function loadEventBySlug(
   const prisma = getPrisma()
   const event = await prisma.event.findFirst({
     where,
-    include: { venue: true, ticketTypes: true, ticketGroups: { orderBy: { sortOrder: 'asc' } }, performers: { orderBy: { sortOrder: 'asc' } } },
+    include: { venue: true, ticketTypes: true, ticketGroups: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] }, performers: { orderBy: { sortOrder: 'asc' } } },
   })
   if (!event) return null
   await sweepEvent(event.id)
