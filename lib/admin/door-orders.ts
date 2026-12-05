@@ -25,6 +25,8 @@ export function doorOrdersWhere(eventId: string, tab: DoorTab, query: string): P
       OR: [
         { name: { contains: needle, mode: 'insensitive' } },
         { email: { contains: needle, mode: 'insensitive' } },
+        { phone: { contains: needle, mode: 'insensitive' } },
+        { buyerPhone: { contains: needle, mode: 'insensitive' } },
         { publicNumber: { contains: needle, mode: 'insensitive' } },
       ],
     })

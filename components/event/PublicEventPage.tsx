@@ -8,7 +8,7 @@ import { EventLineup } from '@/components/event/EventLineup'
 import { EventSpotifySong } from '@/components/event/EventSpotifySong'
 import { AddToCalendarButton } from '@/components/event/AddToCalendarButton'
 import { EventActions } from '@/components/event/EventActions'
-import { EventTopBar } from '@/components/event/EventTopBar'
+import { Navigation } from '@/components/Navigation'
 import { TicketSheet } from '@/components/event/TicketSheet'
 import { SampleBanner } from '@/components/tickets/SampleBanner'
 import { ImageCarousel } from '@/components/tickets/ImageCarousel'
@@ -89,8 +89,9 @@ export function PublicEventPage({
           Draft preview: not public yet
         </div>
       ) : null}
+      <Navigation topClassName={draftPreview ? 'top-9' : undefined} />
+      <div className="pt-20 lg:pt-36">
       {event.isSample ? <SampleBanner /> : null}
-      <EventTopBar belowBanner={draftPreview} />
       <main className={`mx-auto w-full max-w-6xl px-5 pb-8 lg:px-8 ${images.length > 0 ? 'pt-0 lg:pt-6' : 'pt-6'}`}>
         {canceled ? (
           <p className="mb-6 border border-white/15 px-4 py-3 font-body text-sm text-white/70">
@@ -136,6 +137,26 @@ export function PublicEventPage({
             <EventLineup performers={event.lineup} />
 
             <section className="mt-8 border-t border-white/10 pt-8">
+              <h2 className="mb-3 font-body text-xs uppercase tracking-[0.22em] text-white/50">Hosted by</h2>
+              <div className="border border-white/10 p-4">
+                <p className="font-body text-white">{HOST_NAME}</p>
+                <p className="mt-1 font-body text-xs text-white/45">Verified host</p>
+                <div className="mt-4">
+                  <a
+                    href={`mailto:${HOST_EMAIL}?subject=${encodeURIComponent(event.name)}`}
+                    className="inline-flex h-10 items-center border border-white/20 px-4 font-body text-xs font-semibold uppercase tracking-[0.16em] text-white"
+                  >
+                    Contact
+                  </a>
+                </div>
+              </div>
+            </section>
+
+            <EventAbout title={event.name} meta={aboutMeta} longDescription={event.longDescription} />
+
+            <EventSpotifySong trackUrl={event.spotifyTrackUrl} />
+
+            <section className="mt-8 border-t border-white/10 pt-8">
               <h2 className="mb-3 font-body text-xs uppercase tracking-[0.22em] text-white/50">Location</h2>
               {embedUrl ? (
                 <iframe
@@ -157,25 +178,6 @@ export function PublicEventPage({
                 <AddToCalendarButton filename={`${event.slug}.ics`} ics={ics} />
               </div>
             </section>
-
-            <section className="mt-8 border-t border-white/10 pt-8">
-              <h2 className="mb-3 font-body text-xs uppercase tracking-[0.22em] text-white/50">Hosted by</h2>
-              <div className="border border-white/10 p-4">
-                <p className="font-body text-white">{HOST_NAME}</p>
-                <p className="mt-1 font-body text-xs text-white/45">Verified host</p>
-                <div className="mt-4">
-                  <a
-                    href={`mailto:${HOST_EMAIL}?subject=${encodeURIComponent(event.name)}`}
-                    className="inline-flex h-10 items-center border border-white/20 px-4 font-body text-xs font-semibold uppercase tracking-[0.16em] text-white"
-                  >
-                    Contact
-                  </a>
-                </div>
-              </div>
-            </section>
-
-            <EventAbout title={event.name} meta={aboutMeta} longDescription={event.longDescription} />
-            <EventSpotifySong trackUrl={event.spotifyTrackUrl} />
           </article>
 
           <aside className="hidden lg:block">
@@ -195,6 +197,7 @@ export function PublicEventPage({
       </main>
       <div className="pb-28">
         <Footer />
+      </div>
       </div>
       <TicketSheet
         slug={event.slug}

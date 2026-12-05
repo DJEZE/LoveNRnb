@@ -1,39 +1,63 @@
 /**
  * Express Checkout and Payment Element options for the public ticket sheet.
- * Apple Pay is the one full-width button. Card and Cash App stay visible.
- * Google Pay is the first method inside the Payment Element More list.
- * Link stays off. Stripe hides a method it cannot offer, so the row is never an empty box.
+ * Apple Pay is the default wallet where the browser can show it.
+ * Google Pay sits in More with Cash App and the other methods. Link is off.
+ * The card accordion shows Card only. Stripe hides a method it cannot offer.
  */
 
-export const EXPRESS_CHECKOUT_OPTIONS = {
+const EXPRESS_BASE = {
   emailRequired: true,
   phoneNumberRequired: true,
   buttonHeight: 48,
   buttonTheme: { applePay: 'white' as const, googlePay: 'white' as const },
   buttonType: { applePay: 'buy' as const, googlePay: 'buy' as const },
   layout: { maxColumns: 1, maxRows: 1, overflow: 'auto' as const },
-  paymentMethodOrder: ['apple_pay'],
-  paymentMethods: {
-    applePay: 'always' as const,
-    googlePay: 'never' as const,
-    link: 'never' as const,
-    paypal: 'never' as const,
-    amazonPay: 'never' as const,
-    klarna: 'never' as const,
-  },
   business: { name: 'LoveNRnB' },
 }
+
+export function expressCheckoutOptions(userAgent: string) {
+  const family = uaFamily(userAgent)
+  const ios = family.startsWith('ios')
+  const android = family.startsWith('android')
+  return {
+    ...EXPRESS_BASE,
+    paymentMethodOrder: ios ? ['apple_pay'] : android ? ['google_pay'] : ['apple_pay', 'google_pay'],
+    paymentMethods: {
+      applePay: android ? 'never' as const : 'always' as const,
+      googlePay: ios ? 'never' as const : 'always' as const,
+      link: 'never' as const,
+      paypal: 'never' as const,
+      amazonPay: 'never' as const,
+      klarna: 'never' as const,
+    },
+  }
+}
+
+export const MORE_PAYMENT_METHODS = [
+  { id: 'google_pay', label: 'Google Pay' },
+  { id: 'cashapp', label: 'Cash App Pay' },
+  { id: 'klarna', label: 'Klarna' },
+  { id: 'afterpay_clearpay', label: 'Afterpay' },
+  { id: 'amazon_pay', label: 'Amazon Pay' },
+] as const
 
 export const CARD_PAYMENT_OPTIONS = {
   layout: {
     type: 'accordion' as const,
-    visibleAccordionItemsCount: 2,
+    visibleAccordionItemsCount: 1,
     radios: 'never' as const,
     defaultCollapsed: false,
   },
-  paymentMethodOrder: ['card', 'cashapp', 'google_pay', 'afterpay_clearpay', 'klarna', 'amazon_pay'],
-  wallets: { applePay: 'never' as const, googlePay: 'auto' as const, link: 'never' as const },
-  walletOptions: { emailRequired: true, phoneNumberRequired: true },
+  paymentMethodOrder: ['card', 'google_pay', 'cashapp', 'klarna', 'afterpay_clearpay', 'amazon_pay'],
+  wallets: { applePay: 'never' as const, googlePay: 'never' as const, link: 'never' as const },
+}
+
+/** Shown in the payment row while the wallet is probed. Never an empty pill. */
+export function walletCheckingLabel(userAgent: string): string {
+  const family = uaFamily(userAgent)
+  if (family.startsWith('ios')) return 'Checking Apple Pay…'
+  if (family.startsWith('android')) return 'Checking Google Pay…'
+  return 'Checking payment…'
 }
 
 export function uaFamily(userAgent: string): string {

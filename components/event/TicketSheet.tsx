@@ -3,14 +3,20 @@
 import dynamic from 'next/dynamic'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
+import { ArrowLeft, ChevronDown, ChevronUp, ShoppingCart } from 'lucide-react'
 import type { PublicTier } from '@/lib/tickets/catalog'
-import { publicSheetSections } from '@/lib/tickets/sheet-groups'
+import { buyerFeeQuote } from '@/lib/tickets/buyer-fee'
+import { parsePublicCheckout, requireCheckoutGender } from '@/lib/tickets/buyer'
+import { feeUnitsPerPurchase, ticketsInBundle } from '@/lib/tickets/bundle'
+import { groupFromLabel, initialCollapsedGroups, publicSheetSections } from '@/lib/tickets/sheet-groups'
+import { continueBlockReason, quoteMatchesIssuedTickets, selectionLines, selectionTotals, stepBundleTickets, ticketButtonLabel } from '@/lib/tickets/sheet-quantity'
+import { GenderField } from '@/components/tickets/GenderField'
 import { formatCents } from '@/lib/tickets/money'
 import { tierSaleLabel, tierSaleState } from '@/lib/tickets/offer'
 
 const EmbeddedCheckout = dynamic(
   () => import('./EmbeddedCheckout').then((mod) => mod.EmbeddedCheckout),
-  { ssr: false, loading: () => <p className="mt-4 font-body text-sm text-white/50">Loading payment…</p> },
+  { ssr: false, loading: () => <p className="mt-2 font-body text-sm text-white/50">Loading payment…</p> },
 )
 
 /** Embedded wallet/card when the publishable key is set. Hosted Checkout otherwise, so buying still works before that key exists. */
@@ -34,7 +40,9 @@ type FeeQuote = {
   currency: string
 }
 
-function TierRow({
+const fieldClass = 'h-9 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30'
+
+function TierCard({
   tier,
   qty,
   onChange,
@@ -45,71 +53,75 @@ function TierRow({
 }) {
   const state = tierSaleState(tier)
   const label = tierSaleLabel(state)
-  const max = tier.onSale ? Math.min(tier.selectable, tier.maxPerOrder) : 0
-  const canAdd = state === 'available' || state === 'limited'
+  const size = ticketsInBundle(tier)
+  const maxPurchases = tier.onSale ? Math.min(tier.selectable, tier.maxPerOrder) : 0
+  const maxTickets = maxPurchases * size
+  const canAdd = (state === 'available' || state === 'limited') && maxPurchases > 0
+  const limits = { minPurchases: tier.minPerOrder, maxPurchases }
+  const pack = buyerFeeQuote(tier.priceCents, feeUnitsPerPurchase(tier))
 
   function add() {
     if (!canAdd) return
-    const next = qty === 0 ? Math.max(tier.minPerOrder, 1) : qty + 1
-    onChange(Math.min(max, next))
+    onChange(stepBundleTickets(qty, size, 'add', limits))
   }
 
   function remove() {
-    if (qty <= tier.minPerOrder) onChange(0)
-    else onChange(qty - 1)
+    onChange(stepBundleTickets(qty, size, 'remove', limits))
   }
 
   return (
-    <div className={`flex items-center gap-3 border-b border-white/10 py-3 ${canAdd ? '' : 'opacity-60'}`}>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="font-body text-sm text-white">{tier.name}</p>
-          {label && state !== 'available' ? (
-            <span className="font-body text-[10px] uppercase tracking-[0.14em] text-white/50">{label}</span>
-          ) : null}
-        </div>
-        {tier.description ? <p className="mt-0.5 font-body text-xs text-white/45">{tier.description}</p> : null}
-        <p className="mt-1 font-body text-sm text-white">{formatCents(tier.priceCents, tier.currency)}</p>
-        {tier.admits > 1 ? (
-          <p className="font-body text-xs text-white/45">{tier.admits} tickets</p>
-        ) : null}
-        {!tier.onSale && tier.reason ? <p className="mt-1 font-body text-xs text-white/40">{tier.reason}</p> : null}
-      </div>
-      {canAdd && max > 0 ? (
-        qty > 0 ? (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={remove}
-              aria-label={`Remove one ${tier.name}`}
-              className="flex h-10 w-10 items-center justify-center border border-white/25 text-lg text-white"
-            >
-              −
-            </button>
-            <span className="w-5 text-center font-body text-sm font-semibold tabular-nums text-white">{qty}</span>
+    <div className={`rounded-xl border border-white/10 bg-white/[0.04] p-3 ${canAdd ? '' : 'opacity-60'}`}>
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0 font-body text-sm text-white">{tier.name}</p>
+        {canAdd ? (
+          qty > 0 ? (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={remove}
+                aria-label={`Remove ${size} ${tier.name} ${size === 1 ? 'ticket' : 'tickets'}`}
+                className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-lg text-black"
+              >
+                −
+              </button>
+              <span data-testid={`qty-${tier.id}`} className="w-6 text-center font-body text-sm font-semibold tabular-nums text-white">{qty}</span>
+              <button
+                type="button"
+                onClick={add}
+                disabled={qty >= maxTickets}
+                aria-label={`Add ${size} ${tier.name} ${size === 1 ? 'ticket' : 'tickets'}`}
+                className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-lg font-semibold text-black disabled:opacity-30"
+              >
+                +
+              </button>
+            </div>
+          ) : (
             <button
               type="button"
               onClick={add}
-              disabled={qty >= max}
-              aria-label={`Add one ${tier.name}`}
-              className="flex h-10 w-10 items-center justify-center bg-white text-lg font-semibold text-black disabled:opacity-30"
+              aria-label={`Add ${tier.name}`}
+              className="flex h-9 w-9 items-center justify-center rounded-lg bg-white text-lg font-semibold text-black"
             >
               +
             </button>
-          </div>
+          )
         ) : (
-          <button
-            type="button"
-            onClick={add}
-            aria-label={`Add ${tier.name}`}
-            className="flex h-10 w-10 items-center justify-center bg-white text-lg font-semibold text-black"
-          >
-            +
-          </button>
-        )
-      ) : (
-        <span className="shrink-0 font-body text-xs text-white/40">{label}</span>
-      )}
+          <span className="shrink-0 font-body text-xs text-white/40">{label}</span>
+        )}
+      </div>
+      <div className="my-3 border-t border-white/10" />
+      <p className="font-body text-sm text-white" data-testid={`all-in-${tier.id}`}>
+        {formatCents(pack.totalCents, tier.currency)}
+        <span className="text-white/45"> incl. {formatCents(pack.feeCents, tier.currency)} fees</span>
+      </p>
+      {size > 1 ? (
+        <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 font-body text-[11px] text-white/70" data-testid={`pack-${tier.id}`}>
+          <ShoppingCart size={12} aria-hidden />
+          {size} pack
+        </p>
+      ) : null}
+      {tier.description ? <p className="mt-2 truncate font-body text-xs text-white/45">{tier.description}</p> : null}
+      {!tier.onSale && tier.reason ? <p className="mt-2 font-body text-xs text-white/40">{tier.reason}</p> : null}
     </div>
   )
 }
@@ -126,38 +138,78 @@ function TierGroups({
   onChange: (id: string, qty: number) => void
 }) {
   const sections = publicSheetSections({ groups, tiers })
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => initialCollapsedGroups(sections))
 
   if (sections.length === 0) {
     return <p className="py-6 font-body text-sm text-white/50">No public tickets are on sale.</p>
   }
 
   return (
-    <div>
+    <div className="space-y-3">
       {sections.map((group) => {
-        const open = collapsed[group.id] !== true
+        const open = collapsed[group.id] === false
+        const fromLabel = groupFromLabel(group.tiers, group.tiers[0]?.currency ?? 'usd')
         return (
-          <section key={group.id} className="border-b border-white/10">
+          <section key={group.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
             <button
               type="button"
               aria-expanded={open}
               onClick={() => setCollapsed((current) => ({ ...current, [group.id]: open }))}
-              className="flex w-full items-center justify-between py-3 text-left"
+              className="flex w-full items-center gap-3 text-left"
             >
-              <span className="font-body text-xs uppercase tracking-[0.18em] text-white/60">{group.label}</span>
-              <span aria-hidden className="text-white/50">{open ? '−' : '+'}</span>
+              <span className="min-w-0 font-body text-sm text-white">
+                {group.label}
+                <span className="ml-2 text-white/45">{group.tiers.length}</span>
+              </span>
+              {fromLabel ? (
+                <span className="ml-auto shrink-0 font-body text-xs text-white/50" data-testid={`group-from-${group.id}`}>{fromLabel}</span>
+              ) : <span className="ml-auto" />}
+              {open ? <ChevronUp size={18} className="shrink-0 text-white/50" aria-hidden /> : <ChevronDown size={18} className="shrink-0 text-white/50" aria-hidden />}
             </button>
-            {open ? group.tiers.map((tier) => (
-              <TierRow
-                key={tier.id}
-                tier={tier}
-                qty={quantities[tier.id] ?? 0}
-                onChange={(qty) => onChange(tier.id, qty)}
-              />
-            )) : null}
+            {open ? (
+              <div className="mt-3 space-y-2">
+                {group.tiers.map((tier) => (
+                  <TierCard
+                    key={tier.id}
+                    tier={tier}
+                    qty={quantities[tier.id] ?? 0}
+                    onChange={(qty) => onChange(tier.id, qty)}
+                  />
+                ))}
+              </div>
+            ) : null}
           </section>
         )
       })}
+    </div>
+  )
+}
+
+function BuyerFields({
+  firstName,
+  lastName,
+  email,
+  phone,
+  onFirstName,
+  onLastName,
+  onEmail,
+  onPhone,
+}: {
+  firstName: string
+  lastName: string
+  email: string
+  phone: string
+  onFirstName: (value: string) => void
+  onLastName: (value: string) => void
+  onEmail: (value: string) => void
+  onPhone: (value: string) => void
+}) {
+  return (
+    <div className="mt-3 grid grid-cols-2 gap-1.5">
+      <input required autoComplete="given-name" placeholder="First name" aria-label="First name" value={firstName} onChange={(event) => onFirstName(event.target.value)} className={fieldClass} />
+      <input required autoComplete="family-name" placeholder="Last name" aria-label="Last name" value={lastName} onChange={(event) => onLastName(event.target.value)} className={fieldClass} />
+      <input required type="email" autoComplete="email" placeholder="Email" aria-label="Email" value={email} onChange={(event) => onEmail(event.target.value)} className={`${fieldClass} col-span-2`} />
+      <input required type="tel" autoComplete="tel" placeholder="Phone" aria-label="Phone" value={phone} onChange={(event) => onPhone(event.target.value)} className={`${fieldClass} col-span-2`} />
     </div>
   )
 }
@@ -179,6 +231,7 @@ export function TicketSheet({
   embeddedCheckout?: boolean
 }) {
   const [open, setOpen] = useState(false)
+  const [step, setStep] = useState<'tickets' | 'checkout'>('tickets')
   const [extra, setExtra] = useState<PublicTier[]>([])
   const [quantities, setQuantities] = useState<Record<string, number>>({})
   const [firstName, setFirstName] = useState('')
@@ -193,6 +246,9 @@ export function TicketSheet({
   const [unlockError, setUnlockError] = useState<string | null>(null)
   const [unlocking, setUnlocking] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [continueHint, setContinueHint] = useState<string | null>(null)
+  const [payMode, setPayMode] = useState<'wallet' | 'card' | 'more'>('wallet')
+  const [payDock, setPayDock] = useState<HTMLDivElement | null>(null)
   const [quote, setQuote] = useState<FeeQuote | null>(null)
   const [quoting, setQuoting] = useState(false)
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -204,19 +260,18 @@ export function TicketSheet({
     return [...publicTiers, ...extra.filter((tier) => !seen.has(tier.id))]
   }, [publicTiers, extra])
 
-  const selected = tiers.filter((tier) => (quantities[tier.id] ?? 0) > 0)
-  const totalItems = selected.reduce((sum, tier) => sum + (quantities[tier.id] ?? 0), 0)
-  const faceCents = selected.reduce((sum, tier) => sum + tier.priceCents * (quantities[tier.id] ?? 0), 0)
-  const selectionKey = JSON.stringify(selected.map((tier) => ({
-    ticketTypeId: tier.id,
-    quantity: quantities[tier.id] ?? 0,
-  })))
-  const quoteReady = Boolean(
-    quote && quote.subtotalCents === faceCents && quote.ticketCount === totalItems && !quoting,
-  )
+  const lines = useMemo(() => selectionLines(tiers, quantities), [tiers, quantities])
+  const totals = useMemo(() => selectionTotals(lines), [lines])
+  const apiItems = useMemo(() => lines.map((line) => ({
+    ticketTypeId: line.ticketTypeId,
+    quantity: line.bundleQuantity,
+  })), [lines])
+  const selectionKey = JSON.stringify(apiItems)
+  const quoteReady = quoteMatchesIssuedTickets(quote, totals, quoting)
+  const currency = quote?.currency ?? tiers.find((tier) => (quantities[tier.id] ?? 0) > 0)?.currency ?? 'usd'
 
   useEffect(() => {
-    if (totalItems === 0) {
+    if (totals.issuedTickets === 0) {
       setQuote(null)
       setQuoting(false)
       return
@@ -245,17 +300,11 @@ export function TicketSheet({
         if (!controller.signal.aborted) setQuoting(false)
       })
     return () => controller.abort()
-  }, [selectionKey, totalItems])
+  }, [selectionKey, totals.issuedTickets])
 
-  const hadItems = useRef(false)
   useEffect(() => {
-    if (!open) {
-      hadItems.current = false
-      return
-    }
-    if (totalItems > 0 && !hadItems.current) scrollerRef.current?.scrollTo({ top: 0 })
-    hadItems.current = totalItems > 0
-  }, [open, totalItems])
+    if (step === 'checkout') scrollerRef.current?.scrollTo({ top: 0 })
+  }, [step])
 
   useEffect(() => {
     if (!open) return
@@ -276,6 +325,27 @@ export function TicketSheet({
     setQuantities((current) => ({ ...current, [id]: qty }))
     idempotencyKey.current = null
     setError(null)
+    setContinueHint(null)
+  }
+
+  const canContinue = continueBlockReason({
+    tickets: totals.issuedTickets,
+    agreed,
+    quoteReady,
+  }) === null
+
+  function tryContinue() {
+    const reason = continueBlockReason({
+      tickets: totals.issuedTickets,
+      agreed,
+      quoteReady,
+    })
+    if (reason) {
+      setContinueHint(reason)
+      return
+    }
+    setContinueHint(null)
+    setStep('checkout')
   }
 
   function onDialogKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -329,22 +399,29 @@ export function TicketSheet({
     }
   }
 
-  const checkoutItems = selected.map((tier) => ({
-    ticketTypeId: tier.id,
-    quantity: quantities[tier.id] ?? 0,
-  }))
   const surface = paymentSurface({
     allowEmbedded: embeddedCheckout,
     publishableKey,
     totalCents: quote?.totalCents ?? null,
     quoteReady,
   })
+  const buyer = {
+    firstName,
+    lastName,
+    email,
+    phone,
+    gender: gender || null,
+  }
 
   async function onCheckout(event: FormEvent) {
     event.preventDefault()
-    if (!enabled) return
-    const items = checkoutItems
-    if (items.length === 0 || !agreed) return
+    if (!enabled || !agreed) return
+    const parsed = parsePublicCheckout(buyer)
+    if (!parsed.ok) {
+      setError(parsed.error)
+      return
+    }
+    if (apiItems.length === 0) return
     if (!idempotencyKey.current) idempotencyKey.current = crypto.randomUUID()
     setPending(true)
     setError(null)
@@ -356,12 +433,12 @@ export function TicketSheet({
           'idempotency-key': idempotencyKey.current,
         },
         body: JSON.stringify({
-          items,
-          firstName,
-          lastName,
-          email,
-          phone,
-          gender: gender || null,
+          items: apiItems,
+          firstName: parsed.buyer.firstName,
+          lastName: parsed.buyer.lastName,
+          email: parsed.buyer.email,
+          phone: parsed.buyer.phone,
+          gender: parsed.buyer.gender,
         }),
       })
       const data = await res.json().catch(() => ({})) as { error?: string; url?: string }
@@ -408,173 +485,199 @@ export function TicketSheet({
             aria-modal="true"
             aria-labelledby="ticket-sheet-title"
             data-testid="ticket-dialog"
+            data-step={step}
             onKeyDown={onDialogKeyDown}
-            className="absolute flex max-h-[88vh] w-full flex-col overflow-hidden bg-black text-white max-md:inset-x-0 max-md:bottom-0 max-md:border-t max-md:border-white/15 md:left-1/2 md:top-1/2 md:max-h-[min(820px,calc(100%-3rem))] md:w-[min(480px,calc(100%-2rem))] md:-translate-x-1/2 md:-translate-y-1/2 md:border md:border-white/15"
+            className="absolute flex w-full flex-col overflow-hidden bg-black text-white max-md:inset-0 max-md:h-[100dvh] md:left-1/2 md:top-1/2 md:h-[min(844px,calc(100%-2rem))] md:w-[min(420px,calc(100%-2rem))] md:-translate-x-1/2 md:-translate-y-1/2 md:border md:border-white/15"
           >
-            <div className="mx-auto mt-2 h-1 w-10 bg-white/20 md:hidden" />
-            <div className="flex items-center justify-between px-5 pb-2 pt-3">
-              <h2 id="ticket-sheet-title" className="font-display text-2xl uppercase tracking-tight">Tickets</h2>
+            <div className="flex items-center gap-2 px-4 pb-2 pt-3">
+              {step === 'checkout' ? (
+                <button
+                  type="button"
+                  data-autofocus
+                  onClick={() => setStep('tickets')}
+                  className="flex h-9 w-9 items-center justify-center text-white"
+                  aria-label="Back to tickets"
+                >
+                  <ArrowLeft size={20} aria-hidden />
+                </button>
+              ) : (
+                <span className="w-9" />
+              )}
+              <h2 id="ticket-sheet-title" className="flex-1 text-center font-body text-base font-semibold">
+                {step === 'checkout' ? 'Checkout' : 'Tickets'}
+              </h2>
               <button
                 type="button"
-                data-autofocus
+                data-autofocus={step === 'tickets' ? true : undefined}
                 onClick={() => setOpen(false)}
-                className="flex h-8 w-8 items-center justify-center border border-white/15 text-white/70"
+                className="flex h-9 w-9 items-center justify-center text-white/70"
                 aria-label="Close"
               >
                 ×
               </button>
             </div>
 
-            <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
-              {totalItems > 0 ? (
-              <div className="border-b border-white/10 pb-4">
-                {surface === 'pricing' ? <p className="font-body text-sm text-white/50">Pricing…</p> : null}
-                {surface === 'embedded' && quote ? (
-                  <EmbeddedCheckout
-                    publishableKey={publishableKey}
-                    amountCents={quote.totalCents}
-                    currency={quote.currency}
-                    items={checkoutItems}
-                    agreed={agreed}
-                    onAgreedChange={setAgreed}
-                    onNeedAgreement={() => setError('Agree to the terms to pay.')}
-                  />
-                ) : null}
-                <div className="mt-4">
-                  <p className="font-body text-xs uppercase tracking-[0.16em] text-white/50">Order summary</p>
-                  <ul className="mt-2 space-y-1">
-                    {selected.map((tier) => {
-                      const qty = quantities[tier.id] ?? 0
-                      return (
-                        <li key={tier.id} className="flex justify-between gap-3 font-body text-sm text-white/80">
-                          <span>{tier.name} × {qty}</span>
-                          <span className="tabular-nums">{formatCents(tier.priceCents * qty, tier.currency)}</span>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                  <div className="mt-2 flex justify-between gap-3 font-body text-sm text-white/60">
-                    <span>Service fee (incl. sales tax)</span>
-                    <span className="tabular-nums">{quoteReady && quote ? formatCents(quote.feeCents, quote.currency) : '—'}</span>
+            <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+              {step === 'tickets' ? (
+                <>
+                  <TierGroups tiers={tiers} groups={groups} quantities={quantities} onChange={setQty} />
+                  <div className="mt-3 rounded-2xl border border-white/10 p-3">
+                    <p className="font-body text-xs uppercase tracking-[0.16em] text-white/50">Access code</p>
+                    <div className="mt-2 flex gap-2">
+                      <input
+                        value={code}
+                        onChange={(event) => setCode(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') {
+                            event.preventDefault()
+                            void unlock()
+                          }
+                        }}
+                        autoComplete="off"
+                        placeholder="Code"
+                        className="h-9 min-w-0 flex-1 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void unlock()}
+                        disabled={unlocking || code.trim().length === 0}
+                        className="h-9 border border-white/20 px-3 font-body text-xs uppercase tracking-[0.14em] text-white disabled:opacity-40"
+                      >
+                        {unlocking ? 'Checking' : 'Unlock'}
+                      </button>
+                    </div>
+                    {unlockError ? <p className="mt-2 font-body text-xs text-gold">{unlockError}</p> : null}
                   </div>
-                  <div className="mt-2 flex justify-between gap-3 border-t border-white/10 pt-2 font-body text-base text-white">
-                    <span>Total</span>
-                    <span className="font-semibold tabular-nums">{quoteReady && quote ? formatCents(quote.totalCents, quote.currency) : '—'}</span>
+                </>
+              ) : (
+                <div data-testid="checkout-step">
+                  <div data-testid="order-summary">
+                    <ul className="space-y-2">
+                      {lines.map((line) => {
+                        const tier = tiers.find((item) => item.id === line.ticketTypeId)
+                        return (
+                          <li key={line.ticketTypeId} className="flex items-center justify-between gap-3 font-body text-sm text-white">
+                            <span className="flex min-w-0 items-center gap-2">
+                              <span className="truncate">{tier?.name}</span>
+                              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white/15 px-1.5 text-xs tabular-nums">{line.tickets}</span>
+                            </span>
+                            <span className="shrink-0 tabular-nums">{formatCents(line.faceCents, tier?.currency ?? currency)}</span>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                    <div className="mt-2 flex justify-between gap-3 font-body text-sm text-white/60">
+                      <span>Service fee (incl. sales tax)</span>
+                      <span className="tabular-nums">{quoteReady && quote ? formatCents(quote.feeCents, quote.currency) : '—'}</span>
+                    </div>
+                  </div>
+
+                  {surface === 'embedded' && quote && payDock ? (
+                    <EmbeddedCheckout
+                      publishableKey={publishableKey}
+                      amountCents={quote.totalCents}
+                      currency={quote.currency}
+                      items={apiItems}
+                      buyer={buyer}
+                      agreed={agreed}
+                      payDock={payDock}
+                      onNeedAgreement={() => setError('Agree to the terms to pay.')}
+                      onMode={setPayMode}
+                      onBuyer={(next) => {
+                        setFirstName(next.firstName)
+                        setLastName(next.lastName)
+                        setEmail(next.email)
+                        setPhone(next.phone)
+                      }}
+                    />
+                  ) : null}
+                  {surface === 'hosted' ? (
+                    <div className="mt-3" data-testid="payment-method">
+                      <p className="font-body text-xs text-white/45">Payment method</p>
+                      <p className="mt-1 flex h-11 items-center rounded-xl border border-white/15 px-3 font-body text-sm text-white">Pay with card</p>
+                    </div>
+                  ) : null}
+                  {surface !== 'embedded' || payMode !== 'wallet' ? (
+                    <BuyerFields
+                      firstName={firstName}
+                      lastName={lastName}
+                      email={email}
+                      phone={phone}
+                      onFirstName={setFirstName}
+                      onLastName={setLastName}
+                      onEmail={setEmail}
+                      onPhone={setPhone}
+                    />
+                  ) : null}
+
+                  {error ? <p className="mt-2 font-body text-sm text-gold" role="alert">{error}</p> : null}
+                  {surface === 'pricing' ? <p className="mt-3 font-body text-sm text-white/50">Pricing…</p> : null}
+
+                  <div className="mt-3 flex justify-between gap-3 font-body text-base font-semibold text-white">
+                    <span>Total due</span>
+                    <span className="tabular-nums">{quoteReady && quote ? formatCents(quote.totalCents, quote.currency) : '—'}</span>
                   </div>
                 </div>
+              )}
+            </div>
 
-                {surface === 'hosted' ? <label className="mt-4 flex items-start gap-3">
+            {step === 'checkout' ? (
+              <div className="shrink-0 border-t border-white/10 px-4 pb-3 pt-2">
+                <GenderField value={gender} onChange={(value) => { setGender(value); setError(null) }} />
+                {surface === 'hosted' ? (
+                  <form onSubmit={onCheckout} className="mt-2">
+                    <button
+                      type="submit"
+                      data-testid="pay-total"
+                      disabled={!enabled || pending || !agreed || !quoteReady || !requireCheckoutGender(gender).ok}
+                      className="h-12 w-full rounded-full bg-[#CC0000] font-body text-base font-semibold text-white disabled:opacity-40"
+                    >
+                      {pending ? 'Paying…' : `Pay ${quote ? formatCents(quote.totalCents, quote.currency) : ''}`}
+                    </button>
+                  </form>
+                ) : (
+                  <div ref={setPayDock} className="mt-2" />
+                )}
+              </div>
+            ) : null}
+
+            {step === 'tickets' ? (
+              <div className="shrink-0 border-t border-white/10 px-4 pb-3 pt-2">
+                <label className="mb-2 flex items-start gap-2.5">
                   <input
                     type="checkbox"
                     checked={agreed}
-                    onChange={(event) => setAgreed(event.target.checked)}
+                    onChange={(event) => {
+                      setAgreed(event.target.checked)
+                      setContinueHint(null)
+                    }}
                     className="mt-0.5 h-4 w-4 accent-gold"
                   />
-                  <span className="font-body text-xs leading-relaxed text-white/60">
+                  <span className="font-body text-[11px] leading-snug text-white/60">
                     I agree to the{' '}
                     <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-white underline">Terms</a>
                     {' '}and{' '}
                     <a href="/refund-policy" target="_blank" rel="noopener noreferrer" className="text-white underline">Refund Policy</a>
                     . All sales are final unless we cancel or postpone.
                   </span>
-                </label> : null}
-
-                {error ? <p className="mt-3 font-body text-sm text-gold" role="alert">{error}</p> : null}
-                {surface === 'hosted' ? (
-                  <form onSubmit={onCheckout} className="mt-4">
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      <input
-                        required
-                        autoComplete="given-name"
-                        placeholder="First name"
-                        aria-label="First name"
-                        value={firstName}
-                        onChange={(event) => setFirstName(event.target.value)}
-                        className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30"
-                      />
-                      <input
-                        required
-                        autoComplete="family-name"
-                        placeholder="Last name"
-                        aria-label="Last name"
-                        value={lastName}
-                        onChange={(event) => setLastName(event.target.value)}
-                        className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30"
-                      />
-                      <input
-                        required
-                        type="email"
-                        autoComplete="email"
-                        placeholder="Email"
-                        aria-label="Email"
-                        value={email}
-                        onChange={(event) => setEmail(event.target.value)}
-                        className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30 sm:col-span-2"
-                      />
-                      <input
-                        required
-                        type="tel"
-                        autoComplete="tel"
-                        placeholder="Phone"
-                        aria-label="Phone"
-                        value={phone}
-                        onChange={(event) => setPhone(event.target.value)}
-                        className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30 sm:col-span-2"
-                      />
-                      <select
-                        value={gender}
-                        onChange={(event) => setGender(event.target.value)}
-                        aria-label="Gender"
-                        className="h-10 border border-white/15 bg-black px-3 font-body text-sm text-white sm:col-span-2"
-                      >
-                        <option value="">Gender (optional)</option>
-                        <option value="FEMALE">Female</option>
-                        <option value="MALE">Male</option>
-                        <option value="NON_BINARY">Non-binary</option>
-                        <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
-                      </select>
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={!enabled || pending || !agreed || !quoteReady}
-                      className="mt-4 h-12 w-full bg-gold font-body text-sm font-semibold uppercase tracking-[0.16em] text-white disabled:opacity-40"
-                    >
-                      {pending ? 'Opening checkout…' : quoting ? 'Pricing…' : 'Checkout'}
-                    </button>
-                  </form>
-                ) : null}
+                </label>
+                {continueHint ? <p className="mb-2 font-body text-xs text-gold" role="status">{continueHint}</p> : null}
+                {error ? <p className="mb-2 font-body text-sm text-gold" role="alert">{error}</p> : null}
+                <button
+                  type="button"
+                  data-testid="continue-checkout"
+                  aria-disabled={!canContinue}
+                  onClick={tryContinue}
+                  className={`h-12 w-full rounded-full bg-[#CC0000] font-body text-base font-semibold text-white ${canContinue ? '' : 'opacity-40'}`}
+                >
+                  {ticketButtonLabel(
+                    totals.issuedTickets,
+                    quoteReady && quote ? formatCents(quote.totalCents, quote.currency) : null,
+                    quoting,
+                  )}
+                </button>
               </div>
-              ) : null}
-              <TierGroups tiers={tiers} groups={groups} quantities={quantities} onChange={setQty} />
-
-              <div className="mt-4 border border-white/10 p-3">
-                <p className="font-body text-xs uppercase tracking-[0.16em] text-white/50">Access code</p>
-                <div className="mt-2 flex gap-2">
-                  <input
-                    value={code}
-                    onChange={(event) => setCode(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
-                        event.preventDefault()
-                        void unlock()
-                      }
-                    }}
-                    autoComplete="off"
-                    placeholder="Code"
-                    className="h-10 min-w-0 flex-1 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void unlock()}
-                    disabled={unlocking || code.trim().length === 0}
-                    className="h-10 border border-white/20 px-3 font-body text-xs uppercase tracking-[0.14em] text-white disabled:opacity-40"
-                  >
-                    {unlocking ? 'Checking' : 'Unlock'}
-                  </button>
-                </div>
-                {unlockError ? <p className="mt-2 font-body text-xs text-gold">{unlockError}</p> : null}
-              </div>
-            </div>
+            ) : null}
           </div>
         </div>
       ) : null}

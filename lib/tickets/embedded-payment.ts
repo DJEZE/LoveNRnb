@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import { buyerFeeQuote } from './buyer-fee'
 import { checkoutBuyerMetadata, parsePublicCheckout } from './buyer'
-import { feeTicketCount } from './bundle'
+import { feeUnitsForHold } from './bundle'
 import { MULTI_CHECKOUT_RATE_ROUTE, reserveMultiHolds } from './checkout-multi'
 import { assertTestStripeKey, requireEnv } from './config'
 import { getPrisma } from './db'
@@ -15,7 +15,7 @@ import { consumeRateLimit } from './rate-limit'
  * EmbeddedPaymentDraft
  *   items: { ticketTypeId, quantity }[]   // same shape as hosted multi checkout
  *   firstName, lastName, email, phone     // wallet sheet or our buyer form
- *   gender?: FEMALE | MALE | NON_BINARY | PREFER_NOT_TO_SAY | null
+ *   gender: FEMALE | MALE | PREFER_NOT_TO_SAY
  *   idempotencyKey                        // retries reuse the same holds and PaymentIntent
  *   rateSubject                           // client IP, same limiter as hosted checkout
  *
@@ -106,7 +106,8 @@ export async function createEmbeddedPayment(
   }
 
   const face = holds.reduce((sum, hold) => sum + hold.quantity * hold.unitPriceCents, 0)
-  const ticketCount = holds.reduce((sum, hold) => sum + feeTicketCount(hold.quantity, hold.admits), 0)
+  const tierById = new Map(tiers.map((tier) => [tier.id, tier]))
+  const ticketCount = holds.reduce((sum, hold) => sum + feeUnitsForHold(hold, tierById.get(hold.ticketTypeId)), 0)
   const quote = buyerFeeQuote(face, ticketCount)
   const holdIds = holds.map((hold) => hold.id)
   if (quote.totalCents < 50) {
