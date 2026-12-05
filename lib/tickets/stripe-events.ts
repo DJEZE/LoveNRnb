@@ -1,5 +1,11 @@
 import type Stripe from 'stripe'
 
+export type PaymentBilling = {
+  name: string | null
+  email: string | null
+  phone: string | null
+}
+
 export type SessionSnapshot = {
   id: string
   payment_status: string | null
@@ -8,6 +14,8 @@ export type SessionSnapshot = {
   payment_intent: string | null
   metadata: Record<string, string>
   customerName?: string | null
+  /** Name, email, and phone from the charge or payment method. Metadata wins when both exist. */
+  billing?: PaymentBilling
 }
 
 export type ChargeSnapshot = {
@@ -34,6 +42,7 @@ export type PaymentIntentSnapshot = {
   amount: number
   currency: string
   metadata: Record<string, string>
+  billing?: PaymentBilling
 }
 
 export type TicketWebhookEvent =
@@ -57,6 +66,38 @@ export type TicketWebhookEvent =
 function idOf(value: string | { id: string } | null | undefined): string | null {
   if (!value) return null
   return typeof value === 'string' ? value : value.id
+}
+
+function cleanBilling(value: string | null | undefined): string | null {
+  const trimmed = value?.trim() ?? ''
+  return trimmed || null
+}
+
+type BillingDetails = {
+  name?: string | null
+  email?: string | null
+  phone?: string | null
+}
+
+type BillingCarrier = {
+  receipt_email?: string | null
+  shipping?: { name?: string | null; phone?: string | null } | null
+  charges?: { data?: Array<{ billing_details?: BillingDetails | null }> | null } | null
+  latest_charge?: string | { billing_details?: BillingDetails | null } | null
+  payment_method?: string | { billing_details?: BillingDetails | null } | null
+}
+
+/** Charge billing details, then an expanded charge or payment method, then receipt email and shipping. */
+export function readPaymentBilling(intent: BillingCarrier): PaymentBilling {
+  const listed = intent.charges?.data?.map((charge) => charge.billing_details).find((details) => details)
+  const latest = intent.latest_charge && typeof intent.latest_charge === 'object' ? intent.latest_charge.billing_details : null
+  const method = intent.payment_method && typeof intent.payment_method === 'object' ? intent.payment_method.billing_details : null
+  const billing = listed || latest || method
+  return {
+    name: cleanBilling(billing?.name) || cleanBilling(intent.shipping?.name),
+    email: cleanBilling(billing?.email) || cleanBilling(intent.receipt_email),
+    phone: cleanBilling(billing?.phone) || cleanBilling(intent.shipping?.phone),
+  }
 }
 
 export function toTicketEvent(event: Stripe.Event): TicketWebhookEvent | null {
@@ -93,6 +134,7 @@ export function toTicketEvent(event: Stripe.Event): TicketWebhookEvent | null {
           amount: paymentIntent.amount,
           currency: paymentIntent.currency,
           metadata: paymentIntent.metadata ?? {},
+          billing: readPaymentBilling(paymentIntent),
         },
       }
     }

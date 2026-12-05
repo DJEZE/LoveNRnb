@@ -16,6 +16,7 @@ export type DoorTicketState = 'scanned' | 'not_scanned' | 'refunded' | 'void' | 
 export type DoorTicketView = {
   id: string
   ownerName: string
+  ownerPhone: string | null
   typeName: string
   comp: boolean
   state: DoorTicketState
@@ -118,9 +119,11 @@ function ticketState(status: string): DoorTicketState {
 }
 
 export function toDoorOrder(order: DoorOrderRecord): DoorOrderView {
+  const phone = (order.buyerPhone ?? order.phone)?.trim() || null
   const tickets: DoorTicketView[] = order.tickets.map((ticket) => ({
     id: ticket.id,
     ownerName: ticket.ownerName,
+    ownerPhone: phone,
     typeName: ticket.ticketType.name,
     comp: ticket.ticketType.kind === 'comp',
     state: ticketState(ticket.status),
@@ -140,7 +143,7 @@ export function toDoorOrder(order: DoorOrderRecord): DoorOrderView {
     publicNumber: order.publicNumber,
     name: order.name,
     email: order.email,
-    phone: (order.buyerPhone ?? order.phone)?.trim() || null,
+    phone,
     gender: order.buyerGender ?? null,
     createdAt: order.createdAt.toISOString(),
     ticketCount: tickets.length,

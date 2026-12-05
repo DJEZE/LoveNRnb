@@ -310,6 +310,50 @@ serial('canceled embedded holds are released and hosted checkout holds are not',
   assert.equal(await getPrisma().ticket.count(), 0)
 })
 
+serial('wallet billing details fill the order, every ticket, and the confirmation email', async () => {
+  await resetDb()
+  const { tier } = await createTier({ priceCents: 2000, cap: 5 })
+  const payments = fakePayments()
+  const mail = capturingSender()
+  const created = await createEmbeddedPayment(draft(9, tier.id), { payments: payments.payments })
+  assert.equal(created.ok, true)
+  if (!created.ok) return
+  assert.equal(payments.createdIntents[0].metadata.buyer_first_name, 'Ada')
+  assert.equal(payments.createdIntents[0].metadata.buyer_email, 'wallet9@example.com')
+  assert.equal(payments.createdIntents[0].metadata.buyer_phone, '555-0100')
+  const hold = await getPrisma().inventoryHold.findFirstOrThrow()
+  await processTicketWebhook({
+    id: 'evt_billing_wallet',
+    type: 'payment_intent.succeeded',
+    paymentIntent: {
+      id: created.paymentIntentId,
+      status: 'succeeded',
+      amount: created.amountCents,
+      currency: 'usd',
+      metadata: { hold_ids: hold.id },
+      billing: { name: 'Grace Hopper', email: 'Grace@Wallet.test', phone: '+1 713-555-0199' },
+    },
+  }, { payments: payments.payments, sender: mail.sender })
+  const order = await getPrisma().order.findFirstOrThrow()
+  assert.equal(order.name, 'Grace Hopper')
+  assert.equal(order.buyerFirstName, 'Grace')
+  assert.equal(order.buyerLastName, 'Hopper')
+  assert.equal(order.email, 'grace@wallet.test')
+  assert.equal(order.phone, '+1 713-555-0199')
+  assert.equal(order.buyerPhone, '+1 713-555-0199')
+  const tickets = await getPrisma().ticket.findMany()
+  assert.equal(tickets.length, 1)
+  assert.equal(tickets[0].ownerName, 'Grace Hopper')
+  assert.equal(tickets[0].ownerEmail, 'grace@wallet.test')
+  assert.equal(mail.sent.length, 1)
+  assert.match(mail.sent[0].text, /Grace Hopper/)
+  assert.match(mail.sent[0].text, /grace@wallet.test/)
+  assert.match(mail.sent[0].text, /\+1 713-555-0199/)
+  assert.equal(mail.sent[0].to, 'grace@wallet.test')
+  assert.equal(await getPrisma().order.count(), 1)
+  assert.equal(await getPrisma().ticket.count(), 1)
+})
+
 serial('draft events and the shared checkout rate limit reject embedded payment', async () => {
   await resetDb()
   const payments = fakePayments()

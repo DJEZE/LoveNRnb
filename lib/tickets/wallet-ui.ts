@@ -5,6 +5,17 @@
  * The card accordion shows Card only. Stripe hides a method it cannot offer.
  */
 
+/**
+ * The Payment Request sheet is what Apple Pay and Google Pay open today.
+ * requestPayerName is the name flag. Express Checkout has no separate name
+ * flag; billingAddressRequired stays off so the sheet does not ask for an address.
+ */
+export const WALLET_PAYER_REQUEST = {
+  requestPayerName: true,
+  requestPayerEmail: true,
+  requestPayerPhone: true,
+} as const
+
 const EXPRESS_BASE = {
   emailRequired: true,
   phoneNumberRequired: true,
