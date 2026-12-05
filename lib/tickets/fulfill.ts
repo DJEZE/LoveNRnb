@@ -9,9 +9,38 @@ import { buyerFeeQuote } from './buyer-fee'
 import { feeUnitsForHold } from './bundle'
 import { buyerForOrder, type StoredBuyer } from './buyer'
 import { syncBuyerToLaylo } from './laylo'
+import { sendCapiPurchase } from '../meta/capi'
 import type { PrismaClient } from '@prisma/client'
 
 type FulfillKind = 'unpaid' | 'ignored' | 'issued' | 'oversell'
+
+async function fireCapiPurchase(orderId: string, session: { id: string; amount_total: number | null; currency: string | null }): Promise<void> {
+  const prisma = getPrisma()
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    include: {
+      tickets: { take: 1, include: { ticketType: { include: { event: true } } } },
+    },
+  })
+  if (!order) return
+  const event = order.tickets[0]?.ticketType?.event
+  if (!event) return
+  void sendCapiPurchase({
+    orderId: order.publicNumber ?? orderId,
+    eventName: event.name,
+    eventSlug: event.slug,
+    contentIds: [event.id],
+    value: (session.amount_total ?? 0) / 100,
+    currency: (session.currency ?? 'usd').toLowerCase(),
+    numItems: order.tickets.length,
+    user: {
+      email: order.email,
+      phone: order.buyerPhone ?? order.phone,
+      firstName: order.buyerFirstName,
+      lastName: order.buyerLastName,
+    },
+  })
+}
 
 function storedBuyer(session: SessionSnapshot, hold: { buyerEmail: string; buyerName: string; buyerPhone: string | null }): StoredBuyer {
   return buyerForOrder({
@@ -288,6 +317,7 @@ export async function fulfillPaidSession(
   } else {
     await ensureTicketEmail(result.orderId, 'tickets', deps.sender)
     void syncBuyerToLaylo({ email: hold.buyerEmail, name: hold.buyerName, phone: hold.buyerPhone })
+    void fireCapiPurchase(result.orderId, session)
   }
   return result
 }
@@ -461,6 +491,7 @@ export async function fulfillMultiTierSession(
   } else {
     await ensureTicketEmail(result.orderId, 'tickets', deps.sender)
     void syncBuyerToLaylo({ email: holds[0].buyerEmail, name: holds[0].buyerName, phone: holds[0].buyerPhone })
+    void fireCapiPurchase(result.orderId, session)
   }
   return result
 }

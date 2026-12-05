@@ -2,15 +2,31 @@
 
 import Script from 'next/script'
 import { usePathname } from 'next/navigation'
+import { useEffect } from 'react'
+import { trackPageView, pixelId } from '@/lib/meta/pixel'
 
 /**
  * Ticket pages carry order and QR secrets in the URL. Analytics stays off
- * those routes so page views do not collect them. Every other page keeps
- * the same tags the live site already loads.
+ * those routes so page views do not collect them. Admin routes are excluded
+ * from customer advertising tracking. Every other page keeps the same tags.
  */
 export function SiteAnalytics() {
   const pathname = usePathname()
-  if (pathname.startsWith('/buy') || pathname.startsWith('/pass')) return null
+
+  const excluded =
+    pathname.startsWith('/buy') ||
+    pathname.startsWith('/pass') ||
+    pathname.startsWith('/admin') ||
+    pathname.startsWith('/scan')
+
+  // Fire Meta PageView on client-side navigation
+  useEffect(() => {
+    if (!excluded) trackPageView()
+  }, [pathname, excluded])
+
+  if (excluded) return null
+
+  const pid = pixelId()
 
   return (
     <>
@@ -44,25 +60,29 @@ export function SiteAnalytics() {
         gtag('js', new Date());
         gtag('config', 'G-L914X2JP6G');
       `}</Script>
-      <Script id="meta-pixel" strategy="afterInteractive">{`
-        !function(f,b,e,v,n,t,s)
-        {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-        n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-        if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-        n.queue=[];t=b.createElement(e);t.async=!0;
-        t.src=v;s=b.getElementsByTagName(e)[0];
-        s.parentNode.insertBefore(t,s)}(window, document,'script',
-        'https://connect.facebook.net/en_US/fbevents.js');
-        fbq('init', '2069390263954070');
-        fbq('track', 'PageView');
-      `}</Script>
-      <noscript>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img height="1" width="1" style={{ display: 'none' }}
-          src="https://www.facebook.com/tr?id=2069390263954070&ev=PageView&noscript=1"
-          alt=""
-        />
-      </noscript>
+      {pid && (
+        <>
+          <Script id="meta-pixel" strategy="afterInteractive">{`
+            !function(f,b,e,v,n,t,s)
+            {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+            n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+            if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+            n.queue=[];t=b.createElement(e);t.async=!0;
+            t.src=v;s=b.getElementsByTagName(e)[0];
+            s.parentNode.insertBefore(t,s)}(window, document,'script',
+            'https://connect.facebook.net/en_US/fbevents.js');
+            fbq('init', '${pid}');
+            fbq('track', 'PageView');
+          `}</Script>
+          <noscript>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img height="1" width="1" style={{ display: 'none' }}
+              src={`https://www.facebook.com/tr?id=${pid}&ev=PageView&noscript=1`}
+              alt=""
+            />
+          </noscript>
+        </>
+      )}
     </>
   )
 }

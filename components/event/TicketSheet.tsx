@@ -13,6 +13,7 @@ import { continueBlockReason, quoteMatchesIssuedTickets, selectionLines, selecti
 import { GenderField } from '@/components/tickets/GenderField'
 import { formatCents } from '@/lib/tickets/money'
 import { tierSaleLabel, tierSaleState } from '@/lib/tickets/offer'
+import { trackAddToCart, trackInitiateCheckout } from '@/lib/meta/pixel'
 
 const EmbeddedCheckout = dynamic(
   () => import('./EmbeddedCheckout').then((mod) => mod.EmbeddedCheckout),
@@ -216,6 +217,8 @@ function BuyerFields({
 
 export function TicketSheet({
   slug,
+  eventId,
+  eventName,
   tiers: publicTiers,
   groups,
   label,
@@ -223,6 +226,8 @@ export function TicketSheet({
   embeddedCheckout = false,
 }: {
   slug: string
+  eventId?: string
+  eventName?: string
   tiers: PublicTier[]
   groups: { id: string; name: string; tiers: PublicTier[] }[]
   label: string
@@ -322,10 +327,22 @@ export function TicketSheet({
   }, [open])
 
   function setQty(id: string, qty: number) {
+    const prev = quantities[id] ?? 0
     setQuantities((current) => ({ ...current, [id]: qty }))
     idempotencyKey.current = null
     setError(null)
     setContinueHint(null)
+    if (qty > 0 && prev === 0 && eventId && eventName) {
+      const tier = tiers.find((t) => t.id === id)
+      trackAddToCart({
+        content_name: eventName,
+        content_ids: [eventId],
+        content_type: 'product',
+        currency: 'USD',
+        value: tier ? (tier.priceCents / 100) * qty : 0,
+        num_items: qty,
+      }, `add_to_cart_${eventId}_${Date.now()}`)
+    }
   }
 
   const canContinue = continueBlockReason({
@@ -345,6 +362,15 @@ export function TicketSheet({
       return
     }
     setContinueHint(null)
+    if (eventId && eventName) {
+      trackInitiateCheckout({
+        content_name: eventName,
+        content_ids: [eventId],
+        currency: 'USD',
+        value: totals.faceCents / 100,
+        num_items: totals.issuedTickets,
+      }, `initiate_checkout_${eventId}_${Date.now()}`)
+    }
     setStep('checkout')
   }
 
@@ -583,6 +609,8 @@ export function TicketSheet({
                       payDock={payDock}
                       onNeedAgreement={() => setError('Agree to the terms to pay.')}
                       onMode={setPayMode}
+                      eventId={eventId}
+                      eventName={eventName}
                       onBuyer={(next) => {
                         setFirstName(next.firstName)
                         setLastName(next.lastName)

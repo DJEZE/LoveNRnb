@@ -8,6 +8,7 @@ import { ChevronDown } from 'lucide-react'
 import { buyerForPayment, GENDER_REQUIRED_ERROR, requireCheckoutGender } from '@/lib/tickets/buyer'
 import { formatCents } from '@/lib/tickets/money'
 import { CARD_PAYMENT_OPTIONS, uaFamily, walletCheckingLabel } from '@/lib/tickets/wallet-ui'
+import { trackAddPaymentInfo, trackPurchase } from '@/lib/meta/pixel'
 
 const stripeCache = new Map<string, Promise<Stripe | null>>()
 
@@ -47,6 +48,8 @@ export function EmbeddedCheckout({
   onNeedAgreement,
   onMode,
   onBuyer,
+  eventId,
+  eventName,
 }: {
   publishableKey: string
   amountCents: number
@@ -58,6 +61,8 @@ export function EmbeddedCheckout({
   onNeedAgreement: () => void
   onMode: (mode: 'wallet' | 'card' | 'more') => void
   onBuyer?: (buyer: Buyer) => void
+  eventId?: string
+  eventName?: string
 }) {
   const stripePromise = useMemo(() => stripeFor(publishableKey), [publishableKey])
   const options = useMemo(() => ({
@@ -89,6 +94,8 @@ export function EmbeddedCheckout({
         onNeedAgreement={onNeedAgreement}
         onMode={onMode}
         onBuyer={onBuyer}
+        eventId={eventId}
+        eventName={eventName}
       />
     </Elements>
   )
@@ -104,6 +111,8 @@ function CheckoutFields({
   onNeedAgreement,
   onMode,
   onBuyer,
+  eventId,
+  eventName,
 }: {
   amountCents: number
   currency: string
@@ -114,6 +123,8 @@ function CheckoutFields({
   onNeedAgreement: () => void
   onMode: (mode: 'wallet' | 'card' | 'more') => void
   onBuyer?: (buyer: Buyer) => void
+  eventId?: string
+  eventName?: string
 }) {
   const stripe = useStripe()
   const elements = useElements()
@@ -256,6 +267,10 @@ function CheckoutFields({
         complete('fail')
         return
       }
+      if (eventId && eventName) {
+        const eventID = `add_payment_info_${eventId}_${Date.now()}`
+        trackAddPaymentInfo({ content_name: eventName, content_ids: [eventId], currency: currency.toUpperCase(), value: amountCents / 100 }, eventID)
+      }
       const result = await stripe.confirmPayment({
         clientSecret: data.clientSecret,
         confirmParams: {
@@ -273,6 +288,9 @@ function CheckoutFields({
       const status = result.paymentIntent?.status
       if (status === 'succeeded' || status === 'processing') {
         const id = result.paymentIntent?.id ?? data.paymentIntentId
+        if (eventId && eventName) {
+          trackPurchase({ content_name: eventName, content_ids: [eventId], content_type: 'product', currency: currency.toUpperCase(), value: amountCents / 100, num_items: items.reduce((s, i) => s + i.quantity, 0) }, `purchase_${id}`)
+        }
         window.location.assign(`/buy/success?payment_intent=${encodeURIComponent(id)}`)
         return
       }
@@ -306,6 +324,10 @@ function CheckoutFields({
         walletEvent?.paymentFailed({ reason: 'fail', message: 'Payment could not start.' })
         return
       }
+      if (eventId && eventName) {
+        const eventID = `add_payment_info_${eventId}_${Date.now()}`
+        trackAddPaymentInfo({ content_name: eventName, content_ids: [eventId], currency: currency.toUpperCase(), value: amountCents / 100 }, eventID)
+      }
       const result = await stripe.confirmPayment({
         elements,
         clientSecret: data.clientSecret,
@@ -330,6 +352,9 @@ function CheckoutFields({
       const status = result.paymentIntent?.status
       if (status === 'succeeded' || status === 'processing') {
         const id = result.paymentIntent?.id ?? data.paymentIntentId
+        if (eventId && eventName) {
+          trackPurchase({ content_name: eventName, content_ids: [eventId], content_type: 'product', currency: currency.toUpperCase(), value: amountCents / 100, num_items: items.reduce((s, i) => s + i.quantity, 0) }, `purchase_${id}`)
+        }
         window.location.assign(`/buy/success?payment_intent=${encodeURIComponent(id)}`)
         return
       }
