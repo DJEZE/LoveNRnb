@@ -140,9 +140,7 @@ export function Experiences() {
               </p>
               <p className="font-body text-xs text-white/25 uppercase tracking-[0.15em] mb-8">VIP Seating Available · DJ-Led Experience</p>
               <a
-                href="https://posh.vip/e/lovenrnb-the-valentines-experience"
-                target="_blank"
-                rel="noopener noreferrer"
+                href="/e/lovenrnb-the-valentine-s-experience"
                 className="inline-flex items-center justify-center h-11 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
               >
                 Get Tickets
