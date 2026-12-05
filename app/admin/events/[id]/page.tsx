@@ -13,6 +13,7 @@ import { ageMinimumFromStored, type AgeMinimum } from '@/lib/tickets/age'
 import { utcToZonedInput, zonedLocalToUtc } from '@/lib/tickets/zoned-time'
 import { SpotifyTrackField } from '@/components/admin/SpotifyTrackField'
 import { parseSpotifyTrackUrl } from '@/lib/spotify'
+import { publicEventUrl } from '@/lib/tickets/public-url'
 
 type Tier = {
   id: string
@@ -144,6 +145,7 @@ export default function AdminEventPage() {
             Not on the public page
           </span>
         )}
+        <EventLinks event={event} />
         <PublishButton event={event} onPublished={(updated) => setEvent(updated)} />
         <DeleteEventButton eventId={id} eventName={event.name} onDeleted={() => router.push('/admin/events')} />
       </div>
@@ -185,6 +187,73 @@ export default function AdminEventPage() {
       {tab === 'analytics' && <AnalyticsTab analytics={analytics} />}
       {tab === 'checkin' && <CheckInTab />}
     </div>
+  )
+}
+
+const headerActionClass = 'inline-flex items-center whitespace-nowrap border border-zinc-600 px-3 py-2 text-xs uppercase tracking-wider text-zinc-400 transition-colors hover:border-white hover:text-white'
+
+function EventLinks({ event }: { event: Event }) {
+  const onPublicPage = event.status === 'published' && event.confirmation === 'founder_confirmed'
+  if (!onPublicPage) {
+    return (
+      <a href={`/e/${event.slug}?preview=1`} target="_blank" rel="noopener noreferrer" className={headerActionClass}>
+        Preview
+      </a>
+    )
+  }
+  return (
+    <>
+      <a href={`/e/${event.slug}`} target="_blank" rel="noopener noreferrer" className={headerActionClass}>
+        View page
+      </a>
+      <CopyEventLink slug={event.slug} />
+    </>
+  )
+}
+
+async function writeClipboard(text: string) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch {
+      // Fall through. Some mobile browsers reject the async clipboard API.
+    }
+  }
+  try {
+    const area = document.createElement('textarea')
+    area.value = text
+    area.setAttribute('readonly', '')
+    area.style.position = 'fixed'
+    area.style.left = '-9999px'
+    document.body.appendChild(area)
+    area.select()
+    const ok = document.execCommand('copy')
+    area.remove()
+    return ok
+  } catch {
+    return false
+  }
+}
+
+function CopyEventLink({ slug }: { slug: string }) {
+  const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    if (!copied) return
+    const timer = window.setTimeout(() => setCopied(false), 2000)
+    return () => window.clearTimeout(timer)
+  }, [copied])
+
+  async function onCopy() {
+    const ok = await writeClipboard(publicEventUrl(slug, window.location.origin))
+    if (ok) setCopied(true)
+  }
+
+  return (
+    <button type="button" onClick={() => void onCopy()} className={headerActionClass} aria-live="polite">
+      {copied ? 'Copied' : 'Copy link'}
+    </button>
   )
 }
 

@@ -306,6 +306,7 @@ export function TicketSheet({
 
   async function onCheckout(event: FormEvent) {
     event.preventDefault()
+    if (!enabled) return
     const items = selected.map((tier) => ({
       ticketTypeId: tier.id,
       quantity: quantities[tier.id] ?? 0,
@@ -544,7 +545,7 @@ export function TicketSheet({
                 {error ? <p className="mt-3 font-body text-sm text-gold">{error}</p> : null}
                 <button
                   type="submit"
-                  disabled={pending || !agreed || !quoteReady}
+                  disabled={!enabled || pending || !agreed || !quoteReady}
                   className="mt-4 h-12 w-full bg-gold font-body text-sm font-semibold uppercase tracking-[0.16em] text-white disabled:opacity-40"
                 >
                   {pending ? 'Opening checkout…' : quoting ? 'Pricing…' : 'Checkout'}
