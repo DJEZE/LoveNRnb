@@ -1,6 +1,10 @@
+/** @jsxRuntime automatic */
+/** @jsxImportSource react */
 import type { Metadata } from 'next'
+import { cookies } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { BadgeCheck } from 'lucide-react'
+import { SESSION_COOKIE } from '@/lib/admin/auth'
 import { Footer } from '@/components/Footer'
 import { EventAbout } from '@/components/event/AboutBlock'
 import { EventLineup } from '@/components/event/EventLineup'
@@ -12,7 +16,8 @@ import { TicketSheet } from '@/components/event/TicketSheet'
 import { SampleBanner } from '@/components/tickets/SampleBanner'
 import { ImageCarousel } from '@/components/tickets/ImageCarousel'
 import { ConfigError } from '@/lib/tickets/config'
-import { getPublicEventBySlug } from '@/lib/tickets/catalog'
+import type { PublicEvent } from '@/lib/tickets/catalog'
+import { previewRequested, resolveEventView, type EventView } from '@/lib/tickets/preview'
 import { eventHidesAddress, eventTagline, formatEventSchedule, publicAddress } from '@/lib/tickets/event-display'
 import { buildEventIcs } from '@/lib/tickets/ics'
 import { buyerFeeQuote } from '@/lib/tickets/buyer-fee'
@@ -25,21 +30,38 @@ export const dynamic = 'force-dynamic'
 const HOST_NAME = 'LoveNRnB'
 const HOST_EMAIL = 'info@lovenrnb.com'
 
-export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
-  try {
-    const event = await getPublicEventBySlug(params.slug)
-    if (!event) return { title: 'Event' }
-    const description = eventTagline(event.description)
-    return {
+export function eventPageMetadata(view: EventView | null): Metadata {
+  if (!view) return { title: 'Event' }
+  const { event, draftPreview } = view
+  const description = eventTagline(event.description)
+  const hideFromSearch = draftPreview || event.isSample
+  return {
+    title: event.name,
+    description,
+    robots: hideFromSearch ? { index: false, follow: false } : undefined,
+    openGraph: draftPreview ? undefined : {
       title: event.name,
       description,
-      robots: event.isSample ? { index: false, follow: false } : undefined,
-      openGraph: {
-        title: event.name,
-        description,
-        images: event.heroImageUrl ? [event.heroImageUrl] : undefined,
-      },
-    }
+      images: event.heroImageUrl ? [event.heroImageUrl] : undefined,
+    },
+  }
+}
+
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: { slug: string }
+  searchParams: { preview?: string | string[] }
+}): Promise<Metadata> {
+  try {
+    const token = cookies().get(SESSION_COOKIE)?.value ?? ''
+    const view = await resolveEventView({
+      slug: params.slug,
+      preview: previewRequested(searchParams.preview),
+      sessionToken: token,
+    })
+    return eventPageMetadata(view)
   } catch {
     return { title: 'Event', robots: { index: false, follow: false } }
   }
@@ -50,17 +72,39 @@ export default async function EventPage({
   searchParams,
 }: {
   params: { slug: string }
-  searchParams: { canceled?: string }
+  searchParams: { canceled?: string; preview?: string | string[] }
 }) {
-  let event
+  let view: EventView | null
   try {
-    event = await getPublicEventBySlug(params.slug)
+    const token = cookies().get(SESSION_COOKIE)?.value ?? ''
+    view = await resolveEventView({
+      slug: params.slug,
+      preview: previewRequested(searchParams.preview),
+      sessionToken: token,
+    })
   } catch (error) {
     if (error instanceof ConfigError) notFound()
     throw error
   }
-  if (!event) notFound()
+  if (!view) notFound()
+  return (
+    <PublicEventPage
+      event={view.event}
+      draftPreview={view.draftPreview}
+      canceled={searchParams.canceled === '1'}
+    />
+  )
+}
 
+export function PublicEventPage({
+  event,
+  draftPreview,
+  canceled,
+}: {
+  event: PublicEvent
+  draftPreview: boolean
+  canceled: boolean
+}) {
   const tagline = eventTagline(event.description)
   const shortDescription = event.description.trim()
   const schedule = formatEventSchedule(event.startsAt, event.endsAt, event.venue.timezone)
@@ -101,10 +145,15 @@ export default async function EventPage({
 
   return (
     <div className="min-h-screen bg-black text-white">
+      {draftPreview ? (
+        <div role="status" className="sticky top-0 z-[60] flex h-9 items-center justify-center bg-amber-400 px-3 text-center font-body text-[11px] font-semibold uppercase tracking-[0.14em] text-black">
+          Draft preview: not public yet
+        </div>
+      ) : null}
       {event.isSample ? <SampleBanner /> : null}
-      <EventTopBar />
+      <EventTopBar belowBanner={draftPreview} />
       <main className="mx-auto w-full max-w-6xl px-5 pb-8 pt-6 lg:px-8">
-        {searchParams.canceled === '1' ? (
+        {canceled ? (
           <p className="mb-6 border border-white/15 px-4 py-3 font-body text-sm text-white/70">
             No charge was made. Held seats return to the pool in about 30 minutes.
           </p>
@@ -225,7 +274,7 @@ export default async function EventPage({
         tiers={publicTiers}
         groups={event.groups}
         label={offer.label}
-        enabled={offer.enabled}
+        enabled={offer.enabled && !draftPreview}
       />
     </div>
   )

@@ -270,10 +270,13 @@ export async function listPublicEvents(now = new Date()): Promise<PublicEvent[]>
   return events.map((event) => toPublicEvent(event, heldByTier, now))
 }
 
-export async function getPublicEventBySlug(slug: string, now = new Date()): Promise<PublicEvent | null> {
+async function loadEventBySlug(
+  where: { slug: string; status?: 'published'; confirmation?: 'founder_confirmed' },
+  now: Date,
+): Promise<PublicEvent | null> {
   const prisma = getPrisma()
   const event = await prisma.event.findFirst({
-    where: { slug, ...publicEventWhere },
+    where,
     include: { venue: true, ticketTypes: true, ticketGroups: { orderBy: { sortOrder: 'asc' } }, performers: { orderBy: { sortOrder: 'asc' } } },
   })
   if (!event) return null
@@ -285,6 +288,15 @@ export async function getPublicEventBySlug(slug: string, now = new Date()): Prom
   })
   const heldByTier = new Map(holds.map((row) => [row.ticketTypeId, row._sum.admissions ?? 0]))
   return toPublicEvent(event, heldByTier, now)
+}
+
+export function getPublicEventBySlug(slug: string, now = new Date()): Promise<PublicEvent | null> {
+  return loadEventBySlug({ slug, ...publicEventWhere }, now)
+}
+
+/** Any status, including drafts. Call only after an admin session check. */
+export function getPreviewEventBySlug(slug: string, now = new Date()): Promise<PublicEvent | null> {
+  return loadEventBySlug({ slug }, now)
 }
 
 function accessCodesMatch(stored: string, given: string): boolean {
