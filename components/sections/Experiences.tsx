@@ -97,7 +97,7 @@ export function Experiences() {
         </div>
 
         {/* New Orleans — Feb 27 */}
-        <div className="mb-12 lg:mb-16">
+        <div className="mb-6">
           <AnimatedSection>
             <div
               className="relative overflow-hidden border border-gold/30 p-10 lg:p-12"
@@ -123,6 +123,69 @@ export function Experiences() {
               >
                 Get Early Access
               </a>
+            </div>
+          </AnimatedSection>
+        </div>
+
+        {/* Houston — Road to LoveNRnB Fest — Apr 3 */}
+        <div className="mb-6">
+          <AnimatedSection>
+            <div
+              className="relative overflow-hidden border border-gold/40 p-10 lg:p-12"
+              style={{ background: 'radial-gradient(ellipse 100% 70% at 50% 40%, rgba(204,0,0,0.15) 0%, rgba(140,0,0,0.05) 55%, transparent 80%)' }}
+            >
+              <div className="inline-flex items-center gap-2 border border-gold/40 px-4 py-2 mb-8">
+                <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse flex-shrink-0" />
+                <span className="font-body text-2xs text-gold uppercase tracking-[0.25em]">Houston, TX · NOTO Houston</span>
+              </div>
+              <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-3">LoveNRnB Live · Houston, Texas · April 3, 2027</p>
+              <h3
+                className="font-display font-black uppercase text-white leading-none mb-5"
+                style={{ fontSize: 'clamp(2rem, 4vw, 4rem)', letterSpacing: '-0.03em' }}
+              >
+                Road to<br /><span className="text-gold">LoveNRnB Fest</span>
+              </h3>
+              <p className="font-body text-base text-white/50 leading-relaxed mb-8">
+                The road to LoveNRnB Fest begins in Houston. Experience an unforgettable night of R&amp;B, curated DJ sets, live entertainment and a special guest to be announced.
+              </p>
+              <a
+                href="/events"
+                className="inline-flex items-center justify-center h-11 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
+              >
+                Get Early Access
+              </a>
+            </div>
+          </AnimatedSection>
+        </div>
+
+        {/* Philadelphia — Drake vs. Kanye West — Apr 15 */}
+        <div className="mb-12 lg:mb-16">
+          <AnimatedSection>
+            <div
+              className="relative overflow-hidden border border-gold/40 p-10 lg:p-12"
+              style={{ background: 'radial-gradient(ellipse 100% 70% at 20% 50%, rgba(204,0,0,0.18) 0%, rgba(140,0,0,0.06) 55%, transparent 80%)' }}
+            >
+              <div className="inline-flex items-center gap-2 border border-gold/40 px-4 py-2 mb-8">
+                <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse flex-shrink-0" />
+                <span className="font-body text-2xs text-gold uppercase tracking-[0.25em]">Philadelphia, PA · NOTO Philadelphia</span>
+              </div>
+              <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-3">LoveNRnB Live · Philadelphia, PA · April 15, 2027</p>
+              <h3
+                className="font-display font-black uppercase text-white leading-none mb-5"
+                style={{ fontSize: 'clamp(2rem, 4vw, 4.5rem)', letterSpacing: '-0.03em' }}
+              >
+                Drake vs.<br /><span className="text-gold">Kanye West</span>
+              </h3>
+              <p className="font-body text-base text-white/50 leading-relaxed mb-8">
+                Two iconic catalogs. One unforgettable night. Experience a DJ-led celebration of Drake and Kanye West, featuring their biggest hits, timeless classics and fan favorites.
+              </p>
+              <a
+                href="/events"
+                className="inline-flex items-center justify-center h-11 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
+              >
+                Get Early Access
+              </a>
+              <p className="font-body text-2xs text-white/20 mt-6">Drake and Kanye West will not be performing at this event.</p>
             </div>
           </AnimatedSection>
         </div>
