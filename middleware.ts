@@ -1,5 +1,6 @@
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
 import { type NextRequest, NextResponse } from 'next/server'
+import { verifySession } from '@/lib/admin/auth'
 
 const isAdminRoute = createRouteMatcher(['/admin/:path*'])
 const isAccountRoute = createRouteMatcher(['/account/:path*'])
@@ -7,7 +8,7 @@ const isAccountRoute = createRouteMatcher(['/account/:path*'])
 export default clerkMiddleware(async (auth, request: NextRequest) => {
   const { pathname } = request.nextUrl
 
-  // Admin routes use their own session cookie system — let admin middleware handle them
+  // Admin routes use their own session cookie system
   if (isAdminRoute(request)) {
     if (pathname === '/admin/login') return NextResponse.next()
 
@@ -18,13 +19,8 @@ export default clerkMiddleware(async (auth, request: NextRequest) => {
       return NextResponse.redirect(login)
     }
 
-    const verifyUrl = new URL('/api/admin/auth/verify', request.url)
-    const res = await fetch(verifyUrl, {
-      method: 'POST',
-      headers: { cookie: `admin_session=${token}`, 'content-type': 'application/json' },
-    }).catch(() => null)
-
-    if (!res || !res.ok) {
+    const admin = await verifySession(token).catch(() => null)
+    if (!admin) {
       const login = new URL('/admin/login', request.url)
       login.searchParams.set('next', pathname)
       const response = NextResponse.redirect(login)
@@ -45,7 +41,6 @@ export const config = {
   matcher: [
     '/admin/:path*',
     '/account/:path*',
-    '/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)',
-    '/(api|trpc)(.*)',
+    '/api/(.*)',
   ],
 }
