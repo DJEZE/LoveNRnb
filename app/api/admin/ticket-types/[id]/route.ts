@@ -12,8 +12,9 @@ async function auth(req: NextRequest) {
   return verifySession(token)
 }
 
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await auth(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const { id } = await params
 
   const body = await req.json().catch(() => null) as Record<string, unknown> | null
   if (!body) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
@@ -59,23 +60,24 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   if ('isTable' in body) updateData.isTable = body.isTable === true
 
   const ticketType = await getPrisma().ticketType.update({
-    where: { id: params.id },
+    where: { id },
     data: updateData as never,
   })
 
   return NextResponse.json(ticketType)
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await auth(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const { id } = await params
 
   const soldCount = await getPrisma().ticket.count({
-    where: { ticketTypeId: params.id, status: { in: ['issued', 'checked_in'] } },
+    where: { ticketTypeId: id, status: { in: ['issued', 'checked_in'] } },
   })
   if (soldCount > 0) {
     return NextResponse.json({ error: 'Cannot delete a ticket type with issued tickets' }, { status: 409 })
   }
 
-  await getPrisma().ticketType.delete({ where: { id: params.id } })
+  await getPrisma().ticketType.delete({ where: { id } })
   return NextResponse.json({ ok: true })
 }

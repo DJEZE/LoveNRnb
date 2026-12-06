@@ -157,7 +157,7 @@ serial('venue address and ZIP are required, blank tier descriptions are kept, an
 
   const published = await postPublish(
     authed(`http://localhost/api/admin/events/${event.id}/publish`, cookie, { action: 'publish' }),
-    { params: { id: event.id } },
+    { params: Promise.resolve({ id: event.id }) },
   )
   assert.equal(published.status, 200)
   const publishedBody = await published.json() as { status: string; confirmation: string }

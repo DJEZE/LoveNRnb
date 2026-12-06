@@ -329,9 +329,9 @@ serial('door orders list splits scans, searches, paginates, and rejects a missin
   assert.equal(page?.orders[0].publicNumber, 'LNR-300')
 
   const url = `http://localhost/api/admin/events/${event.id}/door-orders`
-  const missing = await GET(request(url), { params: { id: event.id } })
+  const missing = await GET(request(url), { params: Promise.resolve({ id: event.id }) })
   assert.equal(missing.status, 401)
-  const invalid = await GET(request(url, 'ab'.repeat(32)), { params: { id: event.id } })
+  const invalid = await GET(request(url, 'ab'.repeat(32)), { params: Promise.resolve({ id: event.id }) })
   assert.equal(invalid.status, 401)
 
   const admin = await prisma.adminUser.create({
@@ -342,12 +342,12 @@ serial('door orders list splits scans, searches, paginates, and rejects a missin
     },
   })
   const cookie = await createSession(admin.id)
-  const allowed = await GET(request(`${url}?tab=not_scanned&q=comp@example.com`, cookie), { params: { id: event.id } })
+  const allowed = await GET(request(`${url}?tab=not_scanned&q=comp@example.com`, cookie), { params: Promise.resolve({ id: event.id }) })
   assert.equal(allowed.status, 200)
   const body = await allowed.json() as { orders: { publicNumber: string; comp: boolean }[] }
   assert.deepEqual(body.orders.map((order) => order.publicNumber), ['LNR-400'])
   assert.equal(body.orders[0].comp, true)
 
-  const missingEvent = await GET(request('http://localhost/api/admin/events/missing/door-orders', cookie), { params: { id: 'missing' } })
+  const missingEvent = await GET(request('http://localhost/api/admin/events/missing/door-orders', cookie), { params: Promise.resolve({ id: 'missing' }) })
   assert.equal(missingEvent.status, 404)
 })

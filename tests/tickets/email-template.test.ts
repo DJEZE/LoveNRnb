@@ -227,14 +227,14 @@ test('qr image route serves a retina png for a signed token only', async () => {
   assert.equal(png.readUInt32BE(20), TICKET_QR_PIXELS)
 
   const { GET } = await import('../../app/api/tickets/qr/[token]/route')
-  const ok = await GET(new NextRequest('http://127.0.0.1/api/tickets/qr/x'), { params: { token } })
+  const ok = await GET(new NextRequest('http://127.0.0.1/api/tickets/qr/x'), { params: Promise.resolve({ token }) })
   assert.equal(ok.status, 200)
   assert.equal(ok.headers.get('content-type'), 'image/png')
   const body = Buffer.from(await ok.arrayBuffer())
   assert.equal(body.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
   assert.equal(body.readUInt32BE(16), TICKET_QR_PIXELS)
 
-  const bad = await GET(new NextRequest('http://127.0.0.1/api/tickets/qr/nope'), { params: { token: 'nope' } })
+  const bad = await GET(new NextRequest('http://127.0.0.1/api/tickets/qr/nope'), { params: Promise.resolve({ token: 'nope' }) })
   assert.equal(bad.status, 404)
 
   const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519')
@@ -243,6 +243,6 @@ test('qr image route serves a retina png for a signed token only', async () => {
     { kid: 'other', privateKey },
   )
   assert.ok(publicKey)
-  const rejected = await GET(new NextRequest('http://127.0.0.1/api/tickets/qr/x'), { params: { token: foreign } })
+  const rejected = await GET(new NextRequest('http://127.0.0.1/api/tickets/qr/x'), { params: Promise.resolve({ token: foreign }) })
   assert.equal(rejected.status, 404)
 })

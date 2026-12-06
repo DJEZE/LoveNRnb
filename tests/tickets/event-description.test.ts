@@ -74,7 +74,7 @@ serial('short description allows 140 characters and rejects 141', async () => {
     authed(`http://localhost/api/admin/events/${event.id}`, cookie, 'PATCH', {
       description: ` ${'b'.repeat(140)} `,
     }),
-    { params: { id: event.id } },
+    { params: Promise.resolve({ id: event.id }) },
   )
   assert.equal(patched.status, 200)
   assert.equal((await patched.json() as { description: string }).description, 'b'.repeat(140))
@@ -104,7 +104,7 @@ serial('short description allows 140 characters and rejects 141', async () => {
   })
   const loaded = await getEvent(
     authed(`http://localhost/api/admin/events/${event.id}`, cookie, 'GET'),
-    { params: { id: event.id } },
+    { params: Promise.resolve({ id: event.id }) },
   )
   assert.equal(loaded.status, 200)
   assert.equal((await loaded.json() as { description: string }).description, 'z'.repeat(180))
@@ -114,7 +114,7 @@ serial('short description allows 140 characters and rejects 141', async () => {
       description: 'c'.repeat(141),
       name: 'Should not stick',
     }),
-    { params: { id: event.id } },
+    { params: Promise.resolve({ id: event.id }) },
   )
   assert.equal(rejected.status, 400)
   assert.match((await rejected.json() as { error: string }).error, /shorten/i)
@@ -146,14 +146,14 @@ serial('full description saves with line breaks and round-trips', async () => {
     authed(`http://localhost/api/admin/events/${event.id}`, cookie, 'PATCH', {
       longDescription: `  ${fullDescription}  `,
     }),
-    { params: { id: event.id } },
+    { params: Promise.resolve({ id: event.id }) },
   )
   assert.equal(saved.status, 200)
   assert.equal((await saved.json() as { longDescription: string }).longDescription, fullDescription)
 
   const again = await getEvent(
     authed(`http://localhost/api/admin/events/${event.id}`, cookie, 'GET'),
-    { params: { id: event.id } },
+    { params: Promise.resolve({ id: event.id }) },
   )
   assert.equal((await again.json() as { longDescription: string }).longDescription, fullDescription)
 
@@ -164,7 +164,7 @@ serial('full description saves with line breaks and round-trips', async () => {
 
   const copied = await postDuplicate(
     authed(`http://localhost/api/admin/events/${event.id}/duplicate`, cookie, 'POST'),
-    { params: { id: event.id } },
+    { params: Promise.resolve({ id: event.id }) },
   )
   assert.equal(copied.status, 201)
   assert.equal((await copied.json() as { longDescription: string }).longDescription, fullDescription)
@@ -173,7 +173,7 @@ serial('full description saves with line breaks and round-trips', async () => {
     authed(`http://localhost/api/admin/events/${event.id}`, cookie, 'PATCH', {
       longDescription: '   \n  ',
     }),
-    { params: { id: event.id } },
+    { params: Promise.resolve({ id: event.id }) },
   )
   assert.equal(cleared.status, 200)
   assert.equal((await cleared.json() as { longDescription: string | null }).longDescription, null)

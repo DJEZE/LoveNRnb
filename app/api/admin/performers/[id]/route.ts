@@ -11,11 +11,12 @@ async function auth(req: NextRequest) {
   return verifySession(token)
 }
 
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await auth(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const { id } = await params
   const body = await req.json().catch(() => null) as { name?: unknown; role?: unknown; photoUrl?: unknown; linkUrl?: unknown } | null
   if (!body) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
-  const existing = await getPrisma().eventPerformer.findUnique({ where: { id: params.id } })
+  const existing = await getPrisma().eventPerformer.findUnique({ where: { id } })
   if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const parsed = parsePerformerInput({
     name: 'name' in body ? body.name : existing.name,
@@ -25,14 +26,15 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   })
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
   const performer = await getPrisma().eventPerformer.update({
-    where: { id: params.id },
+    where: { id },
     data: parsed.performer,
   })
   return NextResponse.json(performer)
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await auth(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  await getPrisma().eventPerformer.delete({ where: { id: params.id } }).catch(() => null)
+  const { id } = await params
+  await getPrisma().eventPerformer.delete({ where: { id } }).catch(() => null)
   return NextResponse.json({ ok: true })
 }

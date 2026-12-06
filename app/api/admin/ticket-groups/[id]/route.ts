@@ -12,22 +12,23 @@ async function auth(req: NextRequest) {
   return verifySession(token)
 }
 
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await auth(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const { id } = await params
   const body = await req.json().catch(() => null) as Record<string, unknown> | null
   if (!body) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
 
   if ('name' in body) {
     const eventId = typeof body.eventId === 'string' ? body.eventId : ''
-    const renamed = await renameTicketGroup(params.id, eventId, body.name)
+    const renamed = await renameTicketGroup(id, eventId, body.name)
     if (!renamed.ok) return NextResponse.json({ error: renamed.error }, { status: renamed.status })
     const extras = groupFields(body)
     if (Object.keys(extras).length === 0) return NextResponse.json(renamed.group)
-    const group = await getPrisma().ticketGroup.update({ where: { id: params.id }, data: extras })
+    const group = await getPrisma().ticketGroup.update({ where: { id }, data: extras })
     return NextResponse.json(group)
   }
 
-  const group = await getPrisma().ticketGroup.update({ where: { id: params.id }, data: groupFields(body) })
+  const group = await getPrisma().ticketGroup.update({ where: { id }, data: groupFields(body) })
   return NextResponse.json(group)
 }
 
@@ -39,10 +40,11 @@ function groupFields(body: Record<string, unknown>) {
   return data
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!await auth(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const { id } = await params
   const body = await req.json().catch(() => ({})) as { moveTickets?: boolean }
-  const result = await removeTicketGroup(params.id, Boolean(body.moveTickets))
+  const result = await removeTicketGroup(id, Boolean(body.moveTickets))
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status })
   return NextResponse.json({ ok: true })
 }

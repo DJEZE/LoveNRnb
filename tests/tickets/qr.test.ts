@@ -177,7 +177,7 @@ test('mangled signing keys still verify, and garbage keys throw ConfigError', as
 
     const qr = await getQr(
       new NextRequest('http://localhost/api/tickets/qr/badtoken'),
-      { params: { token: 'badtoken' } },
+      { params: Promise.resolve({ token: 'badtoken' }) },
     )
     assert.equal(qr.status, 404)
 
@@ -193,7 +193,7 @@ test('mangled signing keys still verify, and garbage keys throw ConfigError', as
     process.env.TICKET_SIGNING_PUBLIC_KEYS = JSON.stringify({ k1: publicGarbage })
     const unavailable = await getQr(
       new NextRequest('http://localhost/api/tickets/qr/badtoken'),
-      { params: { token: 'badtoken' } },
+      { params: Promise.resolve({ token: 'badtoken' }) },
     )
     assert.equal(unavailable.status, 503)
     assert.equal((await unavailable.text()).includes(publicGarbage), false)

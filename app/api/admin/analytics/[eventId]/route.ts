@@ -5,11 +5,11 @@ import { getPrisma } from '@/lib/tickets/db'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-export async function GET(req: NextRequest, { params }: { params: { eventId: string } }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ eventId: string }> }) {
   const token = req.cookies.get(SESSION_COOKIE)?.value ?? ''
   if (!await verifySession(token)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const eventId = params.eventId
+  const { eventId } = await params
   const prisma = getPrisma()
 
   const [event, orders, refunds, tickets, ticketTypes] = await Promise.all([

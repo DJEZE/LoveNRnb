@@ -122,7 +122,7 @@ function reorderRequest(cookie: string | null, body: unknown) {
 function reloadEvent(id: string, cookie: string) {
   return getEvent(new NextRequest(`http://localhost/api/admin/events/${id}`, {
     headers: { cookie: `${SESSION_COOKIE}=${cookie}` },
-  }), { params: { id } })
+  }), { params: Promise.resolve({ id }) })
 }
 
 serial('group ordering persists through save and reload, and the public page follows it', async () => {

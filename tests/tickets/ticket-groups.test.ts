@@ -190,7 +190,7 @@ function renameRequest(id: string, cookie: string | null, body: unknown) {
     method: 'PATCH',
     headers,
     body: JSON.stringify(body),
-  }), { params: { id } })
+  }), { params: Promise.resolve({ id }) })
 }
 
 async function adminCookie() {

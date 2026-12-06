@@ -59,7 +59,7 @@ serial('publishing confirms the event, and a draft stays off the public page', a
 
   const kept = await patchEvent(
     authed(`http://localhost/api/admin/events/${event.id}`, cookie, { confirmation: 'founder_confirmed', name: 'Draft night' }, 'PATCH'),
-    { params: { id: event.id } },
+    { params: Promise.resolve({ id: event.id }) },
   )
   assert.equal(kept.status, 200)
   assert.equal((await kept.json() as { confirmation: string }).confirmation, 'unconfirmed')
@@ -67,7 +67,7 @@ serial('publishing confirms the event, and a draft stays off the public page', a
 
   const noTicket = await postPublish(
     authed(`http://localhost/api/admin/events/${created.id}/publish`, cookie, { action: 'publish' }),
-    { params: { id: created.id } },
+    { params: Promise.resolve({ id: created.id }) },
   )
   assert.equal(noTicket.status, 400)
   assert.match(((await noTicket.json()) as { error: string }).error, /sellable ticket/)
@@ -86,14 +86,14 @@ serial('publishing confirms the event, and a draft stays off the public page', a
   })
   const compOnly = await postPublish(
     authed(`http://localhost/api/admin/events/${created.id}/publish`, cookie, { action: 'publish' }),
-    { params: { id: created.id } },
+    { params: Promise.resolve({ id: created.id }) },
   )
   assert.equal(compOnly.status, 400)
 
   await prisma.venue.update({ where: { id: venue.id }, data: { postalCode: '   ' } })
   const noZip = await postPublish(
     authed(`http://localhost/api/admin/events/${event.id}/publish`, cookie, { action: 'publish' }),
-    { params: { id: event.id } },
+    { params: Promise.resolve({ id: event.id }) },
   )
   assert.equal(noZip.status, 400)
   assert.match(((await noZip.json()) as { error: string }).error, /ZIP/)
@@ -105,7 +105,7 @@ serial('publishing confirms the event, and a draft stays off the public page', a
   await prisma.venue.update({ where: { id: venue.id }, data: { postalCode: '77002', address: '100 Sample Street' } })
   const published = await postPublish(
     authed(`http://localhost/api/admin/events/${event.id}/publish`, cookie, { action: 'publish' }),
-    { params: { id: event.id } },
+    { params: Promise.resolve({ id: event.id }) },
   )
   assert.equal(published.status, 200)
   const body = await published.json() as { status: string; confirmation: string; publishedAt: string }
@@ -118,7 +118,7 @@ serial('publishing confirms the event, and a draft stays off the public page', a
   const firstPublishedAt = (await prisma.event.findUniqueOrThrow({ where: { id: event.id } })).publishedAt
   const again = await postPublish(
     authed(`http://localhost/api/admin/events/${event.id}/publish`, cookie, { action: 'publish' }),
-    { params: { id: event.id } },
+    { params: Promise.resolve({ id: event.id }) },
   )
   assert.equal(again.status, 200)
   const second = await prisma.event.findUniqueOrThrow({ where: { id: event.id } })
@@ -129,7 +129,7 @@ serial('publishing confirms the event, and a draft stays off the public page', a
   assert.equal(await getPublicEventBySlug('already-published'), null)
   const confirmed = await postPublish(
     authed(`http://localhost/api/admin/events/${hidden.event.id}/publish`, cookie, { action: 'publish' }),
-    { params: { id: hidden.event.id } },
+    { params: Promise.resolve({ id: hidden.event.id }) },
   )
   assert.equal(confirmed.status, 200)
   const live = await prisma.event.findUniqueOrThrow({ where: { id: hidden.event.id } })
@@ -141,7 +141,7 @@ serial('publishing confirms the event, and a draft stays off the public page', a
 
   const unpublished = await postPublish(
     authed(`http://localhost/api/admin/events/${event.id}/publish`, cookie, { action: 'unpublish' }),
-    { params: { id: event.id } },
+    { params: Promise.resolve({ id: event.id }) },
   )
   assert.equal(unpublished.status, 200)
   const draft = await unpublished.json() as { status: string; confirmation: string }

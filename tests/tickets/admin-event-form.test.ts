@@ -65,7 +65,7 @@ serial('saving images does not confirm an event, and capacity must be a positive
       confirmation: 'founder_confirmed',
       founderConfirmed: true,
     }, 'PATCH'),
-    { params: { id: event.id } },
+    { params: Promise.resolve({ id: event.id }) },
   )
   assert.equal(saved.status, 200)
   const afterUpload = await saved.json() as { confirmation: string; heroImageUrl: string }
@@ -103,7 +103,7 @@ serial('saving images does not confirm an event, and capacity must be a positive
 
   const badPatch = await patchTier(
     authed(`http://localhost/api/admin/ticket-types/${tier.id}`, cookie, { inventoryCap: 0 }, 'PATCH'),
-    { params: { id: tier.id } },
+    { params: Promise.resolve({ id: tier.id }) },
   )
   assert.equal(badPatch.status, 400)
   assert.equal((await prisma.ticketType.findUniqueOrThrow({ where: { id: tier.id } })).inventoryCap, 12)

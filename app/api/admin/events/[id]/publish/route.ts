@@ -10,23 +10,24 @@ function isSellable(ticket: { isActive: boolean; kind: string; visibility: strin
   return ticket.isActive && ticket.visibility !== 'hidden' && publicVisible(ticket.kind)
 }
 
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const token = req.cookies.get(SESSION_COOKIE)?.value ?? ''
   if (!await verifySession(token)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const { id } = await params
 
   const body = await req.json().catch(() => ({})) as { action?: string }
   const isUnpublish = body.action === 'unpublish'
   const prisma = getPrisma()
 
   const existing = await prisma.event.findUnique({
-    where: { id: params.id },
+    where: { id },
     include: { venue: true, ticketTypes: true },
   })
   if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
   if (isUnpublish) {
     const event = await prisma.event.update({
-      where: { id: params.id },
+      where: { id },
       data: { status: 'draft', salesMode: 'off', publishedAt: null },
       include: { venue: true, ticketTypes: { orderBy: { sortOrder: 'asc' } } },
     })
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   }
 
   const event = await prisma.event.update({
-    where: { id: params.id },
+    where: { id },
     data: {
       status: 'published',
       salesMode: 'onsale',

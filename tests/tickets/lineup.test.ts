@@ -62,7 +62,7 @@ serial('the public event returns the lineup in order, and a copy keeps it', asyn
       method: 'POST',
       headers: { cookie: `${SESSION_COOKIE}=${cookie}` },
     }),
-    { params: { id: event.id } },
+    { params: Promise.resolve({ id: event.id }) },
   )
   assert.equal(copied.status, 201)
   const copy = await copied.json() as { id: string }

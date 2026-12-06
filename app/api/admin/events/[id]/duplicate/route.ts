@@ -6,12 +6,13 @@ import { ageMinimumFromStored, formatAgePolicy, parseAgeMinimum } from '@/lib/ti
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const token = req.cookies.get(SESSION_COOKIE)?.value ?? ''
   if (!await verifySession(token)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const { id } = await params
 
   const source = await getPrisma().event.findUnique({
-    where: { id: params.id },
+    where: { id },
     include: { ticketTypes: true, performers: { orderBy: { sortOrder: 'asc' } } },
   })
   if (!source) return NextResponse.json({ error: 'Not found' }, { status: 404 })

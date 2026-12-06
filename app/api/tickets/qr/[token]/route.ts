@@ -8,9 +8,10 @@ export const dynamic = 'force-dynamic'
 
 export async function GET(
   _request: NextRequest,
-  { params }: { params: { token: string } },
+  { params }: { params: Promise<{ token: string }> },
 ) {
-  const token = params.token?.trim() ?? ''
+  const { token: rawToken } = await params
+  const token = rawToken?.trim() ?? ''
   if (!token || token.length > 2000) {
     return new NextResponse(null, { status: 404 })
   }
