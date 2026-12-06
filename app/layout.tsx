@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next'
+import { ClerkProvider } from '@clerk/nextjs'
 import { ShopProviders } from '@/components/shop/ShopProviders'
 import { SiteAnalytics } from '@/components/SiteAnalytics'
 import './globals.css'
@@ -89,14 +90,16 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en">
-      <body>
-        <ShopProviders>
-        {children}
-        </ShopProviders>
+    <ClerkProvider>
+      <html lang="en">
+        <body>
+          <ShopProviders>
+          {children}
+          </ShopProviders>
 
-        <SiteAnalytics />
-      </body>
-    </html>
+          <SiteAnalytics />
+        </body>
+      </html>
+    </ClerkProvider>
   )
 }

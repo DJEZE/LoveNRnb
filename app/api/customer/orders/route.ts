@@ -1,19 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getTokenFromCookie, getSessionCustomer } from '@/lib/customer/auth'
+import { auth, currentUser } from '@clerk/nextjs/server'
 import { getPrisma } from '@/lib/tickets/db'
 
 export const runtime = 'nodejs'
 
 export async function GET(req: NextRequest) {
-  const token = getTokenFromCookie(req.headers.get('cookie'))
-  const customer = await getSessionCustomer(token)
-  if (!customer) return NextResponse.json({ error: 'Not logged in' }, { status: 401 })
+  const { userId } = await auth()
+  if (!userId) return NextResponse.json({ error: 'Not logged in' }, { status: 401 })
+
+  const user = await currentUser()
+  const email = user?.emailAddresses[0]?.emailAddress ?? ''
 
   const orders = await getPrisma().order.findMany({
     where: {
       OR: [
-        { customerId: customer.id },
-        { email: customer.email, status: 'paid' },
+        { clerkUserId: userId },
+        { email, status: 'paid' },
       ],
     },
     include: {

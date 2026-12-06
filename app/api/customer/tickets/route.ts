@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getTokenFromCookie, getSessionCustomer } from '@/lib/customer/auth'
+import { auth, currentUser } from '@clerk/nextjs/server'
 import { getPrisma } from '@/lib/tickets/db'
 import { loadSigningKeys, signTicketToken } from '@/lib/tickets/qr'
 import { ConfigError } from '@/lib/tickets/config'
@@ -7,16 +7,17 @@ import { ConfigError } from '@/lib/tickets/config'
 export const runtime = 'nodejs'
 
 export async function GET(req: NextRequest) {
-  const token = getTokenFromCookie(req.headers.get('cookie'))
-  const customer = await getSessionCustomer(token)
-  if (!customer) return NextResponse.json({ error: 'Not logged in' }, { status: 401 })
+  const { userId } = await auth()
+  if (!userId) return NextResponse.json({ error: 'Not logged in' }, { status: 401 })
 
+  const user = await currentUser()
+  const email = user?.emailAddresses[0]?.emailAddress ?? ''
   const orderNumber = new URL(req.url).searchParams.get('order')
 
   const tickets = await getPrisma().ticket.findMany({
     where: orderNumber
-      ? { order: { publicNumber: orderNumber, OR: [{ customerId: customer.id }, { email: customer.email }] }, status: { in: ['issued', 'checked_in'] } }
-      : { order: { OR: [{ customerId: customer.id }, { email: customer.email }] }, status: { in: ['issued', 'checked_in'] } },
+      ? { order: { publicNumber: orderNumber, OR: [{ clerkUserId: userId }, { email }] }, status: { in: ['issued', 'checked_in'] } }
+      : { order: { OR: [{ clerkUserId: userId }, { email }] }, status: { in: ['issued', 'checked_in'] } },
     include: {
       event: { include: { venue: true } },
       order: { select: { publicNumber: true } },
@@ -43,20 +44,12 @@ export async function GET(req: NextRequest) {
     }
     return {
       id: ticket.id,
-      status: ticket.status,
-      ownerName: ticket.ownerName,
-      issuedAt: ticket.issuedAt,
-      checkedInAt: ticket.checkedInAt,
+      orderPublicNumber: ticket.order.publicNumber,
+      eventName: ticket.event.name,
+      eventDate: ticket.event.startsAt?.toISOString() ?? null,
+      ticketTypeName: ticket.ticketType.name,
+      admits: ticket.ticketType.admits,
       signedToken,
-      ticketType: { name: ticket.ticketType.name, admits: ticket.ticketType.admits },
-      event: {
-        id: ticket.eventId,
-        name: ticket.event.name,
-        slug: ticket.event.slug,
-        startsAt: ticket.event.startsAt,
-        venue: { name: ticket.event.venue.name, city: ticket.event.venue.city, state: ticket.event.venue.state },
-      },
-      order: { publicNumber: ticket.order.publicNumber },
     }
   })
 

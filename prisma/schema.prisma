@@ -276,6 +276,7 @@ model Order {
   buyerUserId             String?     @map("buyer_user_id")
   customerId              String?     @map("customer_id")
   customer                Customer?   @relation(fields: [customerId], references: [id])
+  clerkUserId             String?     @map("clerk_user_id")
   email                   String
   name                    String
   phone                   String?
