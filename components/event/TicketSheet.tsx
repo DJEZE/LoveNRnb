@@ -250,6 +250,10 @@ export function TicketSheet({
   const [code, setCode] = useState('')
   const [unlockError, setUnlockError] = useState<string | null>(null)
   const [unlocking, setUnlocking] = useState(false)
+  const [promoCode, setPromoCode] = useState('')
+  const [promoApplied, setPromoApplied] = useState<{ id: string; code: string; discountCents: number; discountType: string; discountValue: number } | null>(null)
+  const [promoError, setPromoError] = useState<string | null>(null)
+  const [promoChecking, setPromoChecking] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [continueHint, setContinueHint] = useState<string | null>(null)
   const [payMode, setPayMode] = useState<'wallet' | 'card' | 'more'>('wallet')
@@ -313,6 +317,22 @@ export function TicketSheet({
 
   useEffect(() => {
     if (!open) return
+    fetch('/api/auth/customer/me', { credentials: 'include' })
+      .then((r) => r.json())
+      .then((d: { customer: { name: string; email: string; phone?: string | null } | null }) => {
+        if (!d.customer) return
+        const parts = d.customer.name.trim().split(' ')
+        if (!firstName) setFirstName(parts[0] ?? '')
+        if (!lastName) setLastName(parts.slice(1).join(' ') ?? '')
+        if (!email) setEmail(d.customer.email)
+        if (!phone && d.customer.phone) setPhone(d.customer.phone)
+      })
+      .catch(() => {})
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
     const previous = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const onKey = (event: globalThis.KeyboardEvent) => {
@@ -332,6 +352,8 @@ export function TicketSheet({
     idempotencyKey.current = null
     setError(null)
     setContinueHint(null)
+    setPromoApplied(null)
+    setPromoError(null)
     if (qty > 0 && prev === 0 && eventId && eventName) {
       const tier = tiers.find((t) => t.id === id)
       trackAddToCart({
@@ -425,6 +447,32 @@ export function TicketSheet({
     }
   }
 
+  async function applyPromo() {
+    const trimmed = promoCode.trim().toUpperCase()
+    if (!trimmed || !eventId) return
+    setPromoChecking(true)
+    setPromoError(null)
+    try {
+      const res = await fetch('/api/tickets/promo-code', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ eventId, code: trimmed, faceCents: totals.faceCents }),
+      })
+      const data = await res.json().catch(() => ({})) as { promoCodeId?: string; code?: string; discountCents?: number; discountType?: string; discountValue?: number; error?: string }
+      if (!res.ok) {
+        setPromoError(data.error ?? 'Invalid promo code.')
+        return
+      }
+      setPromoApplied({ id: data.promoCodeId!, code: data.code!, discountCents: data.discountCents!, discountType: data.discountType!, discountValue: data.discountValue! })
+      setPromoCode('')
+      idempotencyKey.current = null
+    } catch {
+      setPromoError('Could not check that code.')
+    } finally {
+      setPromoChecking(false)
+    }
+  }
+
   const surface = paymentSurface({
     allowEmbedded: embeddedCheckout,
     publishableKey,
@@ -465,6 +513,8 @@ export function TicketSheet({
           email: parsed.buyer.email,
           phone: parsed.buyer.phone,
           gender: parsed.buyer.gender,
+          promoCodeId: promoApplied?.id ?? null,
+          discountCents: promoApplied?.discountCents ?? 0,
         }),
       })
       const data = await res.json().catch(() => ({})) as { error?: string; url?: string }
@@ -592,6 +642,37 @@ export function TicketSheet({
                         )
                       })}
                     </ul>
+                    {promoApplied ? (
+                      <div className="mt-2 flex items-center justify-between gap-3 font-body text-sm">
+                        <span className="flex items-center gap-1.5 text-green-400">
+                          <span>Promo: {promoApplied.code}</span>
+                          <button type="button" onClick={() => { setPromoApplied(null); idempotencyKey.current = null }} className="text-white/40 hover:text-white/70 text-xs">×</button>
+                        </span>
+                        <span className="shrink-0 tabular-nums text-green-400">-{formatCents(promoApplied.discountCents, currency)}</span>
+                      </div>
+                    ) : (
+                      <div className="mt-2">
+                        <div className="flex gap-2">
+                          <input
+                            value={promoCode}
+                            onChange={(e) => setPromoCode(e.target.value)}
+                            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void applyPromo() } }}
+                            placeholder="Promo code"
+                            autoComplete="off"
+                            className="h-8 min-w-0 flex-1 border border-white/10 bg-black px-2 font-body text-xs text-white placeholder:text-white/30"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => void applyPromo()}
+                            disabled={promoChecking || promoCode.trim().length === 0}
+                            className="h-8 border border-white/15 px-2.5 font-body text-[11px] uppercase tracking-[0.12em] text-white/70 disabled:opacity-40"
+                          >
+                            {promoChecking ? '…' : 'Apply'}
+                          </button>
+                        </div>
+                        {promoError ? <p className="mt-1 font-body text-xs text-gold">{promoError}</p> : null}
+                      </div>
+                    )}
                     <div className="mt-2 flex justify-between gap-3 font-body text-sm text-white/60">
                       <span>Service fee (incl. sales tax)</span>
                       <span className="tabular-nums">{quoteReady && quote ? formatCents(quote.feeCents, quote.currency) : '—'}</span>
@@ -601,7 +682,7 @@ export function TicketSheet({
                   {surface === 'embedded' && quote && payDock ? (
                     <EmbeddedCheckout
                       publishableKey={publishableKey}
-                      amountCents={quote.totalCents}
+                      amountCents={Math.max(50, quote.totalCents - (promoApplied?.discountCents ?? 0))}
                       currency={quote.currency}
                       items={apiItems}
                       buyer={buyer}
@@ -611,6 +692,8 @@ export function TicketSheet({
                       onMode={setPayMode}
                       eventId={eventId}
                       eventName={eventName}
+                      promoCodeId={promoApplied?.id}
+                      discountCents={promoApplied?.discountCents}
                       onBuyer={(next) => {
                         setFirstName(next.firstName)
                         setLastName(next.lastName)
@@ -643,7 +726,11 @@ export function TicketSheet({
 
                   <div className="mt-3 flex justify-between gap-3 font-body text-base font-semibold text-white">
                     <span>Total due</span>
-                    <span className="tabular-nums">{quoteReady && quote ? formatCents(quote.totalCents, quote.currency) : '—'}</span>
+                    <span className="tabular-nums">
+                      {quoteReady && quote
+                        ? formatCents(Math.max(0, quote.totalCents - (promoApplied?.discountCents ?? 0)), quote.currency)
+                        : '—'}
+                    </span>
                   </div>
                 </div>
               )}

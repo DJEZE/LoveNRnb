@@ -34,6 +34,8 @@ export type EmbeddedPaymentDraft = {
   email?: string | null
   phone?: string | null
   gender?: string | null
+  promoCodeId?: string | null
+  discountCents?: number
   idempotencyKey: string
   rateSubject: string
 }
@@ -105,7 +107,9 @@ export async function createEmbeddedPayment(
     return { ok: false, status: 409, error: 'Choose tickets from one event.' }
   }
 
-  const face = holds.reduce((sum, hold) => sum + hold.quantity * hold.unitPriceCents, 0)
+  const rawFace = holds.reduce((sum, hold) => sum + hold.quantity * hold.unitPriceCents, 0)
+  const discountCents = Math.min(input.discountCents ?? 0, rawFace)
+  const face = rawFace - discountCents
   const tierById = new Map(tiers.map((tier) => [tier.id, tier]))
   const ticketCount = holds.reduce((sum, hold) => sum + feeUnitsForHold(hold, tierById.get(hold.ticketTypeId)), 0)
   const quote = buyerFeeQuote(face, ticketCount)
@@ -147,6 +151,7 @@ export async function createEmbeddedPayment(
     total_cents: String(quote.totalCents),
     channel: 'embedded',
     ...checkoutBuyerMetadata(buyer.buyer),
+    ...(input.promoCodeId ? { promo_code_id: input.promoCodeId, discount_cents: String(discountCents) } : {}),
   }
 
   try {

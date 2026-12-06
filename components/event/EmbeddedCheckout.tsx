@@ -50,6 +50,8 @@ export function EmbeddedCheckout({
   onBuyer,
   eventId,
   eventName,
+  promoCodeId,
+  discountCents,
 }: {
   publishableKey: string
   amountCents: number
@@ -63,6 +65,8 @@ export function EmbeddedCheckout({
   onBuyer?: (buyer: Buyer) => void
   eventId?: string
   eventName?: string
+  promoCodeId?: string
+  discountCents?: number
 }) {
   const stripePromise = useMemo(() => stripeFor(publishableKey), [publishableKey])
   const options = useMemo(() => ({
@@ -96,6 +100,8 @@ export function EmbeddedCheckout({
         onBuyer={onBuyer}
         eventId={eventId}
         eventName={eventName}
+        promoCodeId={promoCodeId}
+        discountCents={discountCents}
       />
     </Elements>
   )
@@ -113,6 +119,8 @@ function CheckoutFields({
   onBuyer,
   eventId,
   eventName,
+  promoCodeId,
+  discountCents,
 }: {
   amountCents: number
   currency: string
@@ -125,6 +133,8 @@ function CheckoutFields({
   onBuyer?: (buyer: Buyer) => void
   eventId?: string
   eventName?: string
+  promoCodeId?: string
+  discountCents?: number
 }) {
   const stripe = useStripe()
   const elements = useElements()
@@ -234,6 +244,8 @@ function CheckoutFields({
         email: payer.email,
         phone: payer.phone,
         gender: payer.gender,
+        promoCodeId: promoCodeId ?? null,
+        discountCents: discountCents ?? 0,
       }),
     })
     const data = await res.json().catch(() => ({})) as {

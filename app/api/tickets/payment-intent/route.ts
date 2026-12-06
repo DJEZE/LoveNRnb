@@ -17,6 +17,8 @@ export async function POST(req: NextRequest) {
       email?: string
       phone?: string | null
       gender?: string | null
+      promoCodeId?: string | null
+      discountCents?: number
     } | null
 
     if (!body || !Array.isArray(body.items) || body.items.length === 0) {
@@ -30,6 +32,8 @@ export async function POST(req: NextRequest) {
       email: body.email,
       phone: body.phone,
       gender: body.gender,
+      promoCodeId: body.promoCodeId,
+      discountCents: body.discountCents,
       idempotencyKey,
       rateSubject,
     })
