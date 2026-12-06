@@ -20,6 +20,11 @@ function stripeFor(publishableKey: string) {
   return created
 }
 
+/** Call this as early as possible to start Stripe.js loading before the user reaches checkout. */
+export function preloadStripe(publishableKey: string) {
+  if (publishableKey.trim()) stripeFor(publishableKey)
+}
+
 type Item = { ticketTypeId: string; quantity: number }
 
 type Buyer = {

@@ -316,6 +316,13 @@ export function TicketSheet({
   }, [step])
 
   useEffect(() => {
+    if (!open || !embeddedCheckout || !publishableKey.trim()) return
+    void import('./EmbeddedCheckout')
+      .then(({ preloadStripe }) => preloadStripe(publishableKey))
+      .catch(() => {})
+  }, [open, embeddedCheckout, publishableKey])
+
+  useEffect(() => {
     if (!open) return
     fetch('/api/auth/customer/me', { credentials: 'include' })
       .then((r) => r.json())
@@ -479,8 +486,8 @@ export function TicketSheet({
   const surface = paymentSurface({
     allowEmbedded: embeddedCheckout,
     publishableKey,
-    totalCents: quote?.totalCents ?? null,
-    quoteReady,
+    totalCents: localQuote?.totalCents ?? null,
+    quoteReady: localQuote != null,
   })
   const buyer = {
     firstName,
@@ -678,15 +685,15 @@ export function TicketSheet({
                     )}
                     <div className="mt-2 flex justify-between gap-3 font-body text-sm text-white/60">
                       <span>Service fee (incl. sales tax)</span>
-                      <span className="tabular-nums">{quoteReady && quote ? formatCents(quote.feeCents, quote.currency) : '—'}</span>
+                      <span className="tabular-nums">{(quote ?? localQuote) ? formatCents((quote ?? localQuote)!.feeCents, quote?.currency ?? currency) : '—'}</span>
                     </div>
                   </div>
 
-                  {surface === 'embedded' && quote && payDock ? (
+                  {surface === 'embedded' && localQuote && payDock ? (
                     <EmbeddedCheckout
                       publishableKey={publishableKey}
-                      amountCents={Math.max(50, quote.totalCents - (promoApplied?.discountCents ?? 0))}
-                      currency={quote.currency}
+                      amountCents={Math.max(50, localQuote.totalCents - (promoApplied?.discountCents ?? 0))}
+                      currency={quote?.currency ?? currency}
                       items={apiItems}
                       buyer={buyer}
                       agreed={agreed}
@@ -729,8 +736,8 @@ export function TicketSheet({
                   <div className="mt-3 flex justify-between gap-3 font-body text-base font-semibold text-white">
                     <span>Total due</span>
                     <span className="tabular-nums">
-                      {quoteReady && quote
-                        ? formatCents(Math.max(0, quote.totalCents - (promoApplied?.discountCents ?? 0)), quote.currency)
+                      {(quote ?? localQuote)
+                        ? formatCents(Math.max(0, (quote ?? localQuote)!.totalCents - (promoApplied?.discountCents ?? 0)), quote?.currency ?? currency)
                         : '—'}
                     </span>
                   </div>
