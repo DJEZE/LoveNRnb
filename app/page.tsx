@@ -14,9 +14,8 @@ export default function HomePage() {
     <main className="relative bg-black">
       <Navigation />
       <BrandHero />
-      {/* Upcoming events first */}
-      <Experiences />
       <ArtistFeature />
+      <Experiences />
       {/* Suspense so Stripe API fetch never blocks page render */}
       <Suspense fallback={null}>
         <FeaturedMerch />
