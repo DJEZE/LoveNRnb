@@ -75,7 +75,7 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
     }
   }, [mobileOpen])
 
-  const { isSignedIn } = useUser()
+  const { isSignedIn, isLoaded } = useUser()
 
   const scrollTo = (href: string) => {
     setMobileOpen(false)
@@ -138,16 +138,15 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
 
             {/* Desktop CTA */}
             <div className="hidden md:flex items-center gap-3">
-              {!isSignedIn && (
+              {isLoaded && isSignedIn ? (
+                <UserButton appearance={{ elements: { avatarBox: 'w-8 h-8' } }} />
+              ) : (
                 <SignInButton mode="modal">
                   <button className="inline-flex items-center gap-1.5 h-9 px-3 font-body text-xs uppercase tracking-[0.12em] text-white/70 border border-white/20 hover:text-white hover:border-white/50 transition-colors">
                     <UserCircle size={14} />
                     Sign in
                   </button>
                 </SignInButton>
-              )}
-              {isSignedIn && (
-                <UserButton appearance={{ elements: { avatarBox: 'w-8 h-8' } }} />
               )}
               <a
                 href="https://laylo.com/lovenrnb_/X16P9f"
@@ -245,7 +244,9 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
           >
             Join the Community
           </a>
-          {!isSignedIn && (
+          {isLoaded && isSignedIn ? (
+            <UserButton appearance={{ elements: { avatarBox: 'w-8 h-8' } }} />
+          ) : (
             <SignInButton mode="modal">
               <button
                 onClick={() => setMobileOpen(false)}
@@ -255,9 +256,6 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
                 Sign In
               </button>
             </SignInButton>
-          )}
-          {isSignedIn && (
-            <UserButton appearance={{ elements: { avatarBox: 'w-8 h-8' } }} />
           )}
         </div>
       </div>
