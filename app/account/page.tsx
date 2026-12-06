@@ -6,8 +6,11 @@ import { ProfileForm } from '@/components/account/ProfileForm'
 export const dynamic = 'force-dynamic'
 
 export default async function AccountPage() {
-  const user = await currentUser()
-  if (!user) redirect('/')
+  let user = null
+  try {
+    user = await currentUser()
+  } catch { /* currentUser() failed — treat as not signed in */ }
+  if (!user) redirect('/sign-in')
 
   const firstName = user.firstName ?? 'there'
 
