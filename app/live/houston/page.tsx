@@ -5,18 +5,18 @@ import { Footer } from '@/components/Footer'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
 
 export const metadata: Metadata = {
-  title: 'LoveNRnB Live: Road to LoveNRnB Fest — Houston, TX · Apr 3, 2027',
+  title: 'LoveNRnB Live: Houston, TX — 2027',
   description:
-    'The road to LoveNRnB Fest begins in Houston. An unforgettable night of R&B, curated DJ sets, live entertainment and a special guest to be announced. Saturday, April 3, 2027 at NOTO Houston.',
+    'LoveNRnB Live comes to Houston twice in 2027. Feb 12: The Valentine\'s Experience. Apr 3: Road to LoveNRnB Fest at NOTO Houston.',
   openGraph: {
-    title: 'LoveNRnB Live: Road to LoveNRnB Fest — Houston, TX',
-    description: 'The road to LoveNRnB Fest begins in Houston. April 3, 2027 · NOTO Houston.',
+    title: 'LoveNRnB Live: Houston, TX — 2027',
+    description: 'Two nights in Houston. Feb 12: The Valentine\'s Experience. Apr 3: Road to LoveNRnB Fest.',
     images: [{ url: '/images/hero-concert.jpg', width: 2000, height: 1333, alt: 'LoveNRnB Live — Houston 2027' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'LoveNRnB Live · Road to LoveNRnB Fest · Houston, TX · Apr 3, 2027',
-    description: 'The road to LoveNRnB Fest begins in Houston. NOTO Houston · April 3, 2027.',
+    title: 'LoveNRnB Live · Houston, TX · 2027',
+    description: 'Feb 12: The Valentine\'s Experience · Apr 3: Road to LoveNRnB Fest',
     images: ['/images/hero-concert.jpg'],
   },
 }
@@ -60,10 +60,10 @@ export default function HoustonPage() {
                 className="font-display font-black uppercase text-white leading-none mb-6"
                 style={{ fontSize: 'clamp(3rem, 9vw, 9rem)', letterSpacing: '-0.03em' }}
               >
-                Road to<br /><span className="text-gold">LoveNRnB Fest.</span>
+                Houston.<br /><span className="text-gold">Two Nights.</span>
               </h1>
               <p className="font-body text-base lg:text-xl text-white/60 max-w-xl leading-relaxed">
-                The road to LoveNRnB Fest begins in Houston. Saturday, April 3, 2027 at NOTO Houston.
+                LoveNRnB Live comes to Houston twice in 2027 with two unforgettable nights.
               </p>
             </AnimatedSection>
           </div>
@@ -71,17 +71,77 @@ export default function HoustonPage() {
 
         <div className="w-full h-px bg-white/10" />
 
-        {/* ── Event Details ── */}
+        {/* ── Night 1: Valentine's Experience ── */}
         <section className="bg-black">
           <div
             className="py-20 lg:py-24"
-            style={{ background: 'radial-gradient(ellipse 80% 60% at 20% 50%, rgba(204,0,0,0.14) 0%, transparent 70%), #000' }}
+            style={{ background: 'radial-gradient(ellipse 80% 60% at 20% 50%, rgba(204,0,0,0.18) 0%, transparent 70%), #000' }}
           >
             <div className="container mx-auto px-6">
               <AnimatedSection className="max-w-5xl">
                 <div className="inline-flex items-center gap-2 border border-gold/40 px-4 py-2 mb-8">
                   <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse flex-shrink-0" />
-                  <span className="font-body text-2xs text-gold uppercase tracking-[0.25em]">Saturday · April 3, 2027</span>
+                  <span className="font-body text-2xs text-gold uppercase tracking-[0.25em]">Night 1 · Thursday, Feb 12</span>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-start">
+                  <div>
+                    <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-4">Houston, TX · Valentine&apos;s Weekend</p>
+                    <h2
+                      className="font-display font-black uppercase text-white leading-none mb-5"
+                      style={{ fontSize: 'clamp(2.5rem, 6vw, 6rem)', letterSpacing: '-0.03em' }}
+                    >
+                      The Valentine&apos;s<br /><span className="text-gold">Experience.</span>
+                    </h2>
+                    <p className="font-body text-base text-white/55 leading-relaxed mb-2">
+                      DJ sets curated in the spirit of KWN and Summer Walker.
+                    </p>
+                    <p className="font-body text-base text-white/50 leading-relaxed mb-3">
+                      SZA, Kehlani, Bryson Tiller, PARTYNEXTDOOR and more. The perfect Valentine&apos;s Weekend experience in Houston.
+                    </p>
+                    <p className="font-body text-xs text-white/25 uppercase tracking-[0.15em] mb-8">VIP Seating Available · DJ-Led Experience</p>
+                    <a
+                      href="https://laylo.com/lovenrnb_/X16P9f"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center h-12 px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
+                    >
+                      Get Early Access
+                    </a>
+                  </div>
+
+                  <div className="space-y-0 border-t border-white/10 self-center">
+                    {[
+                      { label: 'Date', value: 'February 12, 2027' },
+                      { label: 'Day', value: 'Thursday' },
+                      { label: 'City', value: 'Houston, TX' },
+                      { label: 'Theme', value: "Valentine's Weekend" },
+                    ].map(({ label, value }) => (
+                      <div key={label} className="py-5 border-b border-white/10 flex justify-between items-center">
+                        <p className="font-body text-2xs text-white/30 uppercase tracking-[0.2em]">{label}</p>
+                        <p className="font-display font-black uppercase text-white text-base lg:text-lg">{value}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </AnimatedSection>
+            </div>
+          </div>
+        </section>
+
+        <div className="w-full h-px bg-white/10" />
+
+        {/* ── Night 2: Road to LoveNRnB Fest ── */}
+        <section className="bg-black">
+          <div
+            className="py-20 lg:py-24"
+            style={{ background: 'radial-gradient(ellipse 80% 60% at 80% 50%, rgba(204,0,0,0.10) 0%, transparent 70%), #000' }}
+          >
+            <div className="container mx-auto px-6">
+              <AnimatedSection delay={0.1} className="max-w-5xl">
+                <div className="inline-flex items-center gap-2 border border-gold/40 px-4 py-2 mb-8">
+                  <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse flex-shrink-0" />
+                  <span className="font-body text-2xs text-gold uppercase tracking-[0.25em]">Night 2 · Saturday, Apr 3</span>
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-start">
@@ -104,7 +164,7 @@ export default function HoustonPage() {
                       href="https://laylo.com/lovenrnb_/X16P9f"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center h-12 px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
+                      className="inline-flex items-center justify-center h-12 px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-gold border border-gold/50 hover:border-gold hover:bg-gold/5 transition-all duration-200"
                     >
                       Get Early Access
                     </a>
@@ -135,7 +195,7 @@ export default function HoustonPage() {
         <section className="bg-black py-20 lg:py-24">
           <div className="container mx-auto px-6">
             <AnimatedSection className="max-w-xl mx-auto text-center">
-              <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-6">Houston, Texas · April 3, 2027</p>
+              <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-6">Houston, Texas · 2027</p>
               <h3
                 className="font-display font-black uppercase text-white leading-none mb-6"
                 style={{ fontSize: 'clamp(2.5rem, 6vw, 5rem)', letterSpacing: '-0.03em' }}
@@ -143,7 +203,7 @@ export default function HoustonPage() {
                 Get On<br /><span className="text-gold">The List.</span>
               </h3>
               <p className="font-body text-base text-white/45 leading-relaxed mb-10">
-                Be first to know when tickets drop for the Road to LoveNRnB Fest.
+                The list hears first and gets first access to tickets for both nights.
               </p>
               <a
                 href="https://laylo.com/lovenrnb_/X16P9f"
