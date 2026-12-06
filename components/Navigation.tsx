@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { SignInButton, SignedIn, SignedOut, UserButton } from '@clerk/nextjs'
+import { SignInButton, UserButton, useUser } from '@clerk/nextjs'
 import { UserCircle } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -75,6 +75,8 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
     }
   }, [mobileOpen])
 
+  const { isSignedIn } = useUser()
+
   const scrollTo = (href: string) => {
     setMobileOpen(false)
     setTimeout(() => {
@@ -136,17 +138,17 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
 
             {/* Desktop CTA */}
             <div className="hidden md:flex items-center gap-3">
-              <SignedOut>
+              {!isSignedIn && (
                 <SignInButton mode="modal">
                   <button className="inline-flex items-center gap-1.5 h-9 px-3 font-body text-xs uppercase tracking-[0.12em] text-white/70 border border-white/20 hover:text-white hover:border-white/50 transition-colors">
                     <UserCircle size={14} />
                     Sign in
                   </button>
                 </SignInButton>
-              </SignedOut>
-              <SignedIn>
+              )}
+              {isSignedIn && (
                 <UserButton appearance={{ elements: { avatarBox: 'w-8 h-8' } }} />
-              </SignedIn>
+              )}
               <a
                 href="https://laylo.com/lovenrnb_/X16P9f"
                 target="_blank"
@@ -243,7 +245,7 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
           >
             Join the Community
           </a>
-          <SignedOut>
+          {!isSignedIn && (
             <SignInButton mode="modal">
               <button
                 onClick={() => setMobileOpen(false)}
@@ -253,10 +255,10 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
                 Sign In
               </button>
             </SignInButton>
-          </SignedOut>
-          <SignedIn>
+          )}
+          {isSignedIn && (
             <UserButton appearance={{ elements: { avatarBox: 'w-8 h-8' } }} />
-          </SignedIn>
+          )}
         </div>
       </div>
     </>
