@@ -19,6 +19,8 @@ import { eventHeroImages } from '@/lib/tickets/event-images'
 import { buildEventIcs } from '@/lib/tickets/ics'
 import { buyOffer, publicFromCents } from '@/lib/tickets/offer'
 import { MetaViewContent } from '@/components/meta/MetaViewContent'
+import { CanceledNotice } from '@/components/event/CanceledNotice'
+import { Suspense } from 'react'
 
 const HOST_NAME = 'LoveNRnB'
 const HOST_EMAIL = 'eze@lovenrnb.com'
@@ -42,11 +44,9 @@ export function eventPageMetadata(view: EventView | null): Metadata {
 export function PublicEventPage({
   event,
   draftPreview,
-  canceled,
 }: {
   event: PublicEvent
   draftPreview: boolean
-  canceled: boolean
 }) {
   const tagline = eventTagline(event.description)
   const shortDescription = event.description.trim()
@@ -95,11 +95,7 @@ export function PublicEventPage({
       <div className="pt-20 lg:pt-36">
       {event.isSample ? <SampleBanner /> : null}
       <main className={`mx-auto w-full max-w-6xl px-5 pb-8 lg:px-8 ${images.length > 0 ? 'pt-0 lg:pt-6' : 'pt-6'}`}>
-        {canceled ? (
-          <p className="mb-6 border border-white/15 px-4 py-3 font-body text-sm text-white/70">
-            No charge was made. Held seats return to the pool in about 30 minutes.
-          </p>
-        ) : null}
+        <Suspense fallback={null}><CanceledNotice /></Suspense>
 
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-14">
           <article className="min-w-0">

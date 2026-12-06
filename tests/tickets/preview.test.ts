@@ -83,7 +83,7 @@ serial('a draft event page 404s without an admin session', async () => {
   assert.equal(live?.event.slug, 'public-preview-night')
   if (live) {
     const publicPage = { text: '', buyEnabled: [] as boolean[], embedded: [] as boolean[] }
-    collect(PublicEventPage({ event: live.event, draftPreview: false, canceled: false }), publicPage)
+    collect(PublicEventPage({ event: live.event, draftPreview: false }), publicPage)
     assert.deepEqual(publicPage.buyEnabled, [true])
     assert.deepEqual(publicPage.embedded, [true])
   }
@@ -108,7 +108,7 @@ serial('a draft renders for an admin preview session', async () => {
   assert.equal(view.event.name, 'Secret draft night')
 
   const acc = { text: '', buyEnabled: [] as boolean[], embedded: [] as boolean[] }
-  collect(PublicEventPage({ event: view.event, draftPreview: true, canceled: false }), acc)
+  collect(PublicEventPage({ event: view.event, draftPreview: true }), acc)
   assert.match(acc.text, /Draft preview: not public yet/)
   assert.equal(acc.text.includes('Secret draft night'), true)
   assert.equal(/follow/i.test(acc.text), false)
