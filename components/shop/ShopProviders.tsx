@@ -7,7 +7,7 @@ import { CartDrawer } from './CartDrawer'
 
 export function ShopProviders({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? ''
-  const showCart = !pathname.startsWith('/admin')
+  const showCart = pathname.startsWith('/shop') || pathname === '/'
   return (
     <CartProvider>
       {children}

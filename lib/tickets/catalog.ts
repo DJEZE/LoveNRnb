@@ -157,12 +157,14 @@ async function sweepEvent(eventId: string): Promise<void> {
     where: { eventId },
     select: { id: true },
   })
-  for (const tier of tiers) {
-    await prisma.$transaction(async (tx) => {
-      await lockTicketType(tx, tier.id)
-      await releaseSignaledHolds(tx, tier.id)
-    })
-  }
+  await Promise.all(
+    tiers.map((tier) =>
+      prisma.$transaction(async (tx) => {
+        await lockTicketType(tx, tier.id)
+        await releaseSignaledHolds(tx, tier.id)
+      })
+    )
+  )
 }
 
 function toPublicEvent(
@@ -288,14 +290,14 @@ export async function listPublicEvents(now = new Date()): Promise<PublicEvent[]>
     include: { venue: true, ticketTypes: true, ticketGroups: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] }, performers: { orderBy: { sortOrder: 'asc' } } },
     orderBy: { startsAt: 'asc' },
   })
-  for (const event of events) {
-    await sweepEvent(event.id)
-  }
-  const holds = await prisma.inventoryHold.groupBy({
-    by: ['ticketTypeId'],
-    where: { status: 'active', ticketType: { event: publicEventWhere } },
-    _sum: { admissions: true },
-  })
+  const [holds] = await Promise.all([
+    prisma.inventoryHold.groupBy({
+      by: ['ticketTypeId'],
+      where: { status: 'active', ticketType: { event: publicEventWhere } },
+      _sum: { admissions: true },
+    }),
+    Promise.all(events.map((event) => sweepEvent(event.id))),
+  ])
   const heldByTier = new Map(holds.map((row) => [row.ticketTypeId, row._sum.admissions ?? 0]))
   return events.map((event) => toPublicEvent(event, heldByTier, now))
 }
@@ -310,12 +312,16 @@ async function loadEventBySlug(
     include: { venue: true, ticketTypes: true, ticketGroups: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] }, performers: { orderBy: { sortOrder: 'asc' } } },
   })
   if (!event) return null
-  await sweepEvent(event.id)
-  const holds = await prisma.inventoryHold.groupBy({
-    by: ['ticketTypeId'],
-    where: { status: 'active', ticketType: { eventId: event.id } },
-    _sum: { admissions: true },
-  })
+  // Run sweep and holds query in parallel — sweep cleans up expired holds,
+  // slight staleness on the first load is fine since the purchase flow re-validates
+  const [holds] = await Promise.all([
+    prisma.inventoryHold.groupBy({
+      by: ['ticketTypeId'],
+      where: { status: 'active', ticketType: { eventId: event.id } },
+      _sum: { admissions: true },
+    }),
+    sweepEvent(event.id),
+  ])
   const heldByTier = new Map(holds.map((row) => [row.ticketTypeId, row._sum.admissions ?? 0]))
   return toPublicEvent(event, heldByTier, now)
 }
