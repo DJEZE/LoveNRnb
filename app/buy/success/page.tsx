@@ -27,11 +27,12 @@ const orderInclude = {
 export default async function BuySuccessPage({
   searchParams,
 }: {
-  searchParams: { session_id?: string; payment_intent?: string }
+  searchParams: Promise<{ session_id?: string; payment_intent?: string }>
 }) {
   try {
-    const sessionId = searchParams.session_id ?? ''
-    const paymentIntentId = searchParams.payment_intent ?? ''
+    const sp = await searchParams
+    const sessionId = sp.session_id ?? ''
+    const paymentIntentId = sp.payment_intent ?? ''
     const prisma = getPrisma()
     const order = /^cs_[A-Za-z0-9_]+$/.test(sessionId)
       ? await prisma.order.findUnique({ where: { stripeCheckoutSessionId: sessionId }, include: orderInclude })
