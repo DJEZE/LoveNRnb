@@ -116,7 +116,13 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <ClerkProvider afterSignOutUrl="/" signInFallbackRedirectUrl="/account" signUpFallbackRedirectUrl="/account">
+    <ClerkProvider
+      signInUrl="https://accounts.lovenrnb.com/sign-in"
+      signUpUrl="https://accounts.lovenrnb.com/sign-up"
+      afterSignOutUrl="/"
+      signInFallbackRedirectUrl="/account"
+      signUpFallbackRedirectUrl="/account"
+    >
       <html lang="en" className={`${barlowCondensed.variable} ${inter.variable} ${dmMono.variable}`}>
         <body>
           <ShopProviders>

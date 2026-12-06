@@ -337,8 +337,14 @@ async function loadEventBySlug(
   return toPublicEvent(event, heldByTier, now)
 }
 
-export function getPublicEventBySlug(slug: string, now = new Date()): Promise<PublicEvent | null> {
-  return loadEventBySlug({ slug, ...publicEventWhere }, now)
+const _getPublicEventBySlugCached = unstable_cache(
+  (slug: string) => loadEventBySlug({ slug, ...publicEventWhere }, new Date()),
+  ['public-event-by-slug'],
+  { revalidate: 30 },
+)
+
+export function getPublicEventBySlug(slug: string, now?: Date): Promise<PublicEvent | null> {
+  return now ? loadEventBySlug({ slug, ...publicEventWhere }, now) : _getPublicEventBySlugCached(slug)
 }
 
 /** Any status, including drafts. Call only after an admin session check. */
