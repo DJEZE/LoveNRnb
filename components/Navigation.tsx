@@ -148,7 +148,7 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
                   >
                     My Tickets
                   </Link>
-                  <UserButton appearance={{ elements: { avatarBox: 'w-8 h-8' } }} />
+                  <UserButton userProfileUrl="/account" appearance={{ elements: { avatarBox: 'w-8 h-8' } }} />
                 </>
               ) : (
                 <SignInButton mode="modal" forceRedirectUrl={pathname}>
@@ -263,7 +263,7 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
               >
                 My Tickets
               </Link>
-              <UserButton appearance={{ elements: { avatarBox: 'w-10 h-10' } }} />
+              <UserButton userProfileUrl="/account" appearance={{ elements: { avatarBox: 'w-10 h-10' } }} />
             </div>
           ) : (
             <SignInButton mode="modal" forceRedirectUrl={pathname}>
