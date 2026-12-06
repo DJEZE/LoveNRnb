@@ -149,7 +149,7 @@ export function Experiences() {
                 The road to LoveNRnB Fest begins in Houston. Experience an unforgettable night of R&amp;B, curated DJ sets, live entertainment and a special guest to be announced.
               </p>
               <a
-                href="/events"
+                href="/live/houston"
                 className="inline-flex items-center justify-center h-11 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
               >
                 Get Early Access
@@ -180,7 +180,7 @@ export function Experiences() {
                 Two iconic catalogs. One unforgettable night. Experience a DJ-led celebration of Drake and Kanye West, featuring their biggest hits, timeless classics and fan favorites.
               </p>
               <a
-                href="/events"
+                href="/live/philadelphia"
                 className="inline-flex items-center justify-center h-11 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
               >
                 Get Early Access
