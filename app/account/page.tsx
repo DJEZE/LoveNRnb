@@ -1,99 +1,60 @@
 import { currentUser } from '@clerk/nextjs/server'
 import { redirect } from 'next/navigation'
-import { UserButton } from '@clerk/nextjs'
 import Link from 'next/link'
-import { getPrisma } from '@/lib/tickets/db'
+
+export const dynamic = 'force-dynamic'
 
 export default async function AccountPage() {
   const user = await currentUser()
-  if (!user) redirect('/sign-in')
+  if (!user) redirect('/')
 
-  const prisma = getPrisma()
-  const orders = await prisma.order.findMany({
-    where: {
-      OR: [
-        { clerkUserId: user.id },
-        { email: user.emailAddresses[0]?.emailAddress ?? '' },
-      ],
-      status: 'paid',
-    },
-    include: {
-      event: { select: { name: true, startsAt: true, slug: true } },
-      items: { include: { ticketType: { select: { name: true } } } },
-    },
-    orderBy: { createdAt: 'desc' },
-    take: 50,
-  }).catch(() => [])
-
-  const now = new Date()
-  const upcoming = orders.filter((o) => o.event && o.event.startsAt > now)
-  const past = orders.filter((o) => !o.event || o.event.startsAt <= now)
+  const firstName = user.firstName ?? 'there'
 
   return (
-    <div className="min-h-screen bg-black text-white">
-      <div className="mx-auto max-w-2xl px-4 py-12">
-        <div className="mb-8 flex items-center justify-between">
-          <div>
-            <h1 className="font-display text-2xl font-black uppercase">My Account</h1>
-            <p className="mt-1 font-body text-sm text-white/50">
-              {user.firstName} {user.lastName} · {user.emailAddresses[0]?.emailAddress}
-            </p>
-          </div>
-          <UserButton />
-        </div>
+    <div className="px-5 pt-6 pb-10">
+      <div className="mb-8">
+        <p className="font-body text-xs uppercase tracking-[0.2em] text-zinc-500 mb-1">My Account</p>
+        <h1 className="font-display font-black uppercase text-3xl text-white leading-tight">
+          Hey, {firstName}
+        </h1>
+      </div>
 
+      <div className="grid gap-4 sm:grid-cols-2 max-w-2xl">
         <Link
           href="/account/tickets"
-          className="mb-6 flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] p-4 hover:bg-white/[0.07] transition-colors"
+          className="group bg-zinc-900 border border-zinc-800 rounded-2xl px-5 py-5 flex items-center justify-between hover:border-zinc-600 transition-colors"
         >
           <div>
-            <p className="font-body text-sm font-semibold text-white">My Tickets</p>
-            <p className="mt-0.5 font-body text-xs text-white/50">View QR codes for all your tickets</p>
+            <p className="font-body text-xs uppercase tracking-[0.15em] text-zinc-500 mb-1">My Tickets</p>
+            <p className="font-display font-black uppercase text-white text-xl leading-tight">View Passes</p>
+            <p className="font-body text-xs text-zinc-500 mt-1">Your digital tickets &amp; QR codes</p>
           </div>
-          <span className="font-body text-xs text-white/40">→</span>
+          <div className="shrink-0 ml-4">
+            <div className="h-12 w-12 rounded-xl bg-zinc-800 group-hover:bg-[#CC0000] transition-colors flex items-center justify-center">
+              <svg className="h-6 w-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" />
+              </svg>
+            </div>
+          </div>
         </Link>
 
-        {upcoming.length > 0 && (
-          <div className="mb-6">
-            <h2 className="mb-3 font-body text-xs font-semibold uppercase tracking-[0.16em] text-white/40">Upcoming Events</h2>
-            <div className="space-y-3">
-              {upcoming.map((order) => (
-                <div key={order.id} className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
-                  <p className="font-body text-sm font-semibold text-white">{order.event?.name}</p>
-                  <p className="mt-1 font-body text-xs text-white/50">
-                    Order #{order.publicNumber} · {order.items.map((i) => i.ticketType.name).join(', ')}
-                  </p>
-                  <Link href={`/account/tickets?order=${order.publicNumber}`} className="mt-2 inline-block font-body text-xs text-[#CC0000] hover:underline">
-                    View tickets →
-                  </Link>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {past.length > 0 && (
+        <Link
+          href="/"
+          className="group bg-zinc-900 border border-zinc-800 rounded-2xl px-5 py-5 flex items-center justify-between hover:border-zinc-600 transition-colors"
+        >
           <div>
-            <h2 className="mb-3 font-body text-xs font-semibold uppercase tracking-[0.16em] text-white/40">Past Events</h2>
-            <div className="space-y-3">
-              {past.map((order) => (
-                <div key={order.id} className="rounded-xl border border-white/10 bg-white/[0.04] p-4 opacity-60">
-                  <p className="font-body text-sm font-semibold text-white">{order.event?.name}</p>
-                  <p className="mt-1 font-body text-xs text-white/50">
-                    Order #{order.publicNumber} · {order.items.map((i) => i.ticketType.name).join(', ')}
-                  </p>
-                </div>
-              ))}
+            <p className="font-body text-xs uppercase tracking-[0.15em] text-zinc-500 mb-1">Events</p>
+            <p className="font-display font-black uppercase text-white text-xl leading-tight">Get Tickets</p>
+            <p className="font-body text-xs text-zinc-500 mt-1">Browse upcoming events</p>
+          </div>
+          <div className="shrink-0 ml-4">
+            <div className="h-12 w-12 rounded-xl bg-zinc-800 group-hover:bg-[#CC0000] transition-colors flex items-center justify-center">
+              <svg className="h-6 w-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
             </div>
           </div>
-        )}
-
-        {orders.length === 0 && (
-          <div className="rounded-xl border border-white/10 bg-white/[0.04] p-8 text-center">
-            <p className="font-body text-sm text-white/50">No orders yet.</p>
-            <Link href="/events" className="mt-3 inline-block font-body text-xs text-[#CC0000] hover:underline">Browse events →</Link>
-          </div>
-        )}
+        </Link>
       </div>
     </div>
   )
