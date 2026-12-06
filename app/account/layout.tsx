@@ -13,10 +13,15 @@ export default async function AccountLayout({ children }: { children: ReactNode 
     redirect(`/sign-in?redirect_url=${encodeURIComponent(pathname)}`)
   }
 
-  const user = await currentUser()
-  const initial = (user?.firstName?.[0] ?? user?.emailAddresses[0]?.emailAddress?.[0] ?? '?').toUpperCase()
-  const displayName = user?.firstName ?? 'Account'
-  const email = user?.emailAddresses[0]?.emailAddress ?? ''
+  let initial = '?'
+  let displayName = 'Account'
+  let email = ''
+  try {
+    const user = await currentUser()
+    initial = (user?.firstName?.[0] ?? user?.emailAddresses[0]?.emailAddress?.[0] ?? '?').toUpperCase()
+    displayName = user?.firstName ?? 'Account'
+    email = user?.emailAddresses[0]?.emailAddress ?? ''
+  } catch { /* currentUser() failed — render with defaults */ }
 
   return (
     <div className="flex min-h-screen bg-zinc-950 text-white">
