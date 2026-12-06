@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { UserCircle } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { Menu, X, ChevronDown, ArrowUpRight } from 'lucide-react'
@@ -133,7 +134,8 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
             </nav>
 
             {/* Desktop CTA */}
-            <div className="hidden md:block">
+            <div className="hidden md:flex items-center gap-3">
+              <CustomerNavButton />
               <a
                 href="https://laylo.com/lovenrnb_/X16P9f"
                 target="_blank"
@@ -230,8 +232,45 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
           >
             Join the Community
           </a>
+          <a
+            href="/account"
+            onClick={() => setMobileOpen(false)}
+            className="inline-flex items-center gap-2 h-12 px-6 font-body text-sm uppercase tracking-widest text-white/70 border border-white/20 hover:text-white hover:border-white/60 transition-colors"
+          >
+            <UserCircle size={16} />
+            My Account
+          </a>
         </div>
       </div>
     </>
+  )
+}
+
+function CustomerNavButton() {
+  const [customer, setCustomer] = useState<{ name: string } | null | undefined>(undefined)
+
+  useEffect(() => {
+    fetch('/api/auth/customer/me', { credentials: 'include' })
+      .then((r) => r.json())
+      .then((d: { customer: { name: string } | null }) => setCustomer(d.customer))
+      .catch(() => setCustomer(null))
+  }, [])
+
+  if (customer === undefined) return null
+
+  if (customer) {
+    return (
+      <a href="/account" className="inline-flex items-center gap-1.5 h-9 px-3 font-body text-xs uppercase tracking-[0.12em] text-white/70 border border-white/20 hover:text-white hover:border-white/50 transition-colors">
+        <UserCircle size={14} />
+        {customer.name.split(' ')[0]}
+      </a>
+    )
+  }
+
+  return (
+    <a href="/account/login" className="inline-flex items-center gap-1.5 h-9 px-3 font-body text-xs uppercase tracking-[0.12em] text-white/70 border border-white/20 hover:text-white hover:border-white/50 transition-colors">
+      <UserCircle size={14} />
+      Sign in
+    </a>
   )
 }
