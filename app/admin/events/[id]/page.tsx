@@ -631,6 +631,75 @@ function GroupNameEditor({
   )
 }
 
+function TierCapEditor({
+  tier,
+  onSaved,
+}: {
+  tier: Tier
+  onSaved: () => Promise<void>
+}) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(String(tier.inventoryCap))
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        onClick={() => { setDraft(String(tier.inventoryCap)); setError(null); setEditing(true) }}
+        className="text-zinc-400 hover:text-white underline decoration-dotted underline-offset-2 text-sm text-right w-full"
+        title="Click to edit capacity"
+      >
+        {tier.inventoryCap}
+      </button>
+    )
+  }
+
+  async function save() {
+    const cap = parseInt(draft, 10)
+    if (isNaN(cap) || cap < 1) { setError('Must be ≥ 1'); return }
+    if (cap === tier.inventoryCap) { setEditing(false); return }
+    setSaving(true)
+    setError(null)
+    try {
+      const res = await fetch(`/api/admin/ticket-types/${tier.id}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ inventoryCap: cap }),
+      })
+      if (!res.ok) { setError('Could not update cap'); return }
+      await onSaved()
+      setEditing(false)
+    } catch {
+      setError('Could not update cap')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <div className="flex items-center gap-1">
+        <input
+          type="number"
+          min="1"
+          step="1"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') void save(); if (e.key === 'Escape') setEditing(false) }}
+          disabled={saving}
+          autoFocus
+          className="w-16 bg-zinc-800 border border-zinc-600 text-white text-sm px-2 py-1 text-right"
+        />
+        <button type="button" onClick={() => void save()} disabled={saving} className="text-xs text-green-400 hover:text-green-300 disabled:opacity-40">Save</button>
+        <button type="button" onClick={() => setEditing(false)} disabled={saving} className="text-xs text-zinc-500 hover:text-white disabled:opacity-40">✕</button>
+      </div>
+      {error && <p className="text-red-400 text-xs">{error}</p>}
+    </div>
+  )
+}
+
 function TierPriceEditor({
   tier,
   onSaved,
@@ -853,6 +922,27 @@ function TicketsTab({
     await onReload()
   }
 
+  async function toggleVisibility(tier: Tier) {
+    const next = tier.visibility === 'hidden' ? 'public' : 'hidden'
+    await fetch(`/api/admin/ticket-types/${tier.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ visibility: next }),
+    })
+    await onReload()
+  }
+
+  async function forceSoldOut(tier: Tier) {
+    if (tier.soldCount >= tier.inventoryCap) return
+    if (!window.confirm(`Mark "${tier.name}" as sold out? This sets the cap to ${tier.soldCount} (current sold). You can raise it again from the Cap column.`)) return
+    await fetch(`/api/admin/ticket-types/${tier.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ inventoryCap: tier.soldCount || 1 }),
+    })
+    await onReload()
+  }
+
   async function moveTierOrder(tier: Tier, direction: -1 | 1) {
     const siblings = tiers
       .filter((item) => item.groupId === tier.groupId)
@@ -1030,8 +1120,26 @@ function TicketsTab({
                     >
                       {tier.isTable ? 'Table' : 'Mark as table'}
                     </button>
-                    <button type="button" aria-label={`Move ${tier.name} up`} onClick={() => void moveTierOrder(tier, -1)} className="text-[10px] text-zinc-400 border border-zinc-700 px-1.5 py-0.5">Up</button>
-                    <button type="button" aria-label={`Move ${tier.name} down`} onClick={() => void moveTierOrder(tier, 1)} className="text-[10px] text-zinc-400 border border-zinc-700 px-1.5 py-0.5">Down</button>
+                    <button type="button" aria-label={`Move ${tier.name} up`} onClick={() => void moveTierOrder(tier, -1)} className="text-[10px] text-zinc-400 border border-zinc-700 px-1.5 py-0.5">↑</button>
+                    <button type="button" aria-label={`Move ${tier.name} down`} onClick={() => void moveTierOrder(tier, 1)} className="text-[10px] text-zinc-400 border border-zinc-700 px-1.5 py-0.5">↓</button>
+                    <button
+                      type="button"
+                      aria-label={tier.visibility === 'hidden' ? `Show ${tier.name}` : `Hide ${tier.name}`}
+                      onClick={() => void toggleVisibility(tier)}
+                      className={`text-[10px] border px-1.5 py-0.5 ${tier.visibility === 'hidden' ? 'border-amber-700 text-amber-400' : 'border-zinc-700 text-zinc-400'}`}
+                    >
+                      {tier.visibility === 'hidden' ? 'Hidden' : 'Hide'}
+                    </button>
+                    {tier.soldCount < tier.inventoryCap && (
+                      <button
+                        type="button"
+                        aria-label={`Mark ${tier.name} as sold out`}
+                        onClick={() => void forceSoldOut(tier)}
+                        className="text-[10px] border border-zinc-700 text-zinc-400 px-1.5 py-0.5"
+                      >
+                        Sold out
+                      </button>
+                    )}
                     <select
                       aria-label={`Group for ${tier.name}`}
                       value={tier.groupId ?? ''}
@@ -1045,10 +1153,12 @@ function TicketsTab({
                     </select>
                   </div>
                 </td>
-                <td className="py-2.5 pr-6 text-zinc-400 text-xs">{tier.visibility}</td>
+                <td className="py-2.5 pr-6 text-zinc-400 text-xs">
+                  {tier.visibility === 'hidden' ? <span className="text-amber-400">hidden</span> : tier.visibility}
+                </td>
                 <td className="py-2.5 pr-6 text-right"><TierPriceEditor tier={tier} onSaved={onReload} /></td>
                 <td className="py-2.5 pr-6 text-right text-zinc-300">{tier.soldCount}</td>
-                <td className="py-2.5 text-right text-zinc-400">{tier.inventoryCap}</td>
+                <td className="py-2.5 text-right"><TierCapEditor tier={tier} onSaved={onReload} /></td>
               </tr>
             ))}
           </tbody>
