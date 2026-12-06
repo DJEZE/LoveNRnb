@@ -5,6 +5,7 @@ import { SignInButton, UserButton, useUser } from '@clerk/nextjs'
 import { UserCircle } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
+import { usePathname } from 'next/navigation'
 import { Menu, X, ChevronDown, ArrowUpRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { NAV_LINKS } from '@/lib/data'
@@ -76,6 +77,7 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
   }, [mobileOpen])
 
   const { isSignedIn, isLoaded } = useUser()
+  const pathname = usePathname()
 
   const scrollTo = (href: string) => {
     setMobileOpen(false)
@@ -141,7 +143,7 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
               {isLoaded && isSignedIn ? (
                 <UserButton appearance={{ elements: { avatarBox: 'w-8 h-8' } }} />
               ) : (
-                <SignInButton mode="modal">
+                <SignInButton mode="modal" forceRedirectUrl={pathname}>
                   <button className="inline-flex items-center gap-1.5 h-9 px-3 font-body text-xs uppercase tracking-[0.12em] text-white/70 border border-white/20 hover:text-white hover:border-white/50 transition-colors">
                     <UserCircle size={14} />
                     Sign in
@@ -247,7 +249,7 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
           {isLoaded && isSignedIn ? (
             <UserButton appearance={{ elements: { avatarBox: 'w-8 h-8' } }} />
           ) : (
-            <SignInButton mode="modal">
+            <SignInButton mode="modal" forceRedirectUrl={pathname}>
               <button
                 onClick={() => setMobileOpen(false)}
                 className="inline-flex items-center gap-2 h-12 px-6 font-body text-sm uppercase tracking-widest text-white/70 border border-white/20 hover:text-white hover:border-white/60 transition-colors"
