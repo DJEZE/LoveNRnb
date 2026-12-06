@@ -45,7 +45,7 @@ export function Experiences() {
               </p>
               <p className="font-body text-xs text-white/25 uppercase tracking-[0.15em] mb-8">VIP Seating Available · DJ-Led Experience</p>
               <a
-                href="/e/lovenrnb-the-valentine-s-experience"
+                href="/valentines"
                 className="inline-flex items-center justify-center h-11 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
               >
                 Get Tickets
@@ -290,7 +290,7 @@ export function Experiences() {
                   LoveNRnB is officially presenting a music showcase at SXSW 2027, bringing rising R&amp;B talent and unforgettable performances to Austin.
                 </p>
                 <a
-                  href="/events"
+                  href="/live/sxsw"
                   className="inline-flex items-center justify-center h-11 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
                 >
                   Learn More
