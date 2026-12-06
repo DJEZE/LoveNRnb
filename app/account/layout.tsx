@@ -5,7 +5,13 @@ import type { ReactNode } from 'react'
 import { AccountSidebar } from '@/components/account/AccountSidebar'
 
 export default async function AccountLayout({ children }: { children: ReactNode }) {
-  const { userId } = await auth()
+  let userId: string | null = null
+  try {
+    const authResult = await auth()
+    userId = authResult.userId
+  } catch {
+    // auth() failed — treat as unauthenticated
+  }
 
   if (!userId) {
     const h = await headers()
