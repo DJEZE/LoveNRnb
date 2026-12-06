@@ -29,11 +29,6 @@ const NAV: NavItem[] = [
     label: 'Tickets',
     icon: icon('M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z'),
   },
-  {
-    href: '/account/profile',
-    label: 'Profile',
-    icon: icon('M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z'),
-  },
 ]
 
 function isActive(pathname: string, item: NavItem) {
@@ -97,7 +92,7 @@ export function AccountSidebar({ initial, displayName, email }: Props) {
         aria-label="Account"
         className="fixed inset-x-0 bottom-0 z-50 border-t border-zinc-800 bg-zinc-950 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        <div className="grid h-14 grid-cols-4">
+        <div className="grid h-14 grid-cols-3">
           {NAV.map((item) => {
             const active = isActive(pathname, item)
             return (

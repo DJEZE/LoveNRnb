@@ -1,6 +1,7 @@
 import { currentUser } from '@clerk/nextjs/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
+import { ProfileForm } from '@/components/account/ProfileForm'
 
 export const dynamic = 'force-dynamic'
 
@@ -11,7 +12,7 @@ export default async function AccountPage() {
   const firstName = user.firstName ?? 'there'
 
   return (
-    <div className="px-5 pt-6 pb-10">
+    <div className="px-5 pt-6 pb-10 max-w-2xl">
       <div className="mb-8">
         <p className="font-body text-xs uppercase tracking-[0.2em] text-zinc-500 mb-1">My Account</p>
         <h1 className="font-display font-black uppercase text-3xl text-white leading-tight">
@@ -19,7 +20,7 @@ export default async function AccountPage() {
         </h1>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 max-w-2xl">
+      <div className="grid gap-4 sm:grid-cols-2 mb-10">
         <Link
           href="/account/tickets"
           className="group bg-zinc-900 border border-zinc-800 rounded-2xl px-5 py-5 flex items-center justify-between hover:border-zinc-600 transition-colors"
@@ -55,6 +56,11 @@ export default async function AccountPage() {
             </div>
           </div>
         </Link>
+      </div>
+
+      <div>
+        <p className="font-body text-xs uppercase tracking-[0.2em] text-zinc-500 mb-4">My Profile</p>
+        <ProfileForm />
       </div>
     </div>
   )
