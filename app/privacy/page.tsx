@@ -9,30 +9,56 @@ const SECTIONS = [
   {
     title: 'Information We Collect',
     body: [
-      'When you purchase a ticket or sign up for our email list, we collect your name, email address, and payment information (processed securely through our ticketing partner — we do not store payment details).',
-      'We may also collect general usage data when you visit our website, including pages visited, time spent, and device type. This data is anonymous and used solely to improve the site experience.',
+      'When you create an account, we collect your name, email address, and profile picture. If you sign in with Google, we receive your name, email address, and profile photo from Google solely to create and authenticate your account.',
+      'When you purchase a ticket, we collect your name, email address, phone number, and payment information. Payment details are processed securely through Stripe — we do not store your full card number or CVV.',
+      'We may also collect general usage data when you visit our website, including pages visited, time spent, and device type. This data is used solely to improve the site experience.',
     ],
   },
   {
     title: 'How We Use Your Information',
     body: [
-      'Your email address is used to send event updates, lineup announcements, and promotional communications from LoveNRnb. You can unsubscribe at any time via the link in any email we send.',
+      'We use your account information to authenticate you, deliver your tickets, and manage your order history.',
+      'Your email address is used to send order confirmations, ticket delivery, event updates, and promotional communications from LoveNRnb. You can unsubscribe from marketing emails at any time.',
       'We do not sell, rent, or share your personal information with third parties for their marketing purposes.',
-      'We may share limited data with service providers (email platforms, ticketing systems) solely to operate our business.',
+      'We share limited data with service providers (Clerk for authentication, Stripe for payments, Brevo for email) solely to operate our business. These providers are contractually bound to protect your data.',
+    ],
+  },
+  {
+    title: 'Google Sign-In',
+    body: [
+      'We offer Google Sign-In as a convenient way to create and access your account. When you use Google Sign-In, we receive your name, email address, and profile picture from Google.',
+      'We use this information only to create or authenticate your LoveNRnb account. We do not access your Google contacts, Gmail, Google Drive, or any other Google services.',
+      'You can revoke LoveNRnb\'s access to your Google account at any time by visiting your Google Account settings at myaccount.google.com/permissions.',
+    ],
+  },
+  {
+    title: 'Account Authentication',
+    body: [
+      'Account authentication is handled by Clerk (clerk.com), a trusted identity platform. Clerk stores your credentials securely and manages login sessions on our behalf.',
+      'We do not store your password in plain text. If you sign in with email and password, your credentials are encrypted and stored securely by Clerk.',
     ],
   },
   {
     title: 'Email Communications',
     body: [
-      'By submitting your email on our site, you agree to receive marketing communications from LoveNRnb. Every email includes an unsubscribe link.',
-      'We use Brevo to manage our email list. Your data is stored securely and processed in accordance with their privacy policy.',
+      'By creating an account or purchasing a ticket, you agree to receive transactional emails (order confirmations, ticket delivery). These cannot be opted out of as they are required to fulfill your purchase.',
+      'You may also receive marketing emails about upcoming events and promotions. Every marketing email includes an unsubscribe link.',
+      'We use Brevo to manage our email communications. Your data is stored securely and processed in accordance with their privacy policy.',
     ],
   },
   {
-    title: 'Cookies',
+    title: 'Cookies & Tracking',
     body: [
-      'Our website may use cookies to improve your browsing experience. These are small files stored on your device that help us understand how visitors use our site.',
-      'You can disable cookies in your browser settings at any time. Some site features may not function correctly without them.',
+      'Our website uses cookies and similar technologies to improve your browsing experience, maintain your login session, and analyze site usage.',
+      'We use Meta Pixel and Google Analytics to measure the effectiveness of our advertising and understand how visitors use our site. These tools may set cookies on your device.',
+      'You can disable cookies in your browser settings at any time. Some site features, including staying logged in, may not function correctly without them.',
+    ],
+  },
+  {
+    title: 'Data Retention',
+    body: [
+      'We retain your account information for as long as your account is active or as needed to provide services. You may request deletion of your account at any time.',
+      'Order and ticket records are retained for a minimum of 7 years for legal and financial compliance purposes.',
     ],
   },
   {
@@ -44,19 +70,23 @@ const SECTIONS = [
   {
     title: 'Data Security',
     body: [
-      'We take reasonable precautions to protect your personal information. However, no method of transmission over the internet is 100% secure, and we cannot guarantee absolute security.',
+      'We take reasonable precautions to protect your personal information, including encryption in transit (HTTPS) and at rest. Payment data is handled exclusively by PCI-compliant processors.',
+      'No method of transmission over the internet is 100% secure. We cannot guarantee absolute security but will notify you promptly in the event of a data breach affecting your information.',
     ],
   },
   {
     title: 'Your Rights',
     body: [
-      'You have the right to request access to, correction of, or deletion of any personal data we hold about you. To make a request, email us at eze@lovenrnb.com.',
+      'You have the right to request access to, correction of, or deletion of any personal data we hold about you.',
+      'To make a request, email us at eze@lovenrnb.com. We will respond within 30 days.',
+      'If you signed in with Google and wish to disconnect your Google account from LoveNRnb, you may do so from your account settings or by emailing us.',
     ],
   },
   {
     title: 'Contact',
     body: [
-      'If you have any questions about this Privacy Policy, contact us at eze@lovenrnb.com or reach out via @lovenrnbfest on Instagram.',
+      'LoveNRnb is operated by Fifty Hospitality LLC, Houston, TX.',
+      'For privacy questions or data requests, contact us at eze@lovenrnb.com.',
     ],
   },
 ]
@@ -83,7 +113,7 @@ export default function PrivacyPage() {
           Privacy Policy
         </h1>
         <p className="font-body text-sm text-white/30 mb-12">
-          Last updated: April 2026 · LoveNRnb, Houston, TX
+          Last updated: December 2026 · Fifty Hospitality LLC, Houston, TX
         </p>
 
         <div className="w-full h-px bg-white/10 mb-12" />
