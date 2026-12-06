@@ -18,9 +18,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
-export default async function PassPage({ params }: { params: { token: string } }) {
+export default async function PassPage({ params }: { params: Promise<{ token: string }> }) {
   try {
-    const token = decodeURIComponent(params.token)
+    const { token: rawToken } = await params
+    const token = decodeURIComponent(rawToken)
     const decision = await decideEntry(token)
     if (!decision.ok && !('ticketId' in decision)) notFound()
 

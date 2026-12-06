@@ -12,14 +12,15 @@ export async function generateMetadata({
   params,
   searchParams,
 }: {
-  params: { slug: string }
-  searchParams: { preview?: string | string[] }
+  params: Promise<{ slug: string }>
+  searchParams: Promise<{ preview?: string | string[] }>
 }): Promise<Metadata> {
   try {
-    const token = cookies().get(SESSION_COOKIE)?.value ?? ''
+    const [{ slug }, { preview }, cookieStore] = await Promise.all([params, searchParams, cookies()])
+    const token = cookieStore.get(SESSION_COOKIE)?.value ?? ''
     const view = await resolveEventView({
-      slug: params.slug,
-      preview: previewRequested(searchParams.preview),
+      slug,
+      preview: previewRequested(preview),
       sessionToken: token,
     })
     return eventPageMetadata(view)
@@ -32,15 +33,16 @@ export default async function EventPage({
   params,
   searchParams,
 }: {
-  params: { slug: string }
-  searchParams: { canceled?: string; preview?: string | string[] }
+  params: Promise<{ slug: string }>
+  searchParams: Promise<{ canceled?: string; preview?: string | string[] }>
 }) {
+  const [{ slug }, { canceled, preview }, cookieStore] = await Promise.all([params, searchParams, cookies()])
   let view: EventView | null
   try {
-    const token = cookies().get(SESSION_COOKIE)?.value ?? ''
+    const token = cookieStore.get(SESSION_COOKIE)?.value ?? ''
     view = await resolveEventView({
-      slug: params.slug,
-      preview: previewRequested(searchParams.preview),
+      slug,
+      preview: previewRequested(preview),
       sessionToken: token,
     })
   } catch (error) {
@@ -52,7 +54,7 @@ export default async function EventPage({
     <PublicEventPage
       event={view.event}
       draftPreview={view.draftPreview}
-      canceled={searchParams.canceled === '1'}
+      canceled={canceled === '1'}
     />
   )
 }

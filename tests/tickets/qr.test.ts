@@ -183,7 +183,7 @@ test('mangled signing keys still verify, and garbage keys throw ConfigError', as
 
     const { default: passPage } = await import('../../app/pass/[token]/page')
     await assert.rejects(
-      () => passPage({ params: { token: 'badtoken' } }),
+      () => passPage({ params: Promise.resolve({ token: 'badtoken' }) }),
       (error: unknown) => {
         assert.equal((error as { digest?: string }).digest, 'NEXT_NOT_FOUND')
         return true

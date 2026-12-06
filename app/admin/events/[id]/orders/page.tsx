@@ -4,9 +4,10 @@ import { getPrisma } from '@/lib/tickets/db'
 
 export const dynamic = 'force-dynamic'
 
-export default async function EventDoorOrdersPage({ params }: { params: { id: string } }) {
+export default async function EventDoorOrdersPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
   const event = await getPrisma().event.findUnique({
-    where: { id: params.id },
+    where: { id },
     select: {
       id: true,
       name: true,

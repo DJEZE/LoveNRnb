@@ -145,7 +145,7 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
                 </SignInButton>
               </SignedOut>
               <SignedIn>
-                <UserButton afterSignOutUrl="/" appearance={{ elements: { avatarBox: 'w-8 h-8' } }} />
+                <UserButton appearance={{ elements: { avatarBox: 'w-8 h-8' } }} />
               </SignedIn>
               <a
                 href="https://laylo.com/lovenrnb_/X16P9f"
@@ -255,7 +255,7 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
             </SignInButton>
           </SignedOut>
           <SignedIn>
-            <UserButton afterSignOutUrl="/" appearance={{ elements: { avatarBox: 'w-8 h-8' } }} />
+            <UserButton appearance={{ elements: { avatarBox: 'w-8 h-8' } }} />
           </SignedIn>
         </div>
       </div>

@@ -10,7 +10,7 @@ import { formatChicagoDate } from '@/lib/tickets/zoned-time'
 export const dynamic = 'force-dynamic'
 
 export default async function AdminHomePage() {
-  const token = cookies().get(SESSION_COOKIE)?.value ?? ''
+  const token = (await cookies()).get(SESSION_COOKIE)?.value ?? ''
   const adminUser = await verifySession(token)
   if (!adminUser) redirect('/admin/login')
 

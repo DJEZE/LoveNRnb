@@ -90,7 +90,7 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <ClerkProvider>
+    <ClerkProvider afterSignOutUrl="/" signInFallbackRedirectUrl="/account" signUpFallbackRedirectUrl="/account">
       <html lang="en">
         <body>
           <ShopProviders>

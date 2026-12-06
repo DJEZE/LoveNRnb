@@ -39,7 +39,7 @@ export default async function AccountPage() {
               {user.firstName} {user.lastName} · {user.emailAddresses[0]?.emailAddress}
             </p>
           </div>
-          <UserButton afterSignOutUrl="/" />
+          <UserButton />
         </div>
 
         <Link
