@@ -8,6 +8,7 @@ import { getPrisma } from '@/lib/tickets/db'
 import { formatCents } from '@/lib/tickets/money'
 import { formatChicagoDate } from '@/lib/tickets/zoned-time'
 import { loadSigningKeys, signTicketToken } from '@/lib/tickets/qr'
+import { auth } from '@clerk/nextjs/server'
 
 export const dynamic = 'force-dynamic'
 
@@ -33,6 +34,7 @@ export default async function BuySuccessPage({
     const sp = await searchParams
     const sessionId = sp.session_id ?? ''
     const paymentIntentId = sp.payment_intent ?? ''
+    const { userId } = await auth()
     const prisma = getPrisma()
     const order = /^cs_[A-Za-z0-9_]+$/.test(sessionId)
       ? await prisma.order.findUnique({ where: { stripeCheckoutSessionId: sessionId }, include: orderInclude })
@@ -128,6 +130,34 @@ export default async function BuySuccessPage({
               <span className="text-white/60">Total charged</span>
               <span className="text-white font-medium">{formatCents(order.totalCents)}</span>
             </div>
+
+            {/* Guest sign-up prompt */}
+            {!userId && (
+              <div className="mt-8 border border-[#CC0000]/40 bg-[#CC0000]/10 rounded-2xl px-5 py-6">
+                <p className="font-display font-black uppercase text-lg text-white mb-1">Save your tickets</p>
+                <p className="font-body text-sm text-white/60 mb-4">
+                  Create a free account with <strong className="text-white">{order.email}</strong> to access your digital tickets anytime — no need to search your inbox.
+                </p>
+                <Link
+                  href={`/sign-up?email=${encodeURIComponent(order.email)}`}
+                  className="inline-flex items-center h-10 px-6 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-[#CC0000] hover:bg-red-700 transition-colors"
+                >
+                  Create account →
+                </Link>
+              </div>
+            )}
+
+            {/* Signed-in: link to account */}
+            {userId && (
+              <div className="mt-8 text-center">
+                <Link
+                  href="/account/tickets"
+                  className="font-body text-xs uppercase tracking-[0.15em] text-white/50 hover:text-white transition-colors"
+                >
+                  View all your tickets →
+                </Link>
+              </div>
+            )}
           </div>
         </main>
         <Footer />
