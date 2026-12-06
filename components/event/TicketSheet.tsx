@@ -326,13 +326,14 @@ export function TicketSheet({
     if (!open) return
     fetch('/api/auth/customer/me', { credentials: 'include' })
       .then((r) => r.json())
-      .then((d: { customer: { name: string; email: string; phone?: string | null } | null }) => {
+      .then((d: { customer: { name: string; email: string; phone?: string | null; gender?: string | null } | null }) => {
         if (!d.customer) return
         const parts = d.customer.name.trim().split(' ')
         if (!firstName) setFirstName(parts[0] ?? '')
         if (!lastName) setLastName(parts.slice(1).join(' ') ?? '')
         if (!email) setEmail(d.customer.email)
         if (!phone && d.customer.phone) setPhone(d.customer.phone)
+        if (!gender && d.customer.gender) setGender(d.customer.gender)
       })
       .catch(() => {})
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -747,7 +748,16 @@ export function TicketSheet({
 
             {step === 'checkout' ? (
               <div className="shrink-0 border-t border-white/10 px-4 pb-3 pt-2">
-                <GenderField value={gender} onChange={(value) => { setGender(value); setError(null) }} />
+                <GenderField value={gender} onChange={(value) => {
+                  setGender(value)
+                  setError(null)
+                  void fetch('/api/auth/customer/me', {
+                    method: 'PATCH',
+                    credentials: 'include',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify({ gender: value }),
+                  }).catch(() => {})
+                }} />
                 {surface === 'hosted' ? (
                   <form onSubmit={onCheckout} className="mt-2">
                     <button
