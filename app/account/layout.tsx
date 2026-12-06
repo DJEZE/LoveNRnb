@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useClerk, useUser } from '@clerk/nextjs'
-import { type ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 
 type NavItem = { href: string; label: string; exact?: boolean; icon: ReactNode }
 
@@ -43,8 +43,23 @@ function itemClass(active: boolean) {
 
 export default function AccountLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname()
-  const { user } = useUser()
+  const { user, isLoaded, isSignedIn } = useUser()
   const { signOut } = useClerk()
+
+  useEffect(() => {
+    if (!isLoaded) return
+    if (!isSignedIn) {
+      window.location.href = `https://accounts.lovenrnb.com/sign-in?redirect_url=${encodeURIComponent(window.location.href)}`
+    }
+  }, [isLoaded, isSignedIn])
+
+  if (!isLoaded || !isSignedIn) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-zinc-950">
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-zinc-700 border-t-[#CC0000]" />
+      </div>
+    )
+  }
 
   const handleSignOut = () => signOut({ redirectUrl: '/' })
 

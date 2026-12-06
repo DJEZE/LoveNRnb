@@ -1,8 +1,7 @@
-import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
+import { clerkMiddleware } from '@clerk/nextjs/server'
 import { type NextFetchEvent, type NextRequest, NextResponse } from 'next/server'
 import { verifyAdminJWT, ADMIN_JWT_COOKIE } from '@/lib/admin/jwt'
 
-const isAccountRoute = createRouteMatcher(['/account/:path*'])
 
 async function adminMiddleware(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl
@@ -31,13 +30,10 @@ async function adminMiddleware(request: NextRequest): Promise<NextResponse> {
   return redirectToLogin()
 }
 
-// Runs on all non-admin routes — just injects session state for public pages,
-// only blocks on /account/* routes
-const clerkHandler = clerkMiddleware(async (auth, request) => {
-  if (isAccountRoute(request)) {
-    await auth.protect()
-  }
-})
+// Runs on all non-admin routes — injects session state so Clerk JS can
+// complete the cross-domain handshake. Account protection is handled
+// client-side in the account layout to avoid handshake race conditions.
+const clerkHandler = clerkMiddleware()
 
 export default async function middleware(request: NextRequest, event: NextFetchEvent) {
   if (request.nextUrl.pathname.startsWith('/admin')) {
