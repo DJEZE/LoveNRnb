@@ -1,6 +1,3 @@
-'use client'
-
-import { motion } from 'framer-motion'
 import Image from 'next/image'
 
 export function BrandHero() {
@@ -48,11 +45,9 @@ export function BrandHero() {
       <div className="relative z-20 flex flex-col items-center justify-center flex-1 text-center px-6 pt-32 pb-16">
 
         {/* Logo */}
-        <motion.div
+        <div
           className="mb-12 lg:mb-16"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+          style={{ animation: 'heroFadeUp 0.7s cubic-bezier(0.16,1,0.3,1) 0.1s both' }}
         >
           <Image
             src="/images/lovenrnb-logo.png"
@@ -62,14 +57,12 @@ export function BrandHero() {
             className="w-[180px] sm:w-[260px] lg:w-[360px] h-auto object-contain"
             priority
           />
-        </motion.div>
+        </div>
 
         {/* Headline */}
-        <motion.div
+        <div
           className="mb-8 lg:mb-10"
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.75, delay: 0.25, ease: [0.16, 1, 0.3, 1] }}
+          style={{ animation: 'heroFadeUp 0.75s cubic-bezier(0.16,1,0.3,1) 0.25s both' }}
         >
           <h1
             className="font-display font-black uppercase text-white leading-none"
@@ -78,24 +71,20 @@ export function BrandHero() {
             The South&apos;s Premier<br />
             <span className="text-gold">R&amp;B Experience.</span>
           </h1>
-        </motion.div>
+        </div>
 
         {/* Subtext */}
-        <motion.p
+        <p
           className="font-body text-base lg:text-lg text-white/50 max-w-2xl leading-relaxed mb-12 lg:mb-14"
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.4 }}
+          style={{ animation: 'heroFadeUp 0.6s ease 0.4s both' }}
         >
           LoveNRnB is where R&amp;B, culture, and unforgettable experiences come together. From Houston to cities across the country, we&apos;re bringing people closer through the music they love.
-        </motion.p>
+        </p>
 
         {/* CTAs */}
-        <motion.div
+        <div
           className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-4 w-full max-w-xs sm:max-w-none"
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.55 }}
+          style={{ animation: 'heroFadeUp 0.6s ease 0.55s both' }}
         >
           <a
             href="#experiences"
@@ -109,7 +98,7 @@ export function BrandHero() {
           >
             Join the Community
           </a>
-        </motion.div>
+        </div>
       </div>
 
       {/* Bottom marquee */}
@@ -122,6 +111,13 @@ export function BrandHero() {
           ])}
         </div>
       </div>
+
+      <style>{`
+        @keyframes heroFadeUp {
+          from { opacity: 0; transform: translateY(20px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
+      `}</style>
     </section>
   )
 }

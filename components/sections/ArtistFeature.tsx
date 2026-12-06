@@ -1,7 +1,4 @@
-'use client'
-
 import Image from 'next/image'
-import { motion } from 'framer-motion'
 
 const ARTISTS = [
   {
@@ -24,26 +21,16 @@ export function ArtistFeature() {
       <div className="w-full h-px bg-white/10" />
 
       <div className="container mx-auto px-6 py-16 lg:py-24">
-        <motion.p
-          className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-10"
-          initial={{ opacity: 0, y: 12 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.5 }}
-        >
+        <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-10">
           LoveNRnB Fest 2026
-        </motion.p>
+        </p>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-1">
-          {ARTISTS.map((artist, i) => (
-            <motion.div
+          {ARTISTS.map((artist) => (
+            <div
               key={artist.name}
               className="relative overflow-hidden group"
               style={{ aspectRatio: '3/4' }}
-              initial={{ opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.7, delay: i * 0.15, ease: [0.16, 1, 0.3, 1] }}
             >
               <Image
                 src={artist.image}
@@ -66,7 +53,7 @@ export function ArtistFeature() {
                   {artist.name}
                 </p>
               </div>
-            </motion.div>
+            </div>
           ))}
         </div>
       </div>
