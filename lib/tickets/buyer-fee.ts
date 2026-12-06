@@ -5,7 +5,7 @@
  */
 export const STRIPE_PERCENT = 0.029
 export const STRIPE_FIXED_DOLLARS = 0.30
-export const PLATFORM_DOLLARS_PER_TICKET = 2.00
+export const PLATFORM_DOLLARS_PER_TICKET = 2.50
 
 const THOUSANDTHS = 1000
 
