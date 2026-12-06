@@ -1,0 +1,41 @@
+{
+  "name": "LoveNRnB",
+  "short_name": "LoveNRnB",
+  "description": "Premium R&B experiences. Buy tickets, view your passes, and stay connected.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "orientation": "portrait-primary",
+  "categories": ["entertainment", "music"],
+  "icons": [
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon-32x32.png",
+      "sizes": "32x32",
+      "type": "image/png"
+    },
+    {
+      "src": "/favicon-16x16.png",
+      "sizes": "16x16",
+      "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "My Tickets",
+      "url": "/account/tickets",
+      "description": "View your tickets and QR codes"
+    },
+    {
+      "name": "Events",
+      "url": "/events",
+      "description": "Browse upcoming events"
+    }
+  ]
+}
