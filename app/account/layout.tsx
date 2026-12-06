@@ -10,8 +10,7 @@ export default async function AccountLayout({ children }: { children: ReactNode 
   if (!userId) {
     const h = await headers()
     const pathname = h.get('x-pathname') ?? '/account'
-    const redirectUrl = encodeURIComponent(`https://www.lovenrnb.com${pathname}`)
-    redirect(`https://accounts.lovenrnb.com/sign-in?redirect_url=${redirectUrl}`)
+    redirect(`/sign-in?redirect_url=${encodeURIComponent(pathname)}`)
   }
 
   const user = await currentUser()

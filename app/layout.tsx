@@ -117,8 +117,8 @@ export default function RootLayout({
 }) {
   return (
     <ClerkProvider
-      signInUrl="https://accounts.lovenrnb.com/sign-in"
-      signUpUrl="https://accounts.lovenrnb.com/sign-up"
+      signInUrl="/sign-in"
+      signUpUrl="/sign-in"
       afterSignOutUrl="/"
       signInFallbackRedirectUrl="/account"
       signUpFallbackRedirectUrl="/account"
