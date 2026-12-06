@@ -1,6 +1,6 @@
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
 import { type NextFetchEvent, type NextRequest, NextResponse } from 'next/server'
-import { verifyAdminJWT, verifySession, ADMIN_JWT_COOKIE } from '@/lib/admin/auth'
+import { verifyAdminJWT, ADMIN_JWT_COOKIE } from '@/lib/admin/jwt'
 
 const isAccountRoute = createRouteMatcher(['/account/:path*'])
 
@@ -27,12 +27,8 @@ async function adminMiddleware(request: NextRequest): Promise<NextResponse> {
     return redirectToLogin(true)
   }
 
-  // Slow path: legacy DB session for users who logged in before JWT was added
-  const sessionToken = request.cookies.get('admin_session')?.value ?? ''
-  if (!sessionToken) return redirectToLogin()
-  const admin = await verifySession(sessionToken).catch(() => null)
-  if (!admin) return redirectToLogin(true)
-  return NextResponse.next()
+  // No JWT — force re-login to get one
+  return redirectToLogin()
 }
 
 // Runs on all non-admin routes — just injects session state for public pages,
