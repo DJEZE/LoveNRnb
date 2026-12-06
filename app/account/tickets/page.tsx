@@ -1,8 +1,5 @@
 import Link from 'next/link'
 import { auth, currentUser } from '@clerk/nextjs/server'
-import { getPrisma } from '@/lib/tickets/db'
-import { loadSigningKeys, signTicketToken } from '@/lib/tickets/qr'
-import { ConfigError } from '@/lib/tickets/config'
 import { formatChicagoDate } from '@/lib/tickets/zoned-time'
 import { TicketCard } from '@/components/account/TicketCard'
 
@@ -34,57 +31,62 @@ function groupByEvent(tickets: Ticket[]): GroupedEvent[] {
   return Array.from(map.values())
 }
 
-async function getTickets(): Promise<Ticket[]> {
-  const { userId } = await auth()
-  if (!userId) return []
-
-  const user = await currentUser()
-  const email = user?.emailAddresses[0]?.emailAddress ?? ''
-
-  const tickets = await getPrisma().ticket.findMany({
-    where: {
-      order: { OR: [{ clerkUserId: userId }, { email }] },
-      status: { in: ['issued', 'checked_in'] },
-    },
-    include: {
-      event: { include: { venue: true } },
-      order: { select: { publicNumber: true } },
-      ticketType: { select: { name: true, admits: true } },
-    },
-    orderBy: { issuedAt: 'desc' },
-    take: 100,
-  })
-
-  let keys: ReturnType<typeof loadSigningKeys> | null = null
-  try { keys = loadSigningKeys() } catch (err) {
-    if (err instanceof ConfigError) keys = null
-  }
-
-  return tickets.map((ticket) => {
-    let signedToken: string | null = null
-    if (keys) {
-      try {
-        signedToken = signTicketToken(
-          { tid: ticket.id, eid: ticket.eventId, v: ticket.tokenVersion, kid: keys.kid },
-          keys,
-        )
-      } catch { signedToken = null }
-    }
-    return {
-      id: ticket.id,
-      orderPublicNumber: ticket.order.publicNumber,
-      eventName: ticket.event.name,
-      eventDate: ticket.event.startsAt?.toISOString() ?? null,
-      ticketTypeName: ticket.ticketType.name,
-      admits: ticket.ticketType.admits,
-      signedToken,
-    }
-  })
-}
-
 export default async function TicketsPage() {
-  const tickets = await getTickets()
-  const groups = groupByEvent(tickets)
+  let groups: GroupedEvent[] = []
+  let errorMsg: string | null = null
+
+  try {
+    const { userId } = await auth()
+    if (userId) {
+      const user = await currentUser()
+      const email = user?.emailAddresses[0]?.emailAddress ?? ''
+
+      // Dynamic import avoids any build-time issues with db/crypto modules
+      const { getPrisma } = await import('@/lib/tickets/db')
+      const tickets = await getPrisma().ticket.findMany({
+        where: {
+          order: { OR: [{ clerkUserId: userId }, { email }] },
+          status: { in: ['issued', 'checked_in'] },
+        },
+        include: {
+          event: true,
+          order: { select: { publicNumber: true } },
+          ticketType: { select: { name: true, admits: true } },
+        },
+        orderBy: { issuedAt: 'desc' },
+        take: 100,
+      })
+
+      // Sign tokens — if keys are unavailable, tokens are null (not an error)
+      let signFn: ((tid: string, eid: string, v: number) => string | null) = () => null
+      try {
+        const { loadSigningKeys, signTicketToken } = await import('@/lib/tickets/qr')
+        const keys = loadSigningKeys()
+        signFn = (tid, eid, v) => {
+          try {
+            return signTicketToken({ tid, eid, v, kid: keys.kid }, keys)
+          } catch {
+            return null
+          }
+        }
+      } catch { /* signing keys not configured — QR codes disabled */ }
+
+      groups = groupByEvent(
+        tickets.map((t) => ({
+          id: t.id,
+          orderPublicNumber: t.order.publicNumber,
+          eventName: t.event.name,
+          eventDate: t.event.startsAt?.toISOString() ?? null,
+          ticketTypeName: t.ticketType.name,
+          admits: t.ticketType.admits,
+          signedToken: signFn(t.id, t.eventId, t.tokenVersion),
+        }))
+      )
+    }
+  } catch (err) {
+    console.error('[tickets page]', err)
+    errorMsg = err instanceof Error ? err.message : 'Unknown error'
+  }
 
   return (
     <div className="px-5 pt-6 pb-10">
@@ -93,7 +95,14 @@ export default async function TicketsPage() {
         <h1 className="font-display font-black uppercase text-3xl text-white leading-tight">My Tickets</h1>
       </div>
 
-      {groups.length === 0 && (
+      {errorMsg && (
+        <div className="bg-zinc-900 border border-red-900/50 rounded-2xl px-5 py-6 max-w-2xl">
+          <p className="font-body text-sm text-red-400 mb-1">Could not load tickets.</p>
+          <p className="font-body text-xs text-zinc-500">{errorMsg}</p>
+        </div>
+      )}
+
+      {!errorMsg && groups.length === 0 && (
         <div className="bg-zinc-900 border border-zinc-800 rounded-2xl px-5 py-10 max-w-2xl text-center">
           <p className="font-display font-black uppercase text-2xl text-white mb-2">No tickets yet</p>
           <p className="font-body text-sm text-zinc-500 mb-6">When you buy tickets they&apos;ll show up here.</p>
@@ -106,7 +115,7 @@ export default async function TicketsPage() {
         </div>
       )}
 
-      {groups.length > 0 && (
+      {!errorMsg && groups.length > 0 && (
         <div className="space-y-8 max-w-2xl">
           {groups.map((group) => {
             const dateLabel = group.eventDate
