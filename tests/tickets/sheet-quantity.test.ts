@@ -53,17 +53,16 @@ test('a bundle quote is ready only when the fee counted every issued ticket', ()
 })
 
 test('the ticket button says Select tickets until one is picked', () => {
-  assert.equal(ticketButtonLabel(0, null, false), 'Select tickets')
-  assert.equal(ticketButtonLabel(0, '$35.33', false), 'Select tickets')
-  assert.equal(ticketButtonLabel(2, null, true), 'Pricing…')
-  assert.equal(ticketButtonLabel(2, '$35.33', false), 'Continue · $35.33')
+  assert.equal(ticketButtonLabel(0, null), 'Select tickets')
+  assert.equal(ticketButtonLabel(0, '$35.33'), 'Select tickets')
+  assert.equal(ticketButtonLabel(2, null), 'Continue')
+  assert.equal(ticketButtonLabel(2, '$35.33'), 'Continue · $35.33')
 })
 
-test('continue waits for a ticket, the terms, and a finished quote', () => {
-  assert.equal(continueBlockReason({ tickets: 0, agreed: false, quoteReady: false }), 'Select a ticket to continue.')
-  assert.equal(continueBlockReason({ tickets: 2, agreed: false, quoteReady: true }), 'Agree to the terms to continue.')
-  assert.equal(continueBlockReason({ tickets: 2, agreed: true, quoteReady: false }), 'Still pricing this order.')
-  assert.equal(continueBlockReason({ tickets: 2, agreed: true, quoteReady: true }), null)
+test('continue waits for a ticket and the terms', () => {
+  assert.equal(continueBlockReason({ tickets: 0, agreed: false }), 'Select a ticket to continue.')
+  assert.equal(continueBlockReason({ tickets: 2, agreed: false }), 'Agree to the terms to continue.')
+  assert.equal(continueBlockReason({ tickets: 2, agreed: true }), null)
 })
 
 test('every ticket group starts collapsed, including general admission', () => {

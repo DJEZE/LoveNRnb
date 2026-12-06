@@ -78,9 +78,9 @@ export function selectionTotals(lines: SheetLine[]): { faceCents: number; issued
  * A table issues one ticket and the quote counts six guests.
  */
 /** Sticky ticket button. Nothing selected yet reads "Select tickets". */
-export function ticketButtonLabel(tickets: number, totalLabel: string | null, quoting: boolean): string {
+export function ticketButtonLabel(tickets: number, totalLabel: string | null): string {
   if (tickets < 1) return 'Select tickets'
-  if (!totalLabel || quoting) return 'Pricing…'
+  if (!totalLabel) return 'Continue'
   return `Continue · ${totalLabel}`
 }
 
@@ -88,11 +88,9 @@ export function ticketButtonLabel(tickets: number, totalLabel: string | null, qu
 export function continueBlockReason(input: {
   tickets: number
   agreed: boolean
-  quoteReady: boolean
 }): string | null {
   if (input.tickets < 1) return 'Select a ticket to continue.'
   if (!input.agreed) return 'Agree to the terms to continue.'
-  if (!input.quoteReady) return 'Still pricing this order.'
   return null
 }
 

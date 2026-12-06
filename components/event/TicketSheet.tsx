@@ -367,17 +367,20 @@ export function TicketSheet({
     }
   }
 
+  const localQuote = totals.issuedTickets > 0 && totals.feeUnits > 0
+    ? buyerFeeQuote(totals.faceCents, totals.feeUnits)
+    : null
+  const localTotalLabel = localQuote ? formatCents(localQuote.totalCents, currency) : null
+
   const canContinue = continueBlockReason({
     tickets: totals.issuedTickets,
     agreed,
-    quoteReady,
   }) === null
 
   function tryContinue() {
     const reason = continueBlockReason({
       tickets: totals.issuedTickets,
       agreed,
-      quoteReady,
     })
     if (reason) {
       setContinueHint(reason)
@@ -722,7 +725,6 @@ export function TicketSheet({
                   ) : null}
 
                   {error ? <p className="mt-2 font-body text-sm text-gold" role="alert">{error}</p> : null}
-                  {surface === 'pricing' ? <p className="mt-3 font-body text-sm text-white/50">Pricing…</p> : null}
 
                   <div className="mt-3 flex justify-between gap-3 font-body text-base font-semibold text-white">
                     <span>Total due</span>
@@ -785,11 +787,7 @@ export function TicketSheet({
                   onClick={tryContinue}
                   className={`h-12 w-full rounded-full bg-[#CC0000] font-body text-base font-semibold text-white ${canContinue ? '' : 'opacity-40'}`}
                 >
-                  {ticketButtonLabel(
-                    totals.issuedTickets,
-                    quoteReady && quote ? formatCents(quote.totalCents, quote.currency) : null,
-                    quoting,
-                  )}
+                  {ticketButtonLabel(totals.issuedTickets, localTotalLabel)}
                 </button>
               </div>
             ) : null}
