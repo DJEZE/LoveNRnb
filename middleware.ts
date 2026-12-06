@@ -30,10 +30,13 @@ async function adminMiddleware(request: NextRequest): Promise<NextResponse> {
   return redirectToLogin()
 }
 
-// Runs on all non-admin routes — injects session state so Clerk JS can
-// complete the cross-domain handshake. Account protection is handled
-// client-side in the account layout to avoid handshake race conditions.
-const clerkHandler = clerkMiddleware()
+// Inject pathname as request header so server components can read it
+// for constructing redirect URLs without needing client-side window.location
+const clerkHandler = clerkMiddleware(async (_auth, request) => {
+  const reqHeaders = new Headers(request.headers)
+  reqHeaders.set('x-pathname', request.nextUrl.pathname)
+  return NextResponse.next({ request: { headers: reqHeaders } })
+})
 
 export default async function middleware(request: NextRequest, event: NextFetchEvent) {
   if (request.nextUrl.pathname.startsWith('/admin')) {

@@ -76,7 +76,7 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
     }
   }, [mobileOpen])
 
-  const { isSignedIn, isLoaded } = useUser()
+  const { isSignedIn } = useUser()
   const pathname = usePathname()
 
   const scrollTo = (href: string) => {
@@ -140,7 +140,7 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
 
             {/* Desktop CTA */}
             <div className="hidden md:flex items-center gap-3">
-              {isLoaded && isSignedIn ? (
+              {isSignedIn ? (
                 <>
                   <Link
                     href="/account/tickets"
@@ -254,7 +254,7 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
           >
             Join the Community
           </a>
-          {isLoaded && isSignedIn ? (
+          {isSignedIn ? (
             <div className="flex flex-col items-center gap-4">
               <Link
                 href="/account/tickets"
