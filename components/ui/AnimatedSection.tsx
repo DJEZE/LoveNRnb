@@ -49,7 +49,6 @@ export function AnimatedSection({
   )
 }
 
-// Stagger container for child animations
 interface StaggerContainerProps {
   children: ReactNode
   className?: string

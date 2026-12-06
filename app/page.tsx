@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { Navigation } from '@/components/Navigation'
 import { BrandHero } from '@/components/sections/BrandHero'
 import { Experiences } from '@/components/sections/Experiences'
@@ -13,9 +14,13 @@ export default function HomePage() {
     <main className="relative bg-black">
       <Navigation />
       <BrandHero />
-      <ArtistFeature />
+      {/* Upcoming events first */}
       <Experiences />
-      <FeaturedMerch />
+      <ArtistFeature />
+      {/* Suspense so Stripe API fetch never blocks page render */}
+      <Suspense fallback={null}>
+        <FeaturedMerch />
+      </Suspense>
       <EmailCapture />
       <Sponsors sponsors={SPONSORS.filter((s) => s.id === 'spon-002' || s.id === 'spon-003')} />
       <Footer />
