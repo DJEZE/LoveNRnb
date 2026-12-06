@@ -35,8 +35,11 @@ export default async function TicketsPage() {
   let groups: GroupedEvent[] = []
   let errorMsg: string | null = null
 
+  console.error('[tickets] page render start')
+
   try {
     const { userId } = await auth()
+    console.error('[tickets] auth userId:', userId ? 'found' : 'null')
     if (userId) {
       const user = await currentUser()
       const email = user?.emailAddresses[0]?.emailAddress ?? ''
@@ -84,9 +87,11 @@ export default async function TicketsPage() {
       )
     }
   } catch (err) {
-    console.error('[tickets page]', err)
-    errorMsg = err instanceof Error ? err.message : 'Unknown error'
+    console.error('[tickets] CAUGHT ERROR:', err)
+    errorMsg = err instanceof Error ? err.message : String(err)
   }
+
+  console.error('[tickets] render: errorMsg=', errorMsg, 'groups=', groups.length)
 
   return (
     <div className="px-5 pt-6 pb-10">
