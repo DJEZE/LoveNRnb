@@ -73,6 +73,11 @@
     -webkit-text-fill-color: transparent;
   }
 
+  @keyframes heroFadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
   /* Rolling Loud style — full-bleed image with dark bottom overlay */
   .artist-overlay {
     background: linear-gradient(
