@@ -117,8 +117,6 @@ export default function RootLayout({
 }) {
   return (
     <ClerkProvider
-      signInUrl="/sign-in"
-      signUpUrl="/sign-in"
       afterSignOutUrl="/"
       signInFallbackRedirectUrl="/account"
       signUpFallbackRedirectUrl="/account"
