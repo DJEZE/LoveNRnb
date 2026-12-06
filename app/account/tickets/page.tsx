@@ -35,11 +35,8 @@ export default async function TicketsPage() {
   let groups: GroupedEvent[] = []
   let errorMsg: string | null = null
 
-  console.error('[tickets] page render start')
-
   try {
     const { userId } = await auth()
-    console.error('[tickets] auth userId:', userId ? 'found' : 'null')
     if (userId) {
       const user = await currentUser()
       const email = user?.emailAddresses[0]?.emailAddress ?? ''
@@ -87,11 +84,8 @@ export default async function TicketsPage() {
       )
     }
   } catch (err) {
-    console.error('[tickets] CAUGHT ERROR:', err)
     errorMsg = err instanceof Error ? err.message : String(err)
   }
-
-  console.error('[tickets] render: errorMsg=', errorMsg, 'groups=', groups.length)
 
   return (
     <div className="px-5 pt-6 pb-10">
@@ -112,7 +106,7 @@ export default async function TicketsPage() {
           <p className="font-display font-black uppercase text-2xl text-white mb-2">No tickets yet</p>
           <p className="font-body text-sm text-zinc-500 mb-6">When you buy tickets they&apos;ll show up here.</p>
           <Link
-            href="/"
+            href="/events"
             className="inline-flex items-center h-10 px-6 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-[#CC0000] hover:bg-red-700 transition-colors"
           >
             Browse Events
