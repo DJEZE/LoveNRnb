@@ -1,6 +1,8 @@
-import { clerkMiddleware } from '@clerk/nextjs/server'
+import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
 import { type NextFetchEvent, type NextRequest, NextResponse } from 'next/server'
 import { verifySession } from '@/lib/admin/auth'
+
+const isAccountRoute = createRouteMatcher(['/account/:path*'])
 
 async function adminMiddleware(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl
@@ -25,8 +27,12 @@ async function adminMiddleware(request: NextRequest): Promise<NextResponse> {
   return NextResponse.next()
 }
 
-const clerkHandler = clerkMiddleware(async (auth) => {
-  await auth.protect()
+// Runs on all non-admin routes — just injects session state for public pages,
+// only blocks on /account/* routes
+const clerkHandler = clerkMiddleware(async (auth, request) => {
+  if (isAccountRoute(request)) {
+    await auth.protect()
+  }
 })
 
 export default async function middleware(request: NextRequest, event: NextFetchEvent) {
@@ -39,7 +45,7 @@ export default async function middleware(request: NextRequest, event: NextFetchE
 export const config = {
   matcher: [
     '/admin/:path*',
-    '/account/:path*',
-    '/api/customer/(.*)',
+    // All pages except Next.js internals and static files — Clerk needs this to inject session state
+    '/((?!_next/static|_next/image|favicon\\.ico|images/).*)',
   ],
 }
