@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import { unstable_cache } from 'next/cache'
 import { formatWhen } from './money'
 import { EVENT_TIME_ZONE } from './zoned-time'
 import { publicVisible } from './visibility'
@@ -283,7 +284,7 @@ function publicGroups(
     .filter((group) => group.tiers.length > 0)
 }
 
-export async function listPublicEvents(now = new Date()): Promise<PublicEvent[]> {
+async function _listPublicEvents(now: Date): Promise<PublicEvent[]> {
   const prisma = getPrisma()
   const events = await prisma.event.findMany({
     where: publicEventWhere,
@@ -300,6 +301,16 @@ export async function listPublicEvents(now = new Date()): Promise<PublicEvent[]>
   ])
   const heldByTier = new Map(holds.map((row) => [row.ticketTypeId, row._sum.admissions ?? 0]))
   return events.map((event) => toPublicEvent(event, heldByTier, now))
+}
+
+const _listPublicEventsCached = unstable_cache(
+  () => _listPublicEvents(new Date()),
+  ['public-events'],
+  { revalidate: 30 },
+)
+
+export function listPublicEvents(now?: Date): Promise<PublicEvent[]> {
+  return now ? _listPublicEvents(now) : _listPublicEventsCached()
 }
 
 async function loadEventBySlug(

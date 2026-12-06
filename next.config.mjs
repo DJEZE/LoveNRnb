@@ -2,7 +2,10 @@
 
 const nextConfig = {
   async redirects() {
-    return [{ source: '/live/charlotte', destination: '/live', permanent: false }]
+    return [
+      { source: '/live/charlotte', destination: '/live', permanent: false },
+      { source: '/buy/:slug', destination: '/e/:slug', permanent: false },
+    ]
   },
   async headers() {
     const privateHeaders = [

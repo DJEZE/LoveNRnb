@@ -7,7 +7,7 @@ import { ConfigError } from '@/lib/tickets/config'
 import { listPublicEvents } from '@/lib/tickets/catalog'
 import { formatCents } from '@/lib/tickets/money'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = 30
 
 export const metadata: Metadata = {
   title: 'Buy tickets',
