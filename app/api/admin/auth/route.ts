@@ -4,8 +4,10 @@ import {
   createSession,
   deleteSession,
   verifySession,
+  signAdminJWT,
   sessionCookieOptions,
   SESSION_COOKIE,
+  ADMIN_JWT_COOKIE,
 } from '@/lib/admin/auth'
 import { getPrisma } from '@/lib/tickets/db'
 
@@ -27,6 +29,7 @@ export async function POST(req: NextRequest) {
       await deleteSession(token)
       const res = NextResponse.json({ ok: true })
       res.cookies.set({ ...sessionCookieOptions('', 0), maxAge: 0 })
+      res.cookies.set({ name: ADMIN_JWT_COOKIE, value: '', maxAge: 0, httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', path: '/' })
       return res
     }
 
@@ -46,9 +49,13 @@ export async function POST(req: NextRequest) {
       if (!valid) {
         return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 })
       }
-      const token = await createSession(user.id)
+      const [token, jwt] = await Promise.all([
+        createSession(user.id),
+        signAdminJWT(user.id, user.role),
+      ])
       const res = NextResponse.json({ ok: true })
       res.cookies.set(sessionCookieOptions(token))
+      res.cookies.set({ name: ADMIN_JWT_COOKIE, value: jwt, httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', path: '/', maxAge: 30 * 24 * 60 * 60 })
       return res
     }
 
