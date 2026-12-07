@@ -1,5 +1,7 @@
 'use client'
 
+import { useStaleBuildReload } from '@/lib/use-stale-build-reload'
+
 export default function AccountError({
   error,
   reset,
@@ -7,6 +9,8 @@ export default function AccountError({
   error: Error & { digest?: string }
   reset: () => void
 }) {
+  useStaleBuildReload(error)
+
   return (
     <div className="px-5 pt-6 pb-10">
       <div className="bg-zinc-900 border border-zinc-800 rounded-2xl px-5 py-10 max-w-2xl text-center">
