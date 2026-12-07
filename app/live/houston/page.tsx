@@ -101,12 +101,10 @@ export default function HoustonPage() {
                     </p>
                     <p className="font-body text-xs text-white/25 uppercase tracking-[0.15em] mb-8">VIP Seating Available · DJ-Led Experience</p>
                     <a
-                      href="https://laylo.com/lovenrnb_/X16P9f"
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      href="/e/lovenrnb-the-valentine-s-experience"
                       className="inline-flex items-center justify-center h-12 px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
                     >
-                      Get Early Access
+                      Get Tickets
                     </a>
                   </div>
 
