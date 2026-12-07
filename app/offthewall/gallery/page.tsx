@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Image from 'next/image'
 import { Navigation } from '@/components/Navigation'
 import { Footer } from '@/components/Footer'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
@@ -7,6 +8,23 @@ export const metadata: Metadata = {
   title: 'OffTheWall Gallery — Nightlife Moments',
   description: 'Photos and videos from OffTheWall events, nightlife experiences, and collaborations.',
 }
+
+const EVENTS = [
+  {
+    id: 'drake-vs-kanye',
+    title: 'Drake vs. Kanye',
+    subtitle: 'The Battle Night',
+    photos: [
+      '/images/offthewall/drake-vs-kanye/img-01.jpg',
+      '/images/offthewall/drake-vs-kanye/img-02.jpg',
+      '/images/offthewall/drake-vs-kanye/img-03.jpg',
+      '/images/offthewall/drake-vs-kanye/img-04.jpg',
+      '/images/offthewall/drake-vs-kanye/img-05.jpg',
+      '/images/offthewall/drake-vs-kanye/img-06.jpg',
+      '/images/offthewall/drake-vs-kanye/img-07.jpg',
+    ],
+  },
+]
 
 export default function OffTheWallGalleryPage() {
   return (
@@ -40,27 +58,48 @@ export default function OffTheWallGalleryPage() {
 
         {/* Gallery */}
         <section className="bg-black">
-          <div className="container mx-auto px-6 py-16 lg:py-24">
-            <AnimatedSection className="max-w-5xl mx-auto">
-              <div className="grid grid-cols-2 lg:grid-cols-3 gap-1 mb-16">
-                {Array.from({ length: 9 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className="relative aspect-square overflow-hidden flex items-center justify-center"
-                    style={{
-                      background: `radial-gradient(ellipse at ${i % 3 === 0 ? '30%' : i % 3 === 1 ? '50%' : '70%'} 50%, rgba(217,70,239,0.1) 0%, #0a0a0a 70%)`,
-                    }}
+          <div className="container mx-auto px-6 py-16 lg:py-24 max-w-6xl">
+            {EVENTS.map((event) => (
+              <AnimatedSection key={event.id} className="mb-20">
+                {/* Event label */}
+                <div className="flex items-baseline gap-4 mb-8">
+                  <h2
+                    className="font-display font-black uppercase text-white leading-none"
+                    style={{ fontSize: 'clamp(1.8rem, 5vw, 3.5rem)', letterSpacing: '-0.03em' }}
                   >
-                    <span
-                      className="font-display font-black uppercase text-white/5 select-none"
-                      style={{ fontSize: 'clamp(3rem, 8vw, 6rem)', letterSpacing: '-0.04em' }}
-                    >
-                      OTW
-                    </span>
-                  </div>
-                ))}
-              </div>
+                    {event.title}
+                  </h2>
+                  <span className="font-body text-xs text-otw uppercase tracking-[0.2em] hidden sm:block">
+                    {event.subtitle}
+                  </span>
+                </div>
 
+                {/* Masonry-style grid */}
+                <div className="columns-2 lg:columns-3 gap-1 space-y-1">
+                  {event.photos.map((src, i) => (
+                    <div
+                      key={i}
+                      className="relative overflow-hidden break-inside-avoid group"
+                      style={{ marginBottom: '4px' }}
+                    >
+                      <Image
+                        src={src}
+                        alt={`${event.title} — photo ${i + 1}`}
+                        width={800}
+                        height={1000}
+                        className="w-full h-auto object-cover transition-transform duration-500 group-hover:scale-105"
+                        sizes="(max-width: 768px) 50vw, 33vw"
+                      />
+                      {/* Hover overlay */}
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                    </div>
+                  ))}
+                </div>
+              </AnimatedSection>
+            ))}
+
+            {/* More coming soon */}
+            <AnimatedSection>
               <div className="text-center py-16 border border-white/10">
                 <p
                   className="font-display font-black uppercase text-white/10 leading-none mb-6"
