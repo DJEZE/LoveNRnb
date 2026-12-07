@@ -182,7 +182,12 @@ export function fakePayments() {
       return { id }
     },
   }
-  return { payments, sessions, refunds, createdIntents }
+  function setIntentStatus(id: string, status: string) {
+    const current = intentsById.get(id)
+    if (!current) throw new Error(`No PaymentIntent ${id}`)
+    current.status = status
+  }
+  return { payments, sessions, refunds, createdIntents, setIntentStatus }
 }
 
 export function capturingSender() {

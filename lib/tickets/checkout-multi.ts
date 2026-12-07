@@ -11,6 +11,7 @@ import { checkoutBuyerMetadata } from './buyer'
 import type { EmailSender } from './email'
 import { brevoSender } from './email'
 import { fulfillFreeHolds } from './fulfill'
+import { freeOrderClientSecret, ticketReturnUrl } from './return-access'
 import { cartIsFreeOnly, discountLineItems, holdLines, priceLines } from './order-pricing'
 import { FREE_TICKET_PROMO_ERROR } from './promo'
 import { loadRedeemablePromo } from './promo-lookup'
@@ -316,7 +317,7 @@ async function openMultiStripeSession(
       await releaseUnstampedHolds(holdIds)
       return free
     }
-    return { ok: true, url: `${siteOrigin()}/buy/success?payment_intent=${encodeURIComponent(free.paymentIntentId)}` }
+    return { ok: true, url: ticketReturnUrl(free.paymentIntentId, freeOrderClientSecret(free.paymentIntentId)) }
   }
   if (charge.totalCents < CARD_MIN_CHARGE_CENTS) {
     await releaseUnstampedHolds(holdIds)

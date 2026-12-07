@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { readClerkUserId } from '@/lib/accounts/session'
 import { ConfigError } from '@/lib/tickets/config'
 import { completeFreePromoOrder } from '@/lib/tickets/free-order'
+import { freeOrderClientSecret } from '@/lib/tickets/return-access'
 import { clientIp } from '@/lib/tickets/rate-limit'
 
 export const runtime = 'nodejs'
@@ -47,6 +48,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       orderId: result.orderId,
       paymentIntentId: result.paymentIntentId,
+      clientSecret: freeOrderClientSecret(result.paymentIntentId),
       amountCents: result.amountCents,
     })
   } catch (error) {
