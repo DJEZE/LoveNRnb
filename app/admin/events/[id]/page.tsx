@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { useParams, useRouter } from 'next/navigation'
+import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { TABLE_GUESTS } from '@/lib/tickets/bundle'
 import { formatCents } from '@/lib/tickets/money'
@@ -17,6 +17,7 @@ import { utcToZonedInput, zonedLocalToUtc } from '@/lib/tickets/zoned-time'
 import { SpotifyTrackField } from '@/components/admin/SpotifyTrackField'
 import { parseSpotifyTrackUrl } from '@/lib/spotify'
 import { publicEventUrl } from '@/lib/tickets/public-url'
+import { PromoCodesPanel } from '@/components/admin/PromoCodesPanel'
 
 type Tier = {
   id: string
@@ -90,12 +91,21 @@ type Event = {
   spotifyTrackUrl?: string | null
 }
 
-type Tab = 'details' | 'tickets' | 'orders' | 'analytics' | 'checkin'
+type Tab = 'details' | 'tickets' | 'orders' | 'analytics' | 'checkin' | 'promos'
 
 export default function AdminEventPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-sm text-zinc-400">Loading…</div>}>
+      <AdminEventScreen />
+    </Suspense>
+  )
+}
+
+function AdminEventScreen() {
   const { id } = useParams() as { id: string }
   const router = useRouter()
-  const [tab, setTab] = useState<Tab>('details')
+  const searchParams = useSearchParams()
+  const [tab, setTab] = useState<Tab>(searchParams.get('tab') === 'promos' ? 'promos' : 'details')
   const [event, setEvent] = useState<Event | null>(null)
   const [orders, setOrders] = useState<Order[]>([])
   const [analytics, setAnalytics] = useState<Analytics | null>(null)
@@ -130,6 +140,7 @@ export default function AdminEventPage() {
   const TABS: { key: Tab; label: string }[] = [
     { key: 'details', label: 'Details' },
     { key: 'tickets', label: 'Tickets' },
+    { key: 'promos', label: 'Promo codes' },
     { key: 'orders', label: 'Orders' },
     { key: 'analytics', label: 'Analytics' },
     { key: 'checkin', label: 'Check-In' },
@@ -193,6 +204,9 @@ export default function AdminEventPage() {
       {tab === 'orders' && <OrdersTab orders={orders} />}
       {tab === 'analytics' && <AnalyticsTab analytics={analytics} />}
       {tab === 'checkin' && <CheckInTab />}
+      {tab === 'promos' && (
+        <PromoCodesPanel eventId={id} timeZone={event.venue?.timezone ?? 'America/Chicago'} />
+      )}
     </div>
   )
 }
