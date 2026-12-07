@@ -36,10 +36,10 @@ export default function OffTheWallPage() {
                 <Image
                   src="/images/offthewall-logo.png"
                   alt="OffTheWall"
-                  width={320}
-                  height={160}
-                  sizes="(max-width: 768px) 240px, 320px"
-                  className="h-24 lg:h-36 w-auto object-contain"
+                  width={560}
+                  height={280}
+                  sizes="(max-width: 768px) 340px, 560px"
+                  className="h-40 lg:h-64 w-auto object-contain"
                   priority
                 />
               </div>
