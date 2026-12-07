@@ -79,6 +79,7 @@ export function PublicEventPage({
     location: locationLine,
     startsAt: new Date(event.startsAt),
     endsAt: event.endsAt ? new Date(event.endsAt) : null,
+    timeZone: event.venue.timezone,
     url: pageUrl,
   })
   const when = `${schedule.date} · ${schedule.time}`
