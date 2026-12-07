@@ -6,6 +6,7 @@ import { formatCents } from '@/lib/tickets/money'
 import type { PublicTier } from '@/lib/tickets/catalog'
 import { GENDER_REQUIRED_ERROR, requireCheckoutGender } from '@/lib/tickets/buyer'
 import { GenderField } from '@/components/tickets/GenderField'
+import { MarketingConsentNotice } from '@/components/legal/MarketingConsentNotice'
 
 type Selection = Record<string, number>
 
@@ -193,13 +194,16 @@ export function BuyForm({ tiers }: { tiers: PublicTier[] }) {
               <p className="font-body text-xs text-white/50 uppercase tracking-widest">Total (all-in)</p>
               <p className="font-display font-black text-2xl text-white">{formatCents(totalCents)}</p>
             </div>
-            <button
-              type="submit"
-              disabled={pending || !requireCheckoutGender(gender).ok}
-              className="h-14 px-8 bg-[#CC0000] text-white font-body text-sm uppercase tracking-widest hover:bg-red-700 transition-colors disabled:opacity-40"
-            >
-              {pending ? 'Opening checkout…' : 'Get tickets'}
-            </button>
+            <div className="max-w-xs">
+              <button
+                type="submit"
+                disabled={pending || !requireCheckoutGender(gender).ok}
+                className="h-14 w-full px-8 bg-[#CC0000] text-white font-body text-sm uppercase tracking-widest hover:bg-red-700 transition-colors disabled:opacity-40"
+              >
+                {pending ? 'Opening checkout…' : 'Get tickets'}
+              </button>
+              <MarketingConsentNotice className="mt-2 text-center" />
+            </div>
           </div>
 
           {error && <p role="alert" className="font-body text-sm text-red-400">{error}</p>}

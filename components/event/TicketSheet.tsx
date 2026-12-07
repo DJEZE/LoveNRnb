@@ -11,6 +11,7 @@ import { feeUnitsPerPurchase, ticketsInBundle } from '@/lib/tickets/bundle'
 import { groupFromLabel, initialCollapsedGroups, publicSheetSections } from '@/lib/tickets/sheet-groups'
 import { continueBlockReason, quoteMatchesIssuedTickets, selectionLines, selectionTotals, stepBundleTickets, ticketButtonLabel } from '@/lib/tickets/sheet-quantity'
 import { GenderField } from '@/components/tickets/GenderField'
+import { MarketingConsentNotice } from '@/components/legal/MarketingConsentNotice'
 import { formatCents } from '@/lib/tickets/money'
 import { tierSaleLabel, tierSaleState } from '@/lib/tickets/offer'
 import { centsToDollars } from '@/lib/meta/events'
@@ -805,6 +806,7 @@ export function TicketSheet({
                     >
                       {pending ? 'Paying…' : `Pay ${quote ? formatCents(quote.totalCents, quote.currency) : ''}`}
                     </button>
+                    <MarketingConsentNotice className="mt-2 text-center" />
                   </form>
                 ) : (
                   <div ref={setPayDock} className="mt-2" />

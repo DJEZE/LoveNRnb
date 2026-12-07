@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
-const EFFECTIVE_DATE = 'December 4, 2026'
+const LAST_UPDATED = 'December 6, 2026'
 
 export default function TermsPage() {
   return (
@@ -17,7 +17,7 @@ export default function TermsPage() {
         <div className="max-w-2xl mx-auto px-6">
           <p className="text-gold font-body text-2xs uppercase tracking-widest mb-3">LoveNRnB</p>
           <h1 className="font-display font-black text-white text-4xl uppercase mb-2">Terms &amp; Conditions</h1>
-          <p className="text-zinc-500 text-sm mb-10">Effective {EFFECTIVE_DATE}</p>
+          <p className="text-zinc-500 text-sm mb-10">Last updated: {LAST_UPDATED}</p>
 
           <div className="prose prose-invert prose-sm max-w-none space-y-8 text-zinc-300 leading-relaxed">
 
@@ -56,9 +56,11 @@ export default function TermsPage() {
               <p>Attendance at LoveNRnB events is at your own risk. LoveNRnB, its organizers, staff, and venue partners are not liable for any loss, injury, or damage sustained at any event. By attending, you release LoveNRnB from any such claims to the fullest extent permitted by law.</p>
             </section>
 
-            <section>
-              <h2 className="text-white font-semibold text-base mb-2">8. Communications Opt-In</h2>
-              <p>By purchasing a ticket, you agree to receive email and text (SMS) communications from LoveNRnB and Fifty Hospitality LLC regarding future events, updates, and promotions. Message and data rates may apply. You may opt out at any time by replying STOP to any text message or clicking unsubscribe in any email.</p>
+            <section id="marketing-emails-and-text-messages" className="scroll-mt-28">
+              <h2 className="text-white font-semibold text-base mb-2">8. Marketing Emails and Text Messages</h2>
+              <p>By creating an account or buying tickets, you agree to receive recurring marketing emails and autodialed marketing text messages from LoveNRnB / Fifty Hospitality about events, presales, and offers at the email address and mobile number you provide.</p>
+              <p className="mt-3">Consent is not a condition of purchase. Message frequency varies. Msg &amp; data rates may apply. Reply STOP to opt out of texts, or HELP for help. Every marketing email has an unsubscribe link. You can also opt out in your account settings or by emailing <a href="mailto:eze@lovenrnb.com" className="text-white underline">eze@lovenrnb.com</a>.</p>
+              <p className="mt-3">Carriers are not liable for delayed or undelivered messages. Read our <a href="/privacy" className="text-white underline">Privacy Policy</a> for how we use your information.</p>
             </section>
 
             <section>
