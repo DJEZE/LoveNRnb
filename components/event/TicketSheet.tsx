@@ -735,7 +735,7 @@ export function TicketSheet({
 
                   {error ? <p className="mt-2 font-body text-sm text-gold" role="alert">{error}</p> : null}
 
-                  <div className="mt-3 flex justify-between gap-3 font-body text-base font-semibold text-white">
+                  <div data-testid="total-due" className="mt-3 flex justify-between gap-3 font-body text-base font-semibold text-white">
                     <span>Total due</span>
                     <span className="tabular-nums">
                       {(quote ?? localQuote)

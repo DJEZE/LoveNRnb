@@ -40,7 +40,7 @@ export function unitFromCents(tier: FeeTier): number {
   return Math.round(tierFeeQuote(tier).totalCents / issued)
 }
 
-/** Sheet row: "$167.15 incl. $17.15 fees" for one purchase. */
+/** Sheet row: "$170.24 incl. $20.24 fees" for one purchase. */
 export function tierFeeLabel(tier: FeeTier): string {
   const quote = tierFeeQuote(tier)
   const currency = tier.currency ?? 'usd'

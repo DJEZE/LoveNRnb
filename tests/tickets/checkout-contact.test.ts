@@ -215,9 +215,8 @@ test('Apple Pay is asked for an email and a phone number', () => {
 test('confirmPayment and redirect methods wait for name, email, phone, and gender', () => {
   assert.deepEqual(CHECKOUT_SECTION_ORDER, [
     'order-summary',
+    'payment',
     'buyer-fields',
-    'attendee-questions',
-    'payment-method',
     'total-due',
     'pay',
   ])
@@ -281,10 +280,9 @@ test('confirmPayment and redirect methods wait for name, email, phone, and gende
   const checkout = sheet.slice(sheet.indexOf('data-testid="checkout-step"'))
   const markers = [
     'data-testid="order-summary"',
-    '<BuyerFields',
-    'data-testid="attendee-questions"',
     '<EmbeddedCheckout',
     'data-testid="payment-method"',
+    '<BuyerFields',
     'data-testid="total-due"',
     'data-testid="pay-total"',
   ]
@@ -294,9 +292,9 @@ test('confirmPayment and redirect methods wait for name, email, phone, and gende
     assert.ok(next > at, `${marker} is out of checkout order`)
     at = next
   }
-  const payBar = checkout.slice(checkout.indexOf("step === 'checkout'"))
-  assert.equal(payBar.includes('<GenderField'), false)
-  assert.equal(checkout.includes("payMode !== 'wallet'"), false)
+  const payBar = checkout.slice(checkout.lastIndexOf("step === 'checkout'"))
+  assert.equal(payBar.includes('<GenderField'), true)
+  assert.equal(checkout.includes("payMode !== 'wallet'"), true)
 })
 
 test('a wallet can collect blank contact fields, and a typed field still has to be valid', () => {

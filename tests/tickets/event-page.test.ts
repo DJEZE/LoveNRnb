@@ -34,9 +34,9 @@ test('the from price is one ticket of the cheapest public tier, plus the service
   assert.equal(from?.allInCents, 2500)
   assert.equal(from?.currency, 'usd')
   const charged = buyerFeeQuote(from?.allInCents ?? 0, 1)
-  assert.equal(charged.totalCents, 2812)
-  assert.equal(charged.feeCents, 312)
-  assert.equal(buyOffer({ salesMode: 'onsale', tiers: sampleTiers, fromCents: charged.totalCents }).label, 'Buy tickets from $28.12')
+  assert.equal(charged.totalCents, 2863)
+  assert.equal(charged.feeCents, 363)
+  assert.equal(buyOffer({ salesMode: 'onsale', tiers: sampleTiers, fromCents: charged.totalCents }).label, 'Buy tickets from $28.63')
   assert.equal(lowestAllIn([]), null)
   assert.equal(buyOffer({ salesMode: 'onsale', tiers: [], fromCents: null }).label, 'Not on sale')
 })
@@ -119,23 +119,23 @@ test('the from price is the lowest per-person all-in, including a two-ticket bun
   const general = { priceCents: 2000, currency: 'usd', onSale: true, selectable: 8, visibility: 'public', kind: 'ga', admits: 1, bundleSize: 1, reason: null, requiresAccessCode: false }
   const bogo = { priceCents: 3000, currency: 'usd', onSale: true, selectable: 8, visibility: 'public', kind: 'ga', admits: 2, bundleSize: 2, reason: null, requiresAccessCode: false }
   const single = buyerFeeQuote(allInBreakdown(2000).allInCents, 1)
-  assert.equal(single.totalCents, 2297)
+  assert.equal(single.totalCents, 2348)
   assert.equal(publicFromCents([...ignored, general]), single.totalCents)
-  assert.equal(buyOffer({ salesMode: 'onsale', tiers: [general], fromCents: single.totalCents }).label, 'Buy tickets from $22.97')
+  assert.equal(buyOffer({ salesMode: 'onsale', tiers: [general], fromCents: single.totalCents }).label, 'Buy tickets from $23.48')
 
   const bundle = buyerFeeQuote(allInBreakdown(3000).allInCents, 2)
   const perPerson = Math.round(bundle.totalCents / 2)
-  assert.equal(bundle.totalCents, 3533)
-  assert.equal(perPerson, 1767)
+  assert.equal(bundle.totalCents, 3635)
+  assert.equal(perPerson, 1818)
   assert.ok(perPerson < single.totalCents)
   const mixed = [...ignored, general, bogo]
   assert.equal(publicFromCents(mixed), perPerson)
-  assert.equal(buyOffer({ salesMode: 'onsale', tiers: mixed, fromCents: perPerson }).label, 'Buy tickets from $17.67')
+  assert.equal(buyOffer({ salesMode: 'onsale', tiers: mixed, fromCents: perPerson }).label, 'Buy tickets from $18.18')
   assert.equal(publicFromCents([]), null)
 
   const table = { priceCents: 15000, currency: 'usd', onSale: true, selectable: 4, visibility: 'public', kind: 'vip', admits: 1, bundleSize: 1, isTable: true, reason: null, requiresAccessCode: false }
   const tableQuote = buyerFeeQuote(15000, 6)
-  assert.equal(tableQuote.totalCents, 16715)
+  assert.equal(tableQuote.totalCents, 17024)
   assert.equal(publicFromCents([table]), tableQuote.totalCents)
   assert.equal(publicFromCents([table, general]), single.totalCents)
 })

@@ -3,6 +3,7 @@ import Image from 'next/image'
 import { Navigation } from '@/components/Navigation'
 import { Footer } from '@/components/Footer'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
+import { AllInTicketLink } from '@/components/tickets/AllInTicketLink'
 
 export const metadata: Metadata = {
   title: 'Events — LoveNRnB',
@@ -80,13 +81,11 @@ export default function EventsPage() {
                     <p className="font-body text-xs text-white/30 uppercase tracking-[0.15em] mb-8">
                       VIP Seating Available · DJ-Led Experience
                     </p>
-                    <a
+                    <AllInTicketLink
                       href="/e/lovenrnb-the-valentine-s-experience"
                       className="inline-flex items-center justify-center px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
                       style={{ height: '52px' }}
-                    >
-                      Get Tickets
-                    </a>
+                    />
                   </div>
                 </div>
               </AnimatedSection>

@@ -44,8 +44,8 @@ test('a bundle quote is ready only when the fee counted every issued ticket', ()
   assert.equal(lines[0]?.faceCents, 3000)
   const totals = selectionTotals(lines)
   const quote = buyerFeeQuote(3000, 2)
-  assert.equal(quote.feeCents, 533)
-  assert.equal(quote.totalCents, 3533)
+  assert.equal(quote.feeCents, 635)
+  assert.equal(quote.totalCents, 3635)
   assert.equal(quoteMatchesIssuedTickets(quote, totals, false), true)
   assert.equal(quote.ticketCount === lines[0]?.bundleQuantity, false)
   assert.equal(quoteMatchesIssuedTickets({ subtotalCents: 3000, ticketCount: 1 }, totals, false), false)
@@ -108,11 +108,11 @@ test('a closed group header uses the cheapest per-person all-in', () => {
   const bogo = { ...onSale, priceCents: 3000, admits: 2, bundleSize: 2, kind: 'group_bundle' }
   const couples = { ...onSale, priceCents: 3500, admits: 2, bundleSize: 2, kind: 'group_bundle' }
   const soldOut = { ...bogo, onSale: false, selectable: 0 }
-  assert.equal(groupFromLabel([general]), 'from $22.97')
-  assert.equal(groupFromLabel([bogo, couples]), 'from $17.67')
+  assert.equal(groupFromLabel([general]), 'from $23.48')
+  assert.equal(groupFromLabel([bogo, couples]), 'from $18.18')
   assert.equal(groupFromLabel([soldOut]), null)
   const table = { ...onSale, priceCents: 15000, admits: 1, bundleSize: 1, isTable: true, kind: 'vip' }
-  assert.equal(groupFromLabel([table]), 'from $167.15')
+  assert.equal(groupFromLabel([table]), 'from $170.24')
 })
 
 test('typed checkout fields win over the wallet sheet', () => {

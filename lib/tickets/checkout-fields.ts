@@ -5,12 +5,11 @@ import {
   type CheckoutBuyer,
 } from './buyer'
 
-/** Top to bottom on the live checkout step. Pay stays pinned under Total due. */
+/** Top to bottom on the live checkout step. Gender and pay stay pinned under total due. */
 export const CHECKOUT_SECTION_ORDER = [
   'order-summary',
+  'payment',
   'buyer-fields',
-  'attendee-questions',
-  'payment-method',
   'total-due',
   'pay',
 ] as const

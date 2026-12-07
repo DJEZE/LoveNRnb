@@ -41,7 +41,7 @@ export type SheetLine = {
   /** Whole bundles. This is the quantity the quote and checkout APIs accept. */
   bundleQuantity: number
   faceCents: number
-  /** $2 units. Bundles use tickets issued. A table uses six guests per table. */
+  /** $2.50 units. Bundles use tickets issued. A table uses six guests per table. */
   feeUnits: number
 }
 

@@ -1,7 +1,26 @@
 /**
  * What the buyer pays on top of the ticket prices.
- * Stripe takes 2.9% + $0.30 of the whole charge. The rest of the fee is $2.00 per ticket.
- * Change these three numbers here. Checkout, the quote, and the stored order all read them.
+ *
+ * Stripe takes 2.9% + $0.30 of the whole charge. After that, $2.50 stays
+ * with the platform for each fee unit. One fee unit is one ticket, one seat
+ * in a bundle, or one of the six guests at a VIP table.
+ *
+ * The order is priced once, not once per ticket:
+ *   total = nearest cent of (face + 2.50 * units + 0.30) / (1 - 0.029)
+ *   fee   = total - face
+ *
+ * `face` is the ticket subtotal after any promo. A promo comes off the face
+ * first, then this function grosses up whatever is left. The $0.30 is once
+ * per order, and the total is rounded once per order. Two $20 tickets are
+ * not two times the one-ticket total.
+ *
+ * Checkout, the quote route, the PaymentIntent amount, the webhook amount
+ * check, the stored order, the receipt, and the public all-in price all call
+ * this. Change the three numbers here.
+ *
+ * Rounding is half up, in integer cents. The rate is 29/1000, so the divisor
+ * 971 is odd and no order lands on an exact half cent. The previous formula
+ * ceiled this same per-order total, which is why a $20 ticket was $23.49.
  */
 export const STRIPE_PERCENT = 0.029
 export const STRIPE_FIXED_DOLLARS = 0.30
@@ -17,7 +36,7 @@ export type BuyerFeeQuote = {
 }
 
 /**
- * ticketCount is the number of $2 fee units, not always the number of QR codes.
+ * ticketCount is the number of $2.50 fee units, not always the number of QR codes.
  * Pass tickets issued for a normal tier or a bundle. Pass 6 per table.
  */
 export function buyerFeeQuote(subtotalCents: number, ticketCount: number): BuyerFeeQuote {
@@ -42,8 +61,8 @@ export function buyerFeeQuote(subtotalCents: number, ticketCount: number): Buyer
   const fixedCents = Math.round(STRIPE_FIXED_DOLLARS * 100)
   const perTicketCents = Math.round(PLATFORM_DOLLARS_PER_TICKET * 100)
   const numerator = subtotalCents + fixedCents + perTicketCents * ticketCount
-  // ceil(numerator / (1 - rate)) with the rate in thousandths, in integer cents.
-  const totalCents = Math.floor((numerator * THOUSANDTHS + keep - 1) / keep)
+  // Nearest cent of numerator / (1 - rate). + floor(keep/2) is half up.
+  const totalCents = Math.floor((numerator * THOUSANDTHS + Math.floor(keep / 2)) / keep)
   return {
     subtotalCents,
     ticketCount,

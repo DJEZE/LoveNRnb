@@ -3,6 +3,7 @@ import Image from 'next/image'
 import { Navigation } from '@/components/Navigation'
 import { Footer } from '@/components/Footer'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
+import { AllInTicketLink } from '@/components/tickets/AllInTicketLink'
 
 export const metadata: Metadata = {
   title: "LoveNRnB: The Valentine's Experience | February 12, 2027",
@@ -107,12 +108,10 @@ export default function ValentinesPage() {
               </p>
 
               <div className="flex flex-col sm:flex-row gap-4">
-                <a
+                <AllInTicketLink
                   href="/e/lovenrnb-the-valentine-s-experience"
                   className="inline-flex items-center justify-center h-14 px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
-                >
-                  Get Tickets
-                </a>
+                />
                 <a
                   href="/events"
                   className="inline-flex items-center justify-center h-14 px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-gold border border-gold/50 hover:border-gold hover:bg-gold/5 transition-all duration-200"
@@ -292,12 +291,10 @@ export default function ValentinesPage() {
                 <p className="font-body text-base text-white/50 leading-relaxed mb-10">
                   Houston, TX. Tickets available now.
                 </p>
-                <a
+                <AllInTicketLink
                   href="/e/lovenrnb-the-valentine-s-experience"
                   className="inline-flex items-center justify-center h-14 px-14 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
-                >
-                  Get Tickets
-                </a>
+                />
                 <p className="font-body text-2xs text-white/20 mt-6">
                   Tribeca · 2222 Emancipation Ave · Houston, TX · 21+
                 </p>

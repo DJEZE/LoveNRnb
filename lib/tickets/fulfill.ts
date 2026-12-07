@@ -15,31 +15,40 @@ import type { PrismaClient } from '@prisma/client'
 type FulfillKind = 'unpaid' | 'ignored' | 'issued' | 'oversell'
 
 async function fireCapiPurchase(orderId: string, session: { id: string; amount_total: number | null; currency: string | null }): Promise<void> {
-  const prisma = getPrisma()
-  const order = await prisma.order.findUnique({
-    where: { id: orderId },
-    include: {
-      tickets: { take: 1, include: { ticketType: { include: { event: true } } } },
-    },
-  })
-  if (!order) return
-  const event = order.tickets[0]?.ticketType?.event
-  if (!event) return
-  void sendCapiPurchase({
-    orderId: order.publicNumber ?? orderId,
-    eventName: event.name,
-    eventSlug: event.slug,
-    contentIds: [event.id],
-    value: (session.amount_total ?? 0) / 100,
-    currency: (session.currency ?? 'usd').toLowerCase(),
-    numItems: order.tickets.length,
-    user: {
-      email: order.email,
-      phone: order.buyerPhone ?? order.phone,
-      firstName: order.buyerFirstName,
-      lastName: order.buyerLastName,
-    },
-  })
+  try {
+    const prisma = getPrisma()
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        tickets: { take: 1, include: { ticketType: { include: { event: true } } } },
+      },
+    })
+    if (!order) return
+    const event = order.tickets[0]?.ticketType?.event
+    if (!event) return
+    void sendCapiPurchase({
+      orderId: order.publicNumber ?? orderId,
+      eventName: event.name,
+      eventSlug: event.slug,
+      contentIds: [event.id],
+      value: (session.amount_total ?? 0) / 100,
+      currency: (session.currency ?? 'usd').toLowerCase(),
+      numItems: order.tickets.length,
+      user: {
+        email: order.email,
+        phone: order.buyerPhone ?? order.phone,
+        firstName: order.buyerFirstName,
+        lastName: order.buyerLastName,
+      },
+    })
+  } catch (error) {
+    console.error(JSON.stringify({
+      level: 'error',
+      msg: 'ticket_capi_purchase_failed',
+      orderId,
+      error: error instanceof Error ? error.message : 'capi failed',
+    }))
+  }
 }
 
 function storedBuyer(session: SessionSnapshot, hold: { buyerEmail: string; buyerName: string; buyerPhone: string | null }): StoredBuyer {
@@ -49,6 +58,9 @@ function storedBuyer(session: SessionSnapshot, hold: { buyerEmail: string; buyer
     holdPhone: hold.buyerPhone,
     metadata: session.metadata,
     stripeName: session.customerName,
+    billingName: session.billing?.name,
+    billingEmail: session.billing?.email,
+    billingPhone: session.billing?.phone,
   })
 }
 
@@ -272,8 +284,8 @@ export async function fulfillPaidSession(
             orderId: order.id,
             orderItemId: item.id,
             ticketTypeId: tier.id,
-            ownerEmail: hold.buyerEmail,
-            ownerName: hold.buyerName,
+            ownerEmail: buyer.email,
+            ownerName: buyer.name || hold.buyerName,
             status: 'issued' as const,
             tokenVersion: 1,
           })),
@@ -451,8 +463,8 @@ export async function fulfillMultiTierSession(
               orderId: order.id,
               orderItemId: item.id,
               ticketTypeId: hold.ticketTypeId,
-              ownerEmail: holds[0].buyerEmail,
-              ownerName: holds[0].buyerName,
+              ownerEmail: buyer.email,
+              ownerName: buyer.name || holds[0].buyerName,
               status: 'issued' as const,
               tokenVersion: 1,
             })),
@@ -548,6 +560,7 @@ async function sessionForPaymentIntent(paymentIntent: PaymentIntentSnapshot): Pr
     payment_intent: paymentIntent.id,
     metadata: paymentIntent.metadata,
     customerName: name || null,
+    billing: paymentIntent.billing,
   }
 }
 

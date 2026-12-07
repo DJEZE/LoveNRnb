@@ -2,7 +2,10 @@
 
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { buyerFeeQuote } from '@/lib/tickets/buyer-fee'
+import { feeUnitsPerPurchase } from '@/lib/tickets/bundle'
 import { formatCents } from '@/lib/tickets/money'
+import { publicFromCents } from '@/lib/tickets/offer'
 import type { PublicTier } from '@/lib/tickets/catalog'
 import { GENDER_REQUIRED_ERROR, requireCheckoutGender } from '@/lib/tickets/buyer'
 import { GenderField } from '@/components/tickets/GenderField'
@@ -31,7 +34,11 @@ export function TicketDrawer({
   const idempotencyKey = useRef<string | null>(null)
 
   const onSaleTiers = tiers.filter((t) => t.onSale && t.visibility === 'public')
-  const totalCents = tiers.reduce((sum, t) => sum + t.priceCents * (quantities[t.id] ?? 0), 0)
+  const selected = tiers.filter((tier) => (quantities[tier.id] ?? 0) > 0)
+  const faceCents = selected.reduce((sum, tier) => sum + tier.priceCents * (quantities[tier.id] ?? 0), 0)
+  const feeUnits = selected.reduce((sum, tier) => sum + feeUnitsPerPurchase(tier) * (quantities[tier.id] ?? 0), 0)
+  const totalCents = faceCents > 0 ? buyerFeeQuote(faceCents, feeUnits).totalCents : 0
+  const fromCents = publicFromCents(tiers) ?? minPriceCents
   const totalItems = Object.values(quantities).reduce((s, v) => s + v, 0)
 
   function setQty(tierId: string, qty: number) {
@@ -97,7 +104,7 @@ export function TicketDrawer({
           className="w-full bg-red-500 hover:bg-red-400 disabled:bg-zinc-700 disabled:text-zinc-500 text-white font-semibold text-base py-4 rounded-full transition-colors disabled:cursor-not-allowed"
         >
           {anyAvailable
-            ? `Buy tickets from ${formatCents(minPriceCents)}`
+            ? `Buy tickets from ${formatCents(fromCents)}`
             : 'Sold out'}
         </button>
       </div>
@@ -157,7 +164,7 @@ export function TicketDrawer({
                         <p className="text-zinc-500 text-xs mt-0.5">{tier.description}</p>
                       )}
                       <p className="text-zinc-400 text-sm mt-0.5">
-                        {formatCents(tier.priceCents, tier.currency)}
+                        {formatCents(buyerFeeQuote(tier.priceCents, feeUnitsPerPurchase(tier)).totalCents, tier.currency)}
                         {tier.admits > 1 ? ` · ${tier.admits} tickets` : ''}
                       </p>
                       {isSoldOut && tier.reason && (

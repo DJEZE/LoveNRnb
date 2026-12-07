@@ -14,12 +14,12 @@ import { publicFromCents, tierFeeLabel } from '../../lib/tickets/offer'
 import { processTicketWebhook } from '../../lib/tickets/webhook'
 import { capturingSender, fakePayments, resetDb, serial } from './helpers'
 
-const ONE_TABLE_FEE = 1715
-const ONE_TABLE_TOTAL = 16715
-const TWO_TABLE_FEE = 3399
-const TWO_TABLE_TOTAL = 33399
+const ONE_TABLE_FEE = 2024
+const ONE_TABLE_TOTAL = 17024
+const TWO_TABLE_FEE = 4016
+const TWO_TABLE_TOTAL = 34016
 
-test('one $150 VIP table is $167.15, and two tables count 12 guests', () => {
+test('one $150 VIP table is $170.24, and two tables count 12 guests', () => {
   assert.equal(TABLE_GUESTS, 6)
   const one = buyerFeeQuote(15000, TABLE_GUESTS)
   assert.equal(one.feeCents, ONE_TABLE_FEE)
@@ -31,7 +31,7 @@ test('one $150 VIP table is $167.15, and two tables count 12 guests', () => {
   const table = { priceCents: 15000, currency: 'usd', isTable: true, admits: 6, bundleSize: 6 }
   assert.equal(ticketsIssuedPerPurchase(table), 1)
   assert.equal(feeUnitsPerPurchase(table), 6)
-  assert.equal(tierFeeLabel(table), '$167.15 incl. $17.15 fees')
+  assert.equal(tierFeeLabel(table), '$170.24 incl. $20.24 fees')
   assert.equal(publicFromCents([{
     ...table,
     onSale: true,

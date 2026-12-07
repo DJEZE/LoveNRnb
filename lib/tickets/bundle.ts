@@ -26,7 +26,7 @@ export function ticketsIssuedPerPurchase(tier: TierSize): number {
 }
 
 /**
- * $2 fee units for one purchase.
+ * $2.50 fee units for one purchase.
  * Bundles use tickets issued. A table uses TABLE_GUESTS and still issues one ticket.
  */
 export function feeUnitsPerPurchase(tier: TierSize): number {

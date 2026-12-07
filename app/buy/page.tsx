@@ -6,6 +6,7 @@ import { SampleBanner } from '@/components/tickets/SampleBanner'
 import { ConfigError } from '@/lib/tickets/config'
 import { listPublicEvents } from '@/lib/tickets/catalog'
 import { formatCents } from '@/lib/tickets/money'
+import { tierFeeQuote } from '@/lib/tickets/offer'
 
 export const revalidate = 30
 
@@ -43,7 +44,7 @@ export default async function BuyIndexPage() {
                       <ul className="font-body text-sm space-y-1">
                         {event.tiers.map((tier) => (
                           <li key={tier.id}>
-                            {tier.name}: {formatCents(tier.priceCents, tier.currency)} all-in
+                            {tier.name}: {formatCents(tierFeeQuote(tier).totalCents, tier.currency)} all-in
                             {tier.onSale ? ` · ${tier.remaining} left` : tier.reason ? ` · ${tier.reason}` : ''}
                           </li>
                         ))}

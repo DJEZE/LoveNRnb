@@ -185,7 +185,7 @@ test('mangled signing keys still verify, and garbage keys throw ConfigError', as
     await assert.rejects(
       () => passPage({ params: Promise.resolve({ token: 'badtoken' }) }),
       (error: unknown) => {
-        assert.equal((error as { digest?: string }).digest, 'NEXT_NOT_FOUND')
+        assert.equal((error as { digest?: string }).digest, 'NEXT_HTTP_ERROR_FALLBACK;404')
         return true
       },
     )

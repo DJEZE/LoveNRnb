@@ -2,6 +2,8 @@
 
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { buyerFeeQuote } from '@/lib/tickets/buyer-fee'
+import { feeUnitsPerPurchase } from '@/lib/tickets/bundle'
 import { formatCents } from '@/lib/tickets/money'
 import type { PublicTier } from '@/lib/tickets/catalog'
 import { GENDER_REQUIRED_ERROR, requireCheckoutGender } from '@/lib/tickets/buyer'
@@ -21,10 +23,10 @@ export function BuyForm({ tiers }: { tiers: PublicTier[] }) {
   const idempotencyKey = useRef<string | null>(null)
 
   const onSaleTiers = tiers.filter((t) => t.onSale)
-  const totalCents = tiers.reduce((sum, tier) => {
-    const qty = quantities[tier.id] ?? 0
-    return sum + tier.priceCents * qty
-  }, 0)
+  const selected = tiers.filter((tier) => (quantities[tier.id] ?? 0) > 0)
+  const faceCents = selected.reduce((sum, tier) => sum + tier.priceCents * (quantities[tier.id] ?? 0), 0)
+  const feeUnits = selected.reduce((sum, tier) => sum + feeUnitsPerPurchase(tier) * (quantities[tier.id] ?? 0), 0)
+  const totalCents = faceCents > 0 ? buyerFeeQuote(faceCents, feeUnits).totalCents : 0
   const totalItems = Object.values(quantities).reduce((s, v) => s + v, 0)
 
   function setQty(tierId: string, qty: number) {
@@ -104,7 +106,7 @@ export function BuyForm({ tiers }: { tiers: PublicTier[] }) {
                   <p className="font-body text-xs text-white/60 mt-0.5">{tier.description}</p>
                 )}
                 <p className="font-body text-sm text-white/70 mt-1">
-                  {formatCents(tier.priceCents, tier.currency)} all-in
+                  {formatCents(buyerFeeQuote(tier.priceCents, feeUnitsPerPurchase(tier)).totalCents, tier.currency)} all-in
                   {tier.admits > 1 ? ` · ${tier.admits} tickets` : ''}
                 </p>
                 {!tier.onSale && tier.reason && (

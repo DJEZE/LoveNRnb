@@ -3,6 +3,7 @@ import Image from 'next/image'
 import { Navigation } from '@/components/Navigation'
 import { Footer } from '@/components/Footer'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
+import { AllInTicketLink } from '@/components/tickets/AllInTicketLink'
 
 export const metadata: Metadata = {
   title: 'LoveNRnB Live: Houston, TX — 2027',
@@ -100,12 +101,10 @@ export default function HoustonPage() {
                       SZA, Kehlani, Bryson Tiller, PARTYNEXTDOOR and more. The perfect Valentine&apos;s Weekend experience in Houston.
                     </p>
                     <p className="font-body text-xs text-white/25 uppercase tracking-[0.15em] mb-8">VIP Seating Available · DJ-Led Experience</p>
-                    <a
+                    <AllInTicketLink
                       href="/e/lovenrnb-the-valentine-s-experience"
                       className="inline-flex items-center justify-center h-12 px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
-                    >
-                      Get Tickets
-                    </a>
+                    />
                   </div>
 
                   <div className="space-y-0 border-t border-white/10 self-center">

@@ -14,8 +14,8 @@ import type { PaymentIntentSnapshot } from '../../lib/tickets/stripe-events'
 import { buyer, capturingSender, createTier, fakePayments, paidSession, resetDb, serial } from './helpers'
 
 serial('a bundle fee counts every ticket, and the purchase has to fit', async () => {
-  assert.equal(buyerFeeQuote(10000, 4).totalCents, 11154)
-  assert.equal(buyerFeeQuote(10000, 4).feeCents, 1154)
+  assert.equal(buyerFeeQuote(10000, 4).totalCents, 11359)
+  assert.equal(buyerFeeQuote(10000, 4).feeCents, 1359)
 
   await resetDb()
   const { tier } = await createTier({ cap: 6, admits: 4, priceCents: 10000, maxPerOrder: 2 })
@@ -50,8 +50,8 @@ serial('a $30 2-pack quotes two tickets, charges that total, and cannot oversell
   const quote = await quoteRes.json() as { subtotalCents: number; ticketCount: number; feeCents: number; totalCents: number }
   assert.equal(quote.subtotalCents, 3000)
   assert.equal(quote.ticketCount, 2)
-  assert.equal(quote.feeCents, 533)
-  assert.equal(quote.totalCents, 3533)
+  assert.equal(quote.feeCents, 635)
+  assert.equal(quote.totalCents, 3635)
   assert.deepEqual(quote, { ...buyerFeeQuote(3000, 2), currency: 'usd' })
 
   const payments = fakePayments()
@@ -69,8 +69,8 @@ serial('a $30 2-pack quotes two tickets, charges that total, and cannot oversell
   if (!created.ok) return
   assert.equal(created.amountCents, quote.totalCents)
   assert.equal(payments.createdIntents[0]?.amountCents, quote.totalCents)
-  assert.equal(payments.createdIntents[0]?.metadata.total_cents, '3533')
-  assert.equal(payments.createdIntents[0]?.metadata.fee_cents, '533')
+  assert.equal(payments.createdIntents[0]?.metadata.total_cents, '3635')
+  assert.equal(payments.createdIntents[0]?.metadata.fee_cents, '635')
 
   const hold = await getPrisma().inventoryHold.findFirstOrThrow()
   assert.equal(hold.quantity, 1)
@@ -111,8 +111,8 @@ serial('a $30 2-pack quotes two tickets, charges that total, and cannot oversell
   assert.equal(await getPrisma().ticket.count(), 2)
   assert.equal(await getPrisma().order.count(), 1)
   const order = await getPrisma().order.findFirstOrThrow()
-  assert.equal(order.totalCents, 3533)
-  assert.equal(order.buyerFeeCents, 533)
+  assert.equal(order.totalCents, 3635)
+  assert.equal(order.buyerFeeCents, 635)
   assert.equal(order.faceCents, 3000)
   assert.equal((await getPrisma().ticketType.findUniqueOrThrow({ where: { id: tier.id } })).soldCount, 2)
 
