@@ -159,7 +159,7 @@ export default function HoustonPage() {
                       and a special guest to be announced. This is your first look at what&apos;s coming.
                     </p>
                     <a
-                      href="https://laylo.com/lovenrnb_/X16P9f"
+                      href="https://laylo.com/lovenrnb_/m/sIogWr"
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center justify-center h-12 px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-gold border border-gold/50 hover:border-gold hover:bg-gold/5 transition-all duration-200"
@@ -204,7 +204,7 @@ export default function HoustonPage() {
                 The list hears first and gets first access to tickets for both nights.
               </p>
               <a
-                href="https://laylo.com/lovenrnb_/X16P9f"
+                href="https://laylo.com/lovenrnb_/m/sIogWr"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center h-14 px-14 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
