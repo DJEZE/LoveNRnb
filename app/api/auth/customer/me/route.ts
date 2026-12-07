@@ -89,6 +89,17 @@ export async function PATCH(req: NextRequest) {
     await client.users.updateUserMetadata(profile.clerkUserId, {
       privateMetadata: update,
     })
+    // Mirror profile fields to DB so admin can query them
+    const dbUpdate: { birthday?: Date | null; instagram?: string | null; tiktok?: string | null } = {}
+    if (update.birthday !== undefined) dbUpdate.birthday = update.birthday ? new Date(update.birthday) : null
+    if (update.instagram !== undefined) dbUpdate.instagram = update.instagram || null
+    if (update.tiktok !== undefined) dbUpdate.tiktok = update.tiktok || null
+    if (Object.keys(dbUpdate).length > 0) {
+      await getPrisma().customer.updateMany({
+        where: { clerkUserId: profile.clerkUserId },
+        data: dbUpdate,
+      })
+    }
   }
 
   const marketing: { marketingEmail?: boolean; marketingSms?: boolean } = {}

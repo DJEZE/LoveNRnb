@@ -10,6 +10,9 @@ type CustomerRow = {
   lastName: string
   phone: string
   gender: BuyerGender | null
+  birthday: string | null
+  instagram: string | null
+  tiktok: string | null
   totalSpendCents: number
   orderCount: number
   lastOrderAt: string
@@ -101,6 +104,9 @@ export default function CustomersPage() {
               <th className="px-3 py-3 font-medium">Phone</th>
               <th className="px-3 py-3 font-medium">Email</th>
               <th className="px-3 py-3 font-medium">Gender</th>
+              <th className="px-3 py-3 font-medium">Birthday</th>
+              <th className="px-3 py-3 font-medium">Instagram</th>
+              <th className="px-3 py-3 font-medium">TikTok</th>
               <th className="px-3 py-3 font-medium">
                 <button type="button" onClick={() => setSort((current) => current === 'spend_desc' ? 'spend_asc' : 'spend_desc')} className="uppercase tracking-wider">
                   Total spend {sort === 'spend_desc' ? '↓' : '↑'}
@@ -118,6 +124,9 @@ export default function CustomersPage() {
                 <td className="px-3 py-3 text-zinc-300">{customer.phone || '—'}</td>
                 <td className="px-3 py-3 text-zinc-300">{customer.email}</td>
                 <td className="px-3 py-3 text-zinc-300">{customer.gender ? GENDER_LABELS[customer.gender] : '—'}</td>
+                <td className="px-3 py-3 text-zinc-300">{customer.birthday ? new Date(customer.birthday).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}</td>
+                <td className="px-3 py-3 text-zinc-300">{customer.instagram ? `@${customer.instagram}` : '—'}</td>
+                <td className="px-3 py-3 text-zinc-300">{customer.tiktok ? `@${customer.tiktok}` : '—'}</td>
                 <td className="px-3 py-3 text-white tabular-nums">{formatCents(customer.totalSpendCents)}</td>
                 <td className="px-3 py-3 text-white tabular-nums">{customer.orderCount}</td>
                 <td className="px-3 py-3 text-zinc-300">{new Date(customer.lastOrderAt).toLocaleDateString()}</td>
@@ -125,7 +134,7 @@ export default function CustomersPage() {
             ))}
             {!loading && customers.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-3 py-8 text-center text-zinc-500">No customers yet.</td>
+                <td colSpan={11} className="px-3 py-8 text-center text-zinc-500">No customers yet.</td>
               </tr>
             ) : null}
           </tbody>

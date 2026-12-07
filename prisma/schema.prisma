@@ -392,6 +392,8 @@ model Customer {
   name             String
   phone            String?
   birthday         DateTime?           @db.Date
+  instagram        String?
+  tiktok           String?
   city             String?
   emailVerified    Boolean             @default(false) @map("email_verified")
   stripeCustomerId     String?             @unique @map("stripe_customer_id")

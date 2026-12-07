@@ -23,22 +23,38 @@ export function readCustomerQuery(url: URL): CustomerQuery {
   }
 }
 
+export type CustomerProfile = {
+  email: string
+  birthday: Date | null
+  instagram: string | null
+  tiktok: string | null
+}
+
 export async function loadCustomers(query: CustomerQuery): Promise<{
-  customers: Customer[]
+  customers: (Customer & { birthday: Date | null; instagram: string | null; tiktok: string | null })[]
   events: { id: string; name: string }[]
 }> {
   const prisma = getPrisma()
-  const orders = await prisma.order.findMany({
-    where: {
-      status: { in: ['paid', 'partially_refunded', 'refunded'] },
-      ...(query.eventId ? { eventId: query.eventId } : {}),
-    },
-    include: {
-      refunds: { select: { amountCents: true } },
-      items: { select: { ticketType: { select: { kind: true } } } },
-    },
-    orderBy: { createdAt: 'desc' },
-  })
+  const [orders, profiles] = await Promise.all([
+    prisma.order.findMany({
+      where: {
+        status: { in: ['paid', 'partially_refunded', 'refunded'] },
+        ...(query.eventId ? { eventId: query.eventId } : {}),
+      },
+      include: {
+        refunds: { select: { amountCents: true } },
+        items: { select: { ticketType: { select: { kind: true } } } },
+      },
+      orderBy: { createdAt: 'desc' },
+    }),
+    prisma.customer.findMany({
+      select: { email: true, birthday: true, instagram: true, tiktok: true },
+    }),
+  ])
+
+  const profileMap = new Map<string, CustomerProfile>()
+  for (const p of profiles) profileMap.set(p.email.toLowerCase(), p)
+
   const rows: CustomerOrder[] = orders.map((order) => ({
     email: order.email,
     name: order.name,
@@ -54,7 +70,18 @@ export async function loadCustomers(query: CustomerQuery): Promise<{
     createdAt: order.createdAt,
     kinds: order.items.map((item) => item.ticketType.kind),
   }))
-  const customers = sortCustomers(filterCustomers(aggregateCustomers(rows), query.q), query.sort)
+
+  const base = sortCustomers(filterCustomers(aggregateCustomers(rows), query.q), query.sort)
+  const customers = base.map((c) => {
+    const profile = profileMap.get(c.email.toLowerCase())
+    return {
+      ...c,
+      birthday: profile?.birthday ?? null,
+      instagram: profile?.instagram ?? null,
+      tiktok: profile?.tiktok ?? null,
+    }
+  })
+
   const events = await prisma.event.findMany({
     where: { orders: { some: { status: { in: ['paid', 'partially_refunded', 'refunded'] } } } },
     select: { id: true, name: true },
