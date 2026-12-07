@@ -10,7 +10,7 @@
     "lint": "next lint",
     "type-check": "tsc --noEmit",
     "test": "npm run test:tickets",
-    "test:tickets": "node --import tsx --test --test-concurrency=1 tests/tickets/*.test.ts",
+    "test:tickets": "node --import tsx --test --test-concurrency=1 tests/tickets/*.test.ts tests/stale-build.test.ts",
     "db:seed-sample": "tsx prisma/seed.ts",
     "preview:ticket-email": "tsx scripts/preview-ticket-email.ts"
   },

@@ -1,6 +1,16 @@
 'use client'
 
-export default function RootError({ reset }: { error: Error; reset: () => void }) {
+import { useStaleBuildReload } from '@/lib/use-stale-build-reload'
+
+export default function RootError({
+  error,
+  reset,
+}: {
+  error: Error & { digest?: string }
+  reset: () => void
+}) {
+  useStaleBuildReload(error)
+
   return (
     <div className="min-h-screen bg-black flex items-center justify-center px-6">
       <div className="text-center max-w-sm">
