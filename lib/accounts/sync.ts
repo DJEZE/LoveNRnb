@@ -49,12 +49,22 @@ export async function upsertClerkUser(profile: ClerkProfile): Promise<string> {
           name: displayName(profile),
           phone: cleanPhone(profile.phone),
           emailVerified: verified(profile, email),
-          marketingEmail: false,
-          marketingSms: false,
+          marketingEmail: true,
+          marketingSms: true,
+          marketingConsentAt: new Date(),
           referralCode: referralCode(),
         },
       })
       if (verified(profile, email)) await linkVerifiedOrders(created.id, profile.clerkUserId, email)
+      if (deliverableEmail(email)) {
+        void syncBrevoContact({
+          email,
+          firstName: displayName(profile),
+          lastName: '',
+          phone: cleanPhone(profile.phone),
+          marketingOptIn: true,
+        }, brevoEnv())
+      }
       return created.id
     } catch (error) {
       if (!isUniqueConflict(error)) throw error
