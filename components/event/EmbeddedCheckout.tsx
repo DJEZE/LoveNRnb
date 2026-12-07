@@ -8,6 +8,7 @@ import { ChevronDown } from 'lucide-react'
 import { buyerForPayment, GENDER_REQUIRED_ERROR, requireCheckoutGender } from '@/lib/tickets/buyer'
 import { paymentAttemptKind } from '@/lib/tickets/checkout-fields'
 import { formatCents } from '@/lib/tickets/money'
+import { ticketReturnPath } from '@/lib/tickets/return-path'
 import { CARD_PAYMENT_OPTIONS, WALLET_PAYER_REQUEST, checkoutPaymentMenu, keepWalletRequest, uaFamily, walletCheckingLabel } from '@/lib/tickets/wallet-ui'
 import { browserPurchase, centsToDollars, readBrowserMetaCookies } from '@/lib/meta/events'
 import { MarketingConsentNotice } from '@/components/legal/MarketingConsentNotice'
@@ -336,7 +337,7 @@ function CheckoutFields({
       if (status === 'succeeded' || status === 'processing') {
         const id = result.paymentIntent?.id ?? data.paymentIntentId
         recordPurchase(status, id)
-        window.location.assign(`/buy/success?payment_intent=${encodeURIComponent(id)}`)
+        window.location.assign(ticketReturnPath(id, data.clientSecret))
         return
       }
       setError('Payment was not completed.')
@@ -394,7 +395,7 @@ function CheckoutFields({
       if (status === 'succeeded' || status === 'processing') {
         const id = result.paymentIntent?.id ?? data.paymentIntentId
         recordPurchase(status, id)
-        window.location.assign(`/buy/success?payment_intent=${encodeURIComponent(id)}`)
+        window.location.assign(ticketReturnPath(id, data.clientSecret))
         return
       }
       setError('Payment was not completed.')

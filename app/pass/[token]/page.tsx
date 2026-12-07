@@ -9,6 +9,7 @@ import { decideEntry } from '@/lib/tickets/entry'
 import { getPrisma } from '@/lib/tickets/db'
 import { formatWhen } from '@/lib/tickets/money'
 import { EVENT_TIME_ZONE, formatChicagoDate } from '@/lib/tickets/zoned-time'
+import { TicketPassCard } from '@/components/tickets/TicketPassCard'
 import { googleWalletSaveUrl } from '@/lib/tickets/wallet'
 
 export const dynamic = 'force-dynamic'
@@ -57,63 +58,17 @@ export default async function PassPage({ params }: { params: Promise<{ token: st
         <main className="bg-black min-h-screen pt-20 text-white">
           {ticket.event.isSample && <SampleBanner />}
           <div className="container mx-auto px-6 py-12 max-w-sm">
-            {/* Pass card */}
-            <div className="border border-white/15 overflow-hidden">
-              {/* Header strip */}
-              <div className="bg-[#CC0000] px-5 py-4">
-                <p className="font-body text-xs uppercase tracking-[0.2em] text-white/70 mb-0.5">LoveNRnB</p>
-                <p className="font-display font-black uppercase text-white text-xl leading-tight">{ticket.event.name}</p>
-              </div>
-
-              {/* QR */}
-              <div className="bg-white p-6 flex items-center justify-center">
-                <div
-                  className="w-full max-w-[220px]"
-                  dangerouslySetInnerHTML={{ __html: svg }}
-                />
-              </div>
-
-              {/* Details */}
-              <div className="px-5 py-5 space-y-3">
-                <div className="flex justify-between text-sm">
-                  <span className="text-white/50 font-body">Holder</span>
-                  <span className="text-white font-body">{ticket.ownerName}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-white/50 font-body">Ticket</span>
-                  <span className="text-white font-body">{ticket.ticketType.name}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-white/50 font-body">Date</span>
-                  <span className="text-white font-body">{dateLabel}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-white/50 font-body">Doors</span>
-                  <span className="text-white font-body">{formatWhen(ticket.event.doorsAt, EVENT_TIME_ZONE)}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-white/50 font-body">Venue</span>
-                  <span className="text-white font-body text-right">{ticket.event.venue.name}</span>
-                </div>
-                <div className="pt-1 border-t border-white/10 flex justify-between text-xs">
-                  <span className="text-white/40 font-body">Order</span>
-                  <span className="text-white/60 font-body font-mono">{ticket.order.publicNumber}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Wallet links */}
-            <div className="mt-6 space-y-3">
-              {wallet && (
-                <a
-                  href={wallet}
-                  className="flex items-center justify-center gap-2 w-full border border-white/20 py-3 font-body text-sm text-white hover:bg-white/5 transition-colors"
-                >
-                  Add to Google Wallet
-                </a>
-              )}
-              <p className="text-center font-body text-xs text-white/30">Apple Wallet coming soon</p>
-            </div>
+            <TicketPassCard
+              eventName={ticket.event.name}
+              dateLabel={dateLabel}
+              doorsLabel={formatWhen(ticket.event.doorsAt, EVENT_TIME_ZONE)}
+              venueName={ticket.event.venue.name}
+              holderName={ticket.ownerName}
+              ticketTypeName={ticket.ticketType.name}
+              orderNumber={ticket.order.publicNumber}
+              qrSvg={svg}
+              walletUrl={wallet}
+            />
 
             <p className="mt-8 font-body text-xs text-white/30 text-center">
               Need help? Email{' '}

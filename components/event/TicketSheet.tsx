@@ -16,6 +16,7 @@ import { formatCents } from '@/lib/tickets/money'
 import { tierSaleLabel, tierSaleState } from '@/lib/tickets/offer'
 import { centsToDollars } from '@/lib/meta/events'
 import { trackAddToCart, trackInitiateCheckout } from '@/lib/meta/pixel'
+import { ticketReturnPath } from '@/lib/tickets/return-path'
 
 const EmbeddedCheckout = dynamic(
   () => import('./EmbeddedCheckout').then((mod) => mod.EmbeddedCheckout),
@@ -625,14 +626,14 @@ export function TicketSheet({
           promoCodeId: promoApplied.id,
         }),
       })
-      const data = await res.json().catch(() => ({})) as { error?: string; paymentIntentId?: string }
-      if (!res.ok || !data.paymentIntentId) {
+      const data = await res.json().catch(() => ({})) as { error?: string; paymentIntentId?: string; clientSecret?: string }
+      if (!res.ok || !data.paymentIntentId || !data.clientSecret) {
         if (res.status === 400 || res.status === 409) idempotencyKey.current = null
         setError(data.error ?? 'Could not complete that order.')
         setPending(false)
         return
       }
-      window.location.assign(`/buy/success?payment_intent=${encodeURIComponent(data.paymentIntentId)}`)
+      window.location.assign(ticketReturnPath(data.paymentIntentId, data.clientSecret))
     } catch {
       setError('Could not reach checkout. Try again.')
       setPending(false)
