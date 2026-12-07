@@ -55,7 +55,7 @@ export default async function AdminEventsPage() {
                       <Link href={`/admin/events/${event.id}`} className="text-white hover:text-[#CC0000] font-medium">
                         {event.name}
                       </Link>
-                      <Link href={`/admin/events/${event.id}?tab=promos`} className="mt-1 block text-xs text-zinc-500 hover:text-white">
+                      <Link href={`/admin/events/${event.id}?tab=promos`} className="ml-3 text-xs uppercase tracking-wider text-zinc-500 hover:text-[#CC0000]">
                         Promo codes
                       </Link>
                     </td>

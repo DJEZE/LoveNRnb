@@ -9,6 +9,7 @@ import { POST as postQuote } from '../../app/api/tickets/quote/route'
 import { createSession, hashPassword, SESSION_COOKIE } from '../../lib/admin/auth'
 import { buyerFeeQuote } from '../../lib/tickets/buyer-fee'
 import { getPrisma } from '../../lib/tickets/db'
+import { promoStatus } from '../../lib/tickets/promo'
 import { createTier, resetDb, serial } from './helpers'
 
 function call(url: string, method: string, cookie?: string, body?: unknown) {
@@ -36,12 +37,34 @@ async function adminCookie() {
   return createSession(admin.id)
 }
 
-test('promo code admin routes reject a missing session', async () => {
+test('promo status is off, then expired, then scheduled, then used up', () => {
+  const now = new Date('2026-06-01T00:00:00.000Z')
+  const base = {
+    isActive: true,
+    startsAt: null as Date | null,
+    expiresAt: null as Date | null,
+    maxUses: null as number | null,
+    usedCount: 0,
+  }
+  assert.equal(promoStatus({ ...base, isActive: false, expiresAt: new Date('2020-01-01T00:00:00.000Z') }, now), 'off')
+  assert.equal(promoStatus({ ...base, expiresAt: new Date('2026-05-31T00:00:00.000Z') }, now), 'expired')
+  assert.equal(promoStatus({ ...base, expiresAt: now }, now), 'active')
+  assert.equal(promoStatus({ ...base, startsAt: new Date('2026-07-01T00:00:00.000Z'), maxUses: 1, usedCount: 1 }, now), 'scheduled')
+  assert.equal(promoStatus({ ...base, startsAt: now, maxUses: 1, usedCount: 1 }, now), 'used_up')
+  assert.equal(promoStatus(base, now), 'active')
+})
+
+serial('promo code admin routes reject a missing or bad session', async () => {
+  const bad = 'b'.repeat(64)
   const denied = await Promise.all([
     GET(call('http://localhost/api/admin/promo-codes?eventId=evt', 'GET')),
     POST(call('http://localhost/api/admin/promo-codes', 'POST', undefined, { eventId: 'evt', code: 'SAVE10', discountType: 'percent', discountValue: 10 })),
     PATCH(call('http://localhost/api/admin/promo-codes', 'PATCH', undefined, { id: 'promo', isActive: false })),
     DELETE(call('http://localhost/api/admin/promo-codes?id=promo', 'DELETE')),
+    GET(call('http://localhost/api/admin/promo-codes?eventId=evt', 'GET', bad)),
+    POST(call('http://localhost/api/admin/promo-codes', 'POST', bad, { eventId: 'evt', code: 'SAVE10', discountType: 'percent', discountValue: 10 })),
+    PATCH(call('http://localhost/api/admin/promo-codes', 'PATCH', bad, { id: 'promo', isActive: false })),
+    DELETE(call('http://localhost/api/admin/promo-codes?id=promo', 'DELETE', bad)),
   ])
   for (const res of denied) {
     assert.equal(res.status, 401)
@@ -84,6 +107,7 @@ serial('an admin can create, edit, turn off, and delete an unused promo code', a
     discountValue: 5,
   }))
   assert.equal(duplicate.status, 409)
+  assert.equal(((await duplicate.json()) as { error: string }).error, 'That code already exists for this event.')
 
   const sameCodeOtherEvent = await POST(call('http://localhost/api/admin/promo-codes', 'POST', cookie, {
     eventId: other.event.id,
@@ -131,7 +155,9 @@ serial('an admin can create, edit, turn off, and delete an unused promo code', a
     isActive: true,
   }))
   assert.equal(turnedOn.status, 200)
-  assert.equal(((await turnedOn.json()) as { isActive: boolean }).isActive, true)
+  const turnedOnBody = await turnedOn.json() as { isActive: boolean; discountValue: number }
+  assert.equal(turnedOnBody.isActive, true)
+  assert.equal(turnedOnBody.discountValue, 20)
 
   const removed = await DELETE(call(`http://localhost/api/admin/promo-codes?id=${promo.id}`, 'DELETE', cookie))
   assert.equal(removed.status, 200)
@@ -167,8 +193,8 @@ serial('a used promo code is turned off instead of deleted', async () => {
       name: 'Buyer',
       status: 'paid',
       faceCents: 2000,
-      buyerFeeCents: 349,
-      totalCents: 2349,
+      buyerFeeCents: 0,
+      totalCents: 2000,
       promoCodeId: ordered.id,
     },
   })
@@ -206,9 +232,11 @@ serial('checkout accepts a live code and rejects an expired, inactive, or used-u
 
   const percent = await check('tenoff')
   assert.equal(percent.status, 200)
-  const percentBody = await percent.json() as { code: string; discountCents: number; discountType: string }
+  const percentBody = await percent.json() as { promoCodeId: string; code: string; discountCents: number; discountType: string; discountValue: number }
+  assert.equal(typeof percentBody.promoCodeId, 'string')
   assert.equal(percentBody.code, 'TENOFF')
   assert.equal(percentBody.discountType, 'percent')
+  assert.equal(percentBody.discountValue, 10)
   assert.equal(percentBody.discountCents, 200)
 
   const fixed = await check('FIVEBUCKS')
@@ -219,19 +247,26 @@ serial('checkout accepts a live code and rejects an expired, inactive, or used-u
   assert.equal(capped.status, 200)
   assert.equal(((await capped.json()) as { discountCents: number }).discountCents, 2000)
 
-  assert.equal((await check('OLD')).status, 404)
-  assert.equal((await check('LATER')).status, 404)
-  assert.equal((await check('OFF')).status, 404)
-  assert.equal((await check('MAXED')).status, 409)
-  assert.equal((await check('TENOFF', other.event.id)).status, 404)
+  const expired = await check('OLD')
+  assert.equal(expired.status, 404)
+  assert.equal(((await expired.json()) as { error: string }).error, 'That promo code is not valid for this event.')
+  const later = await check('LATER')
+  assert.equal(later.status, 404)
+  assert.equal(((await later.json()) as { error: string }).error, 'That promo code is not valid for this event.')
+  const inactive = await check('OFF')
+  assert.equal(inactive.status, 404)
+  assert.equal(((await inactive.json()) as { error: string }).error, 'That promo code is not valid for this event.')
+  const maxed = await check('MAXED')
+  assert.equal(maxed.status, 409)
+  assert.equal(((await maxed.json()) as { error: string }).error, 'That promo code has reached its usage limit.')
+  const wrongEvent = await check('TENOFF', other.event.id)
+  assert.equal(wrongEvent.status, 404)
+  assert.equal(((await wrongEvent.json()) as { error: string }).error, 'That promo code is not valid for this event.')
 })
 
 serial('a $20 GA quote with no promo code stays 2349 cents', async () => {
   await resetDb()
   const { event, tier } = await createTier({ priceCents: 2000, cap: 10, status: 'published', confirmation: 'founder_confirmed' })
-  await getPrisma().promoCode.create({
-    data: { eventId: event.id, code: 'HALF', discountType: 'percent', discountValue: 50 },
-  })
 
   async function quote() {
     const res = await postQuote(new NextRequest('http://localhost/api/tickets/quote', {
@@ -248,6 +283,9 @@ serial('a $20 GA quote with no promo code stays 2349 cents', async () => {
   assert.equal(first.totalCents, 2349)
   assert.equal(buyerFeeQuote(2000, 1).totalCents, 2349)
 
+  await getPrisma().promoCode.create({
+    data: { eventId: event.id, code: 'HALF', discountType: 'percent', discountValue: 50 },
+  })
   const second = await quote()
   assert.equal(second.totalCents, 2349)
 })

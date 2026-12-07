@@ -172,7 +172,7 @@ export function PromoCodesPanel({ eventId, timeZone }: { eventId: string; timeZo
     <div>
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="text-sm font-semibold text-white">Promo codes</h2>
-        <button type="button" onClick={openCreate} className="bg-[#CC0000] px-4 py-2 text-xs uppercase tracking-wider text-white">
+        <button type="button" onClick={openCreate} className="min-h-11 bg-[#CC0000] px-4 py-2 text-xs uppercase tracking-wider text-white">
           + Add code
         </button>
       </div>
@@ -207,7 +207,7 @@ export function PromoCodesPanel({ eventId, timeZone }: { eventId: string; timeZo
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
-              <span className={labelClass}>{form.discountType === 'percent' ? 'Percent *' : 'Amount ($) *'}</span>
+              <span className={labelClass}>{form.discountType === 'percent' ? 'Value *' : 'Value ($) *'}</span>
               <input
                 aria-label={form.discountType === 'percent' ? 'Percent off' : 'Dollar amount off'}
                 required
@@ -258,7 +258,7 @@ export function PromoCodesPanel({ eventId, timeZone }: { eventId: string; timeZo
           </div>
           {error && <p className="text-xs text-red-400">{error}</p>}
           <div className="flex gap-2">
-            <button type="submit" disabled={pending} className="bg-[#CC0000] px-4 py-2 text-xs uppercase tracking-wider text-white disabled:opacity-40">
+            <button type="submit" disabled={pending} className="min-h-11 bg-[#CC0000] px-4 py-2 text-xs uppercase tracking-wider text-white disabled:opacity-40">
               {pending ? 'Saving…' : editingId ? 'Save' : 'Create'}
             </button>
             <button
