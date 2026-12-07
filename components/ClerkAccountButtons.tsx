@@ -4,6 +4,7 @@ import { SignInButton, UserButton, useUser } from '@clerk/nextjs'
 import { UserCircle } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { useCompleteRegistration } from '@/components/meta/MetaCompleteRegistration'
 
 export function ClerkAccountButtons({
   variant,
@@ -14,6 +15,7 @@ export function ClerkAccountButtons({
 }) {
   const { isSignedIn } = useUser()
   const pathname = usePathname()
+  useCompleteRegistration()
 
   if (variant === 'desktop') {
     if (isSignedIn) {
