@@ -1,13 +1,15 @@
 import crypto from 'node:crypto'
 import { clerkUserMetadata } from '@/lib/accounts/clerk-id'
 import { metaMatchMetadata } from '../meta/events'
-import { buyerFeeQuote } from './buyer-fee'
 import { checkoutBuyerMetadata, parsePublicCheckout } from './buyer'
-import { feeUnitsForHold } from './bundle'
-import { MULTI_CHECKOUT_RATE_ROUTE, reserveMultiHolds } from './checkout-multi'
+import { CARD_MIN_CHARGE_CENTS } from './buyer-fee'
+import { MULTI_CHECKOUT_RATE_ROUTE, releaseUnstampedHolds, reserveMultiHolds } from './checkout-multi'
 import { assertTestStripeKey, requireEnv } from './config'
 import { getPrisma } from './db'
+import { cartIsFreeOnly, holdLines, priceLines } from './order-pricing'
 import { stripePayments, type TicketPayments } from './payments'
+import { FREE_TICKET_PROMO_ERROR } from './promo'
+import { loadRedeemablePromo } from './promo-lookup'
 import { consumeRateLimit } from './rate-limit'
 
 /**
@@ -22,8 +24,10 @@ import { consumeRateLimit } from './rate-limit'
  *   rateSubject                           // client IP, same limiter as hosted checkout
  *
  * PaymentIntent.amount is buyerFeeQuote(face, ticketCount).totalCents.
+ * A promo discounts the face first; the fee is recomputed on what is left.
  * Metadata is the order draft: hold_ids, event_id, face_cents, fee_cents,
- * total_cents, channel=embedded, and buyer_first_name / buyer_last_name / buyer_phone.
+ * total_cents, channel=embedded, promo_code_id, discount_cents,
+ * and buyer_first_name / buyer_last_name / buyer_phone.
  *
  * EmbeddedPaymentResult
  *   ok: { clientSecret, paymentIntentId, amountCents, currency }
@@ -37,7 +41,6 @@ export type EmbeddedPaymentDraft = {
   phone?: string | null
   gender?: string | null
   promoCodeId?: string | null
-  discountCents?: number
   idempotencyKey: string
   rateSubject: string
   clerkUserId?: string | null
@@ -119,16 +122,46 @@ export async function createEmbeddedPayment(
     return { ok: false, status: 409, error: 'Choose tickets from one event.' }
   }
 
-  const rawFace = holds.reduce((sum, hold) => sum + hold.quantity * hold.unitPriceCents, 0)
-  const discountCents = Math.min(input.discountCents ?? 0, rawFace)
-  const face = rawFace - discountCents
+  const event = tiers[0].event
   const tierById = new Map(tiers.map((tier) => [tier.id, tier]))
-  const ticketCount = holds.reduce((sum, hold) => sum + feeUnitsForHold(hold, tierById.get(hold.ticketTypeId)), 0)
-  const quote = buyerFeeQuote(face, ticketCount)
+  const lines = holdLines(holds, (id) => tierById.get(id))
   const holdIds = holds.map((hold) => hold.id)
-  if (quote.totalCents < 50) {
-    await releaseUnstamped(holdIds)
+  const requestedPromo = input.promoCodeId?.trim() ?? ''
+  if (requestedPromo && cartIsFreeOnly(lines)) {
+    await releaseUnstampedHolds(holdIds)
+    return { ok: false, status: 409, error: FREE_TICKET_PROMO_ERROR }
+  }
+  const promo = await loadRedeemablePromo(requestedPromo, event.id, now)
+  if (!promo.ok) {
+    await releaseUnstampedHolds(holdIds)
+    return { ok: false, status: promo.status, error: promo.error }
+  }
+  const charge = priceLines(lines, promo.promo)
+  if (charge.totalCents === 0 && charge.promoCodeId) {
+    await releaseUnstampedHolds(holdIds)
+    return { ok: false, status: 409, error: 'This order is free. Confirm it without a card.' }
+  }
+  if (charge.totalCents < CARD_MIN_CHARGE_CENTS) {
+    await releaseUnstampedHolds(holdIds)
     return { ok: false, status: 409, error: 'This order is below the minimum card charge.' }
+  }
+
+  const metadata: Record<string, string> = {
+    hold_ids: holdIds.join(','),
+    event_id: event.id,
+    face_cents: String(charge.faceCents),
+    fee_cents: String(charge.feeCents),
+    total_cents: String(charge.totalCents),
+    channel: 'embedded',
+    ...checkoutBuyerMetadata(buyer.buyer),
+    ...clerkUserMetadata(input.clerkUserId),
+    ...(charge.promoCodeId ? { promo_code_id: charge.promoCodeId, discount_cents: String(charge.discountCents) } : {}),
+    ...metaMatchMetadata({
+      fbp: input.attribution?.fbp,
+      fbc: input.attribution?.fbc,
+      clientIp: input.attribution?.clientIp,
+      clientUserAgent: input.attribution?.clientUserAgent,
+    }),
   }
 
   const payments = deps?.payments ?? stripePayments()
@@ -139,11 +172,44 @@ export async function createEmbeddedPayment(
   if (intentIds.length === 1) {
     const existing = await payments.retrievePaymentIntent(intentIds[0])
     if (!existing) return { ok: false, status: 502, error: 'Stripe could not reopen this payment. No charge was made.' }
-    if (existing.amount !== quote.totalCents || existing.currency.toLowerCase() !== 'usd') {
-      return { ok: false, status: 409, error: 'The price changed. Reload the page and try again.' }
-    }
     if (!REUSABLE_INTENT.has(existing.status)) {
       return { ok: false, status: 409, error: 'This checkout expired. Reload the page and try again.' }
+    }
+    const sameAmount = existing.amount === charge.totalCents && existing.currency.toLowerCase() === 'usd'
+    const samePromo = (existing.metadata?.promo_code_id?.trim() ?? '') === (charge.promoCodeId ?? '')
+      && (existing.metadata?.discount_cents ?? '0') === String(charge.discountCents)
+    if (!sameAmount || !samePromo) {
+      if (!payments.updatePaymentIntent) {
+        return { ok: false, status: 409, error: 'The price changed. Reload the page and try again.' }
+      }
+      const nextMetadata: Record<string, string> = {
+        ...metadata,
+        promo_code_id: charge.promoCodeId ?? '',
+        discount_cents: String(charge.discountCents),
+      }
+      try {
+        await payments.updatePaymentIntent({
+          id: existing.id,
+          amountCents: charge.totalCents,
+          metadata: nextMetadata,
+          stripeCustomerId: input.stripeCustomerId,
+          savePaymentMethod: input.savePaymentMethod,
+        })
+      } catch (error) {
+        console.error(JSON.stringify({
+          level: 'error',
+          msg: 'payment_intent_promo_update_failed',
+          error: error instanceof Error ? error.message : 'Could not update the payment',
+        }))
+        return { ok: false, status: 409, error: 'The price changed. Reload the page and try again.' }
+      }
+      return {
+        ok: true,
+        clientSecret: existing.clientSecret,
+        paymentIntentId: existing.id,
+        amountCents: charge.totalCents,
+        currency: 'usd',
+      }
     }
     if (input.stripeCustomerId && payments.updatePaymentIntent) {
       try {
@@ -169,30 +235,11 @@ export async function createEmbeddedPayment(
     }
   }
 
-  const event = tiers[0].event
-  const metadata: Record<string, string> = {
-    hold_ids: holdIds.join(','),
-    event_id: event.id,
-    face_cents: String(face),
-    fee_cents: String(quote.feeCents),
-    total_cents: String(quote.totalCents),
-    channel: 'embedded',
-    ...checkoutBuyerMetadata(buyer.buyer),
-    ...clerkUserMetadata(input.clerkUserId),
-    ...(input.promoCodeId ? { promo_code_id: input.promoCodeId, discount_cents: String(discountCents) } : {}),
-    ...metaMatchMetadata({
-      fbp: input.attribution?.fbp,
-      fbc: input.attribution?.fbc,
-      clientIp: input.attribution?.clientIp,
-      clientUserAgent: input.attribution?.clientUserAgent,
-    }),
-  }
-
   try {
     const intent = await payments.createPaymentIntent({
       holdIds,
       idempotencyKey: embeddedIdempotencyKey(holdIds),
-      amountCents: quote.totalCents,
+      amountCents: charge.totalCents,
       currency: 'usd',
       customerEmail: buyer.buyer.email,
       description: `${event.name} tickets`,
@@ -200,8 +247,8 @@ export async function createEmbeddedPayment(
       stripeCustomerId: input.stripeCustomerId,
       savePaymentMethod: input.savePaymentMethod,
     })
-    if (intent.amount !== quote.totalCents || intent.currency.toLowerCase() !== 'usd') {
-      throw new Error(`PaymentIntent amount ${intent.amount} ${intent.currency} did not match quote ${quote.totalCents} usd`)
+    if (intent.amount !== charge.totalCents || intent.currency.toLowerCase() !== 'usd') {
+      throw new Error(`PaymentIntent amount ${intent.amount} ${intent.currency} did not match quote ${charge.totalCents} usd`)
     }
     await prisma.inventoryHold.updateMany({
       where: { id: { in: holdIds } },
@@ -215,7 +262,7 @@ export async function createEmbeddedPayment(
       currency: intent.currency,
     }
   } catch (error) {
-    await releaseUnstamped(holdIds)
+    await releaseUnstampedHolds(holdIds)
     const message = error instanceof Error ? error.message : 'Checkout failed'
     console.error(JSON.stringify({
       level: 'error',
@@ -230,16 +277,4 @@ export async function createEmbeddedPayment(
 function embeddedIdempotencyKey(holdIds: string[]): string {
   const digest = crypto.createHash('sha256').update(holdIds.slice().sort().join(',')).digest('hex').slice(0, 48)
   return `emb_${digest}`
-}
-
-async function releaseUnstamped(holdIds: string[]): Promise<void> {
-  await getPrisma().inventoryHold.updateMany({
-    where: {
-      id: { in: holdIds },
-      status: 'active',
-      stripePaymentIntentId: null,
-      stripeCheckoutSessionId: null,
-    },
-    data: { status: 'released' },
-  })
 }

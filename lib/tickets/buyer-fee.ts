@@ -6,6 +6,8 @@
 export const STRIPE_PERCENT = 0.029
 export const STRIPE_FIXED_DOLLARS = 0.30
 export const PLATFORM_DOLLARS_PER_TICKET = 2.50
+/** Stripe will not create a card PaymentIntent below this. A $0 total is a free order, not a card charge. */
+export const CARD_MIN_CHARGE_CENTS = 50
 
 const THOUSANDTHS = 1000
 

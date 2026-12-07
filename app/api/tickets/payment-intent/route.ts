@@ -20,7 +20,6 @@ export async function POST(req: NextRequest) {
       phone?: string | null
       gender?: string | null
       promoCodeId?: string | null
-      discountCents?: number
       savePaymentMethod?: boolean
       fbp?: string | null
       fbc?: string | null
@@ -46,7 +45,6 @@ export async function POST(req: NextRequest) {
       phone: body.phone,
       gender: body.gender,
       promoCodeId: body.promoCodeId,
-      discountCents: body.discountCents,
       idempotencyKey,
       rateSubject,
       clerkUserId: profile?.clerkUserId ?? null,

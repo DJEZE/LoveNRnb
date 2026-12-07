@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import type { PaymentIntentSnapshot, SessionSnapshot } from './stripe-events'
 import type { EmailSender } from './email'
 import { ensureTicketEmail } from './email'
@@ -5,8 +6,9 @@ import { getPrisma, isCapViolation, isUniqueConflict, type Tx } from './db'
 import { heldAdmissions, lockTicketType, releaseSignaledHolds } from './inventory'
 import type { TicketPayments } from './payments'
 import { completeOversellRefund } from './refunds'
-import { buyerFeeQuote } from './buyer-fee'
 import { feeUnitsForHold } from './bundle'
+import { priceLines, type PricedOrder } from './order-pricing'
+import { PromoUnavailable, promoIsRedeemable } from './promo'
 import { clerkUserIdFromMetadata } from '@/lib/accounts/clerk-id'
 import { buyerForOrder, type StoredBuyer } from './buyer'
 import { syncBuyerToLaylo } from './laylo'
@@ -68,6 +70,48 @@ function storedBuyer(session: SessionSnapshot, hold: { buyerEmail: string; buyer
     holdPhone: hold.buyerPhone,
     metadata: session.metadata,
     stripeName: session.customerName,
+  })
+}
+
+function orderMoney(charge: PricedOrder, totalCents: number) {
+  return {
+    faceCents: charge.faceCents,
+    buyerFeeCents: charge.feeCents,
+    discountCents: charge.discountCents,
+    taxCents: 0,
+    totalCents,
+    promoCodeId: charge.promoCodeId,
+  }
+}
+
+async function chargeForHolds(
+  holds: { quantity: number; unitPriceCents: number; admits: number; ticketType: { isTable?: boolean | null } }[],
+  metadata: Record<string, string>,
+): Promise<PricedOrder> {
+  const lines = holds.map((hold) => ({
+    unitPriceCents: hold.unitPriceCents,
+    quantity: hold.quantity,
+    feeUnits: feeUnitsForHold(hold, hold.ticketType),
+  }))
+  const promoId = metadata.promo_code_id?.trim() ?? ''
+  if (!promoId) return priceLines(lines, null)
+  const promo = await getPrisma().promoCode.findUnique({ where: { id: promoId } })
+  if (!promo) throw new Error(`Checkout names promo ${promoId}, which does not exist`)
+  return priceLines(lines, promo)
+}
+
+/** One use per newly created paid order. Webhook retries find the order and skip this. */
+async function consumePromoUse(tx: Tx, promoCodeId: string | null, enforce: boolean, eventId: string) {
+  if (!promoCodeId) return
+  await tx.$executeRaw`SELECT id FROM promo_codes WHERE id = ${promoCodeId} FOR UPDATE`
+  const promo = await tx.promoCode.findUnique({ where: { id: promoCodeId } })
+  if (!promo || (enforce && !promoIsRedeemable(promo, new Date(), eventId))) {
+    if (enforce) throw new PromoUnavailable()
+    return
+  }
+  await tx.promoCode.update({
+    where: { id: promo.id },
+    data: { usedCount: { increment: 1 } },
   })
 }
 
@@ -198,11 +242,13 @@ export async function fulfillPaidSession(
     throw new Error(`Paid checkout ${session.id} has no payment intent`)
   }
   const face = hold.quantity * hold.unitPriceCents
-  const quote = buyerFeeQuote(face, feeUnitsForHold(hold, hold.ticketType))
+  const charge = await chargeForHolds([hold], session.metadata)
+  const paidCents = session.amount_total ?? -1
   const buyer = storedBuyer(session, hold)
-  if (session.amount_total !== quote.totalCents || (session.currency ?? '').toLowerCase() !== 'usd') {
+  const enforcePromo = session.metadata.channel === 'free'
+  if (paidCents !== charge.totalCents || (session.currency ?? '').toLowerCase() !== 'usd') {
     throw new Error(
-      `Checkout ${session.id} amount ${session.amount_total} ${session.currency} does not match the held price ${quote.totalCents} usd`,
+      `Checkout ${session.id} amount ${session.amount_total} ${session.currency} does not match the held price ${charge.totalCents} usd`,
     )
   }
 
@@ -243,11 +289,7 @@ export async function fulfillPaidSession(
             ...clerkLink(session.metadata),
             status: 'cancelled',
             failureReason: 'sold_out_at_payment',
-            faceCents: face,
-            buyerFeeCents: quote.feeCents,
-            discountCents: 0,
-            taxCents: 0,
-            totalCents: quote.totalCents,
+            ...orderMoney(charge, paidCents),
             stripeCheckoutSessionId: checkoutSessionId(session),
             stripePaymentIntentId: session.payment_intent,
             holdId: hold.id,
@@ -278,11 +320,7 @@ export async function fulfillPaidSession(
             buyerGender: buyer.buyerGender,
             ...clerkLink(session.metadata),
             status: 'paid',
-          faceCents: face,
-          buyerFeeCents: quote.feeCents,
-          discountCents: 0,
-          taxCents: 0,
-          totalCents: quote.totalCents,
+          ...orderMoney(charge, paidCents),
           stripeCheckoutSessionId: checkoutSessionId(session),
           stripePaymentIntentId: session.payment_intent,
           holdId: hold.id,
@@ -314,6 +352,7 @@ export async function fulfillPaidSession(
           })),
         })
       }
+      await consumePromoUse(tx, charge.promoCodeId, enforcePromo, tier.eventId)
       await tx.ticketEmail.create({
         data: {
           orderId: order.id,
@@ -348,7 +387,7 @@ export async function fulfillPaidSession(
   }
 
   if (result.kind === 'oversell') {
-    await completeOversellRefund(result.orderId, deps.payments, deps.sender)
+    if (paidCents > 0) await completeOversellRefund(result.orderId, deps.payments, deps.sender)
   } else {
     await ensureTicketEmail(result.orderId, 'tickets', deps.sender)
     void syncBuyerToLaylo({ email: hold.buyerEmail, name: hold.buyerName, phone: hold.buyerPhone })
@@ -378,13 +417,13 @@ export async function fulfillMultiTierSession(
     throw new Error(`Paid multi-tier checkout ${session.id} names holds ${holdIds.join(',')} which do not exist`)
   }
 
-  const faceTotal = holds.reduce((sum, hold) => sum + hold.quantity * hold.unitPriceCents, 0)
-  const ticketCount = holds.reduce((sum, hold) => sum + feeUnitsForHold(hold, hold.ticketType), 0)
-  const quote = buyerFeeQuote(faceTotal, ticketCount)
+  const charge = await chargeForHolds(holds, session.metadata)
+  const paidCents = session.amount_total ?? -1
   const buyer = storedBuyer(session, holds[0])
-  if (session.amount_total !== quote.totalCents || (session.currency ?? '').toLowerCase() !== 'usd') {
+  const enforcePromo = session.metadata.channel === 'free'
+  if (paidCents !== charge.totalCents || (session.currency ?? '').toLowerCase() !== 'usd') {
     throw new Error(
-      `Checkout ${session.id} amount ${session.amount_total} ${session.currency} does not match expected ${quote.totalCents} usd`,
+      `Checkout ${session.id} amount ${session.amount_total} ${session.currency} does not match expected ${charge.totalCents} usd`,
     )
   }
 
@@ -422,11 +461,7 @@ export async function fulfillMultiTierSession(
               ...buyerColumns(buyer, holds[0].buyerName, session.metadata),
               status: 'cancelled',
               failureReason: 'sold_out_at_payment',
-              faceCents: faceTotal,
-              buyerFeeCents: quote.feeCents,
-              discountCents: 0,
-              taxCents: 0,
-              totalCents: quote.totalCents,
+              ...orderMoney(charge, paidCents),
               stripeCheckoutSessionId: checkoutSessionId(session),
               stripePaymentIntentId: session.payment_intent,
               holdId: null,
@@ -455,11 +490,7 @@ export async function fulfillMultiTierSession(
           eventId: event.id,
           ...buyerColumns(buyer, holds[0].buyerName, session.metadata),
           status: 'paid',
-          faceCents: faceTotal,
-          buyerFeeCents: quote.feeCents,
-          discountCents: 0,
-          taxCents: 0,
-          totalCents: quote.totalCents,
+          ...orderMoney(charge, paidCents),
           stripeCheckoutSessionId: checkoutSessionId(session),
           stripePaymentIntentId: session.payment_intent,
           holdId: null,
@@ -503,6 +534,7 @@ export async function fulfillMultiTierSession(
         })
       }
 
+      await consumePromoUse(tx, charge.promoCodeId, enforcePromo, event.id)
       await tx.ticketEmail.create({
         data: { orderId: order.id, kind: 'tickets', status: 'pending', nextAttemptAt: new Date() },
       })
@@ -523,7 +555,7 @@ export async function fulfillMultiTierSession(
   }
 
   if (result.kind === 'oversell') {
-    await completeOversellRefund(result.orderId, deps.payments, deps.sender)
+    if (paidCents > 0) await completeOversellRefund(result.orderId, deps.payments, deps.sender)
   } else {
     await ensureTicketEmail(result.orderId, 'tickets', deps.sender)
     void syncBuyerToLaylo({ email: holds[0].buyerEmail, name: holds[0].buyerName, phone: holds[0].buyerPhone })
@@ -545,8 +577,8 @@ async function recordOversellAfterCap(session: SessionSnapshot, holdId: string) 
       orderId: existing.id,
     }
   }
-  const face = hold.quantity * hold.unitPriceCents
-  const quote = buyerFeeQuote(face, feeUnitsForHold(hold, hold.ticketType))
+  const charge = await chargeForHolds([hold], session.metadata)
+  const paidCents = session.amount_total ?? charge.totalCents
   const order = await prisma.order.create({
     data: {
       publicNumber: await prisma.$transaction((tx) => nextPublicNumber(tx, hold.ticketType.event.isSample)),
@@ -554,11 +586,7 @@ async function recordOversellAfterCap(session: SessionSnapshot, holdId: string) 
       ...buyerColumns(buyer, hold.buyerName, session.metadata),
       status: 'cancelled',
       failureReason: 'sold_out_at_payment',
-      faceCents: face,
-      buyerFeeCents: quote.feeCents,
-      discountCents: 0,
-      taxCents: 0,
-      totalCents: quote.totalCents,
+      ...orderMoney(charge, paidCents),
       stripeCheckoutSessionId: checkoutSessionId(session),
       stripePaymentIntentId: session.payment_intent,
       holdId: hold.id,
@@ -631,4 +659,50 @@ export async function releasePaymentIntentHolds(paymentIntent: PaymentIntentSnap
       })
     }
   })
+}
+
+export function freePaymentIntentId(holdIds: string[]): string {
+  const digest = crypto.createHash('sha256').update(holdIds.slice().sort().join(',')).digest('hex').slice(0, 24)
+  return `pi_free_${digest}`
+}
+
+/** Issues a $0 promo order through the same hold transaction as a paid webhook. */
+export async function fulfillFreeHolds(
+  input: {
+    holds: { id: string; buyerName: string }[]
+    eventId: string
+    metadata: Record<string, string>
+    charge: PricedOrder
+  },
+  deps: { payments: TicketPayments; sender: EmailSender },
+): Promise<{ ok: true; orderId: string; paymentIntentId: string } | { ok: false; status: number; error: string }> {
+  const holdIds = input.holds.map((hold) => hold.id)
+  const paymentIntentId = freePaymentIntentId(holdIds)
+  const session: SessionSnapshot = {
+    id: '',
+    payment_status: 'paid',
+    amount_total: input.charge.totalCents,
+    currency: 'usd',
+    payment_intent: paymentIntentId,
+    metadata: {
+      ...input.metadata,
+      hold_ids: holdIds.join(','),
+      event_id: input.eventId,
+      channel: 'free',
+      face_cents: String(input.charge.faceCents),
+      fee_cents: String(input.charge.feeCents),
+      total_cents: String(input.charge.totalCents),
+      promo_code_id: input.charge.promoCodeId ?? '',
+      discount_cents: String(input.charge.discountCents),
+    },
+    customerName: input.holds[0]?.buyerName ?? null,
+  }
+  try {
+    const result = await fulfillMultiTierSession(session, deps)
+    if (!result.orderId) return { ok: false, status: 500, error: 'Could not complete that order.' }
+    return { ok: true, orderId: result.orderId, paymentIntentId }
+  } catch (error) {
+    if (error instanceof PromoUnavailable) return { ok: false, status: 409, error: error.message }
+    throw error
+  }
 }

@@ -55,10 +55,11 @@ export default async function BuySuccessPage({
               <p className="font-body text-xs uppercase tracking-[0.25em] text-[#CC0000] mb-3">Order {order.publicNumber}</p>
               <h1 className="font-display font-black uppercase text-5xl mb-6">Sold out</h1>
               <p className="font-body text-white/80 mb-4">
-                The seats sold out while your payment was confirming.{' '}
-                {order.status === 'refunded'
-                  ? `${formatCents(order.totalCents)} has been refunded to the same card.`
-                  : 'A refund is being issued to the same card — this typically takes 3–5 business days.'}
+                {order.totalCents === 0
+                  ? 'Those tickets sold out before the order completed. No charge was made.'
+                  : order.status === 'refunded'
+                    ? `The seats sold out while your payment was confirming. ${formatCents(order.totalCents)} has been refunded to the same card.`
+                    : 'The seats sold out while your payment was confirming. A refund is being issued to the same card — this typically takes 3–5 business days.'}
               </p>
               <Link href={`/e/${order.event.slug}`} className="font-body text-sm text-white/50 underline hover:text-white">
                 ← Back to event
