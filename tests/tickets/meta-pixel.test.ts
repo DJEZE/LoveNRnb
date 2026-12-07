@@ -3,13 +3,21 @@ import { test } from 'node:test'
 import {
   browserPurchase,
   centsToDollars,
+  COMPLETE_REGISTRATION_PARAMS,
   isMetaExcludedPath,
+  leadForPath,
   metaMatchMetadata,
+  NEW_ACCOUNT_WINDOW_MS,
   normalizeEmail,
   normalizePhone,
   purchaseEventId,
+  REGISTRATION_FUTURE_SKEW_MS,
+  registrationGuardKey,
+  shouldMountRegistrationTracker,
   shouldSendPageView,
+  shouldTrackCompleteRegistration,
   shouldTrackPurchase,
+  takeRegistrationSlot,
 } from '../../lib/meta/events'
 import {
   buildCapiPurchasePayload,
@@ -198,6 +206,187 @@ test('admin and scan routes do not send a PageView, and the first path is not se
   assert.equal(shouldSendPageView({ pathname: '/', lastSentPath: null, pixelReady: true }), true)
   assert.equal(shouldSendPageView({ pathname: '/', lastSentPath: '/', pixelReady: true }), false)
   assert.equal(shouldSendPageView({ pathname: '/events', lastSentPath: '/', pixelReady: true }), true)
+})
+
+function memoryStorage(initial: Record<string, string> = {}) {
+  const data = { ...initial }
+  return {
+    data,
+    getItem(key: string) { return Object.prototype.hasOwnProperty.call(data, key) ? data[key] : null },
+    setItem(key: string, value: string) { data[key] = value },
+  }
+}
+
+test('CompleteRegistration fires once for a new account and never sends contact fields', () => {
+  const now = Date.parse('2026-12-07T12:00:00.000Z')
+  const userId = 'user_2abcDEF'
+  const fresh = new Date(now - 60_000)
+  assert.equal(shouldTrackCompleteRegistration({
+    userId,
+    createdAt: fresh,
+    now,
+    pathname: '/',
+    alreadyTracked: false,
+  }), true)
+  assert.equal(shouldTrackCompleteRegistration({
+    userId,
+    createdAt: now - NEW_ACCOUNT_WINDOW_MS,
+    now,
+    pathname: '/account',
+    alreadyTracked: false,
+  }), true)
+  assert.equal(shouldTrackCompleteRegistration({
+    userId,
+    createdAt: new Date(now - NEW_ACCOUNT_WINDOW_MS - 1),
+    now,
+    pathname: '/',
+    alreadyTracked: false,
+  }), false)
+  assert.equal(shouldTrackCompleteRegistration({
+    userId,
+    createdAt: new Date(now + REGISTRATION_FUTURE_SKEW_MS),
+    now,
+    pathname: '/sign-in',
+    alreadyTracked: false,
+  }), true)
+  assert.equal(shouldTrackCompleteRegistration({
+    userId,
+    createdAt: new Date(now + REGISTRATION_FUTURE_SKEW_MS + 1),
+    now,
+    pathname: '/sign-in',
+    alreadyTracked: false,
+  }), false)
+  assert.equal(shouldTrackCompleteRegistration({
+    userId,
+    createdAt: new Date(now - 24 * 60 * 60 * 1000),
+    now,
+    pathname: '/',
+    alreadyTracked: false,
+  }), false, 'an older account signing in is not a registration')
+  assert.equal(shouldTrackCompleteRegistration({
+    userId,
+    createdAt: fresh,
+    now,
+    pathname: '/',
+    alreadyTracked: true,
+  }), false)
+  for (const pathname of ['/admin', '/admin/events', '/scan', '/scan/door', '/buy', '/buy/success', '/pass/token']) {
+    assert.equal(shouldTrackCompleteRegistration({
+      userId,
+      createdAt: fresh,
+      now,
+      pathname,
+      alreadyTracked: false,
+    }), false, pathname)
+  }
+  assert.equal(shouldTrackCompleteRegistration({
+    userId: '',
+    createdAt: fresh,
+    now,
+    pathname: '/',
+    alreadyTracked: false,
+  }), false)
+  assert.equal(shouldTrackCompleteRegistration({
+    userId,
+    createdAt: null,
+    now,
+    pathname: '/',
+    alreadyTracked: false,
+  }), false)
+  assert.equal(shouldTrackCompleteRegistration({
+    userId,
+    createdAt: fresh.toISOString(),
+    now,
+    pathname: '/events',
+    alreadyTracked: false,
+  }), true)
+
+  const storage = memoryStorage()
+  const memory = new Set<string>()
+  const slot = {
+    userId,
+    createdAt: fresh,
+    now,
+    pathname: '/',
+    storage,
+    memory,
+  }
+  assert.equal(takeRegistrationSlot(slot), true)
+  assert.equal(storage.data[registrationGuardKey(userId)], '1')
+  assert.equal(takeRegistrationSlot(slot), false)
+  assert.equal(takeRegistrationSlot({ ...slot, memory: new Set() }), false)
+  assert.equal(takeRegistrationSlot({
+    ...slot,
+    pathname: '/admin',
+    memory: new Set(),
+    storage: memoryStorage(),
+  }), false)
+  const blocked = memoryStorage()
+  const blockedMemory = new Set<string>()
+  const throwing = {
+    getItem: () => null,
+    setItem() { throw new Error('storage blocked') },
+  }
+  assert.equal(takeRegistrationSlot({
+    userId,
+    createdAt: fresh,
+    now,
+    pathname: '/',
+    storage: throwing,
+    memory: blockedMemory,
+  }), true)
+  assert.equal(takeRegistrationSlot({
+    userId,
+    createdAt: fresh,
+    now,
+    pathname: '/',
+    storage: throwing,
+    memory: blockedMemory,
+  }), false)
+  assert.equal(Object.keys(blocked.data).length, 0)
+
+  const params = JSON.stringify(COMPLETE_REGISTRATION_PARAMS)
+  assert.deepEqual(COMPLETE_REGISTRATION_PARAMS, { status: true, content_name: 'account' })
+  assert.equal(params.includes(userId), false)
+  assert.equal(params.includes('email'), false)
+  assert.equal(params.includes('phone'), false)
+  assert.equal(params.includes('@'), false)
+  assert.equal(params.includes(registrationGuardKey(userId)), false)
+})
+
+test('the registration listener stays off admin, scan, and anonymous marketing pages', () => {
+  assert.equal(shouldMountRegistrationTracker('/admin', true), false)
+  assert.equal(shouldMountRegistrationTracker('/admin/events', true), false)
+  assert.equal(shouldMountRegistrationTracker('/scan', true), false)
+  assert.equal(shouldMountRegistrationTracker('/scan/door', true), false)
+  assert.equal(shouldMountRegistrationTracker('/buy/success', true), false)
+  assert.equal(shouldMountRegistrationTracker('/', false), false)
+  assert.equal(shouldMountRegistrationTracker('/events', false), false)
+  assert.equal(shouldMountRegistrationTracker('/', true), true)
+  assert.equal(shouldMountRegistrationTracker('/sign-in', false), true)
+  assert.equal(shouldMountRegistrationTracker('/sign-up', false), true)
+  assert.equal(shouldMountRegistrationTracker('/account/tickets', false), true)
+})
+
+test('Lead uses a lead_ event id and only the form name', () => {
+  const uuid = '6f1e1b1a-2c3d-4e5f-8a9b-0c1d2e3f4a5b'
+  const lead = leadForPath({ contentName: 'newsletter', pathname: '/', uuid })
+  assert.deepEqual(lead, {
+    eventId: `lead_${uuid}`,
+    params: { content_name: 'newsletter' },
+  })
+  assert.equal(leadForPath({ contentName: '  sponsor  ', pathname: '/support', uuid })?.params.content_name, 'sponsor')
+  assert.equal(leadForPath({ contentName: 'investor', pathname: '/partnerships', uuid })?.eventId, `lead_${uuid}`)
+  for (const pathname of ['/admin', '/admin/login', '/scan', '/scan/door', '/buy', '/pass/abc']) {
+    assert.equal(leadForPath({ contentName: 'newsletter', pathname, uuid }), null, pathname)
+  }
+  assert.equal(leadForPath({ contentName: '   ', pathname: '/', uuid }), null)
+  assert.equal(leadForPath({ contentName: 'newsletter', pathname: '/', uuid: '  ' }), null)
+  const raw = JSON.stringify(lead)
+  assert.equal(raw.includes('@'), false)
+  assert.equal(raw.includes('email'), false)
+  assert.equal(raw.includes('phone'), false)
+  assert.equal(raw.includes('user_'), false)
 })
 
 test('PaymentIntent metadata keeps fbp, fbc, ip, and user agent only when they are safe', () => {
