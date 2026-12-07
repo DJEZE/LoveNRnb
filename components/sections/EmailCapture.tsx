@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { ArrowRight, CheckCircle2 } from 'lucide-react'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
+import { reportLead } from '@/lib/meta/report-lead'
 import { cn } from '@/lib/utils'
 
 interface FormValues {
@@ -35,6 +36,7 @@ export function EmailCapture() {
         body: JSON.stringify({ email: data.email, name: data.name }),
       })
       if (!res.ok) throw new Error('Failed')
+      reportLead('newsletter')
       setSubmitted(true)
       reset()
     } catch {

@@ -35,6 +35,121 @@ export function shouldSendPageView(input: {
   return input.lastSentPath !== input.pathname
 }
 
+/**
+ * A Clerk account counts as new when createdAt is inside this window.
+ * Signing in to an older account does not.
+ */
+export const NEW_ACCOUNT_WINDOW_MS = 5 * 60 * 1000
+
+/** Client clocks can sit slightly behind Clerk's createdAt. */
+export const REGISTRATION_FUTURE_SKEW_MS = 2 * 60 * 1000
+
+export const COMPLETE_REGISTRATION_PARAMS = {
+  status: true,
+  content_name: 'account',
+} as const
+
+const CLERK_ACCOUNT_PATH = /^\/(account|sign-in|sign-up)(\/|$)/
+
+export function registrationGuardKey(userId: string): string {
+  return `meta_complete_registration:${userId}`
+}
+
+export function createdAtMillis(value: Date | number | string | null | undefined): number | null {
+  if (value == null || value === '') return null
+  if (value instanceof Date) {
+    const ms = value.getTime()
+    return Number.isFinite(ms) ? ms : null
+  }
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null
+  if (typeof value === 'string') {
+    const ms = Date.parse(value)
+    return Number.isFinite(ms) ? ms : null
+  }
+  return null
+}
+
+/**
+ * True only for a brand-new account on a page where the pixel script is allowed.
+ * Admin, scan, buy, and pass are the routes SiteAnalytics leaves unloaded.
+ * alreadyTracked is the localStorage guard; a miss here must not set that guard.
+ */
+export function shouldTrackCompleteRegistration(input: {
+  userId: string | null | undefined
+  createdAt: Date | number | string | null | undefined
+  now: number
+  pathname: string
+  alreadyTracked: boolean
+}): boolean {
+  if (!input.userId || input.alreadyTracked) return false
+  if (isMetaExcludedPath(input.pathname)) return false
+  const created = createdAtMillis(input.createdAt)
+  if (created == null) return false
+  const age = input.now - created
+  return age <= NEW_ACCOUNT_WINDOW_MS && age >= -REGISTRATION_FUTURE_SKEW_MS
+}
+
+type RegistrationStorage = {
+  getItem: (key: string) => string | null
+  setItem: (key: string, value: string) => void
+}
+
+/** Claims the once-per-user slot. False means do not send CompleteRegistration. */
+export function takeRegistrationSlot(input: {
+  userId: string
+  createdAt: Date | number | string | null | undefined
+  now: number
+  pathname: string
+  storage: RegistrationStorage
+  memory: Set<string>
+}): boolean {
+  const key = registrationGuardKey(input.userId)
+  let stored: string | null = null
+  try {
+    stored = input.storage.getItem(key)
+  } catch {
+    stored = null
+  }
+  if (!shouldTrackCompleteRegistration({
+    userId: input.userId,
+    createdAt: input.createdAt,
+    now: input.now,
+    pathname: input.pathname,
+    alreadyTracked: input.memory.has(key) || stored === '1',
+  })) return false
+  input.memory.add(key)
+  try {
+    if (input.storage.getItem(key) === '1') return false
+    input.storage.setItem(key, '1')
+  } catch {
+    // Storage blocked. The in-memory set still stops a second fire in this tab.
+  }
+  return true
+}
+
+/** Mount the Clerk listener on account/sign-in/sign-up, or anywhere a session cookie already exists. */
+export function shouldMountRegistrationTracker(pathname: string, sessionPresent: boolean): boolean {
+  if (isMetaExcludedPath(pathname)) return false
+  if (sessionPresent) return true
+  return CLERK_ACCOUNT_PATH.test(pathname)
+}
+
+/** Browser Lead payload. No contact fields. Null on admin, scan, buy, and pass. */
+export function leadForPath(input: {
+  contentName: string
+  pathname: string
+  uuid: string
+}): { eventId: string; params: { content_name: string } } | null {
+  const contentName = input.contentName.trim()
+  const uuid = input.uuid.trim()
+  if (!contentName || !uuid) return null
+  if (isMetaExcludedPath(input.pathname)) return null
+  return {
+    eventId: `lead_${uuid}`,
+    params: { content_name: contentName },
+  }
+}
+
 export function purchaseEventId(paymentIntentId: string): string {
   return `purchase_${paymentIntentId.trim()}`
 }
