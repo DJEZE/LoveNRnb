@@ -81,7 +81,7 @@ export default function HoustonPage() {
               <AnimatedSection className="max-w-5xl">
                 <div className="inline-flex items-center gap-2 border border-gold/40 px-4 py-2 mb-8">
                   <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse flex-shrink-0" />
-                  <span className="font-body text-2xs text-gold uppercase tracking-[0.25em]">Night 1 · Thursday, Feb 12</span>
+                  <span className="font-body text-2xs text-gold uppercase tracking-[0.25em]">Night 1 · Friday, Feb 12</span>
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-start">
@@ -111,7 +111,7 @@ export default function HoustonPage() {
                   <div className="space-y-0 border-t border-white/10 self-center">
                     {[
                       { label: 'Date', value: 'February 12, 2027' },
-                      { label: 'Day', value: 'Thursday' },
+                      { label: 'Day', value: 'Friday' },
                       { label: 'City', value: 'Houston, TX' },
                       { label: 'Theme', value: "Valentine's Weekend" },
                     ].map(({ label, value }) => (
