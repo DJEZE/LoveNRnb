@@ -111,8 +111,8 @@ export async function createTier(input?: {
 
 export function fakePayments() {
   const sessions = new Map<string, { id: string; url: string }>()
-  const intents = new Map<string, { id: string; clientSecret: string; amount: number; currency: string; status: string }>()
-  const intentsById = new Map<string, { id: string; clientSecret: string; amount: number; currency: string; status: string }>()
+  const intents = new Map<string, { id: string; clientSecret: string; amount: number; currency: string; status: string; metadata: Record<string, string> }>()
+  const intentsById = new Map<string, { id: string; clientSecret: string; amount: number; currency: string; status: string; metadata: Record<string, string> }>()
   const createdIntents: { idempotencyKey: string; amountCents: number; currency: string; id: string; metadata: Record<string, string> }[] = []
   const refunds: { paymentIntentId: string; idempotencyKey: string }[] = []
   const refundIds = new Map<string, string>()
@@ -146,6 +146,7 @@ export function fakePayments() {
         amount: input.amountCents,
         currency: input.currency,
         status: 'requires_payment_method',
+        metadata: { ...input.metadata },
       }
       intents.set(input.idempotencyKey, created)
       intentsById.set(created.id, created)
@@ -154,9 +155,20 @@ export function fakePayments() {
         amountCents: input.amountCents,
         currency: input.currency,
         id: created.id,
-        metadata: input.metadata,
+        metadata: created.metadata,
       })
       return created
+    },
+    async updatePaymentIntent(input) {
+      const current = intentsById.get(input.id)
+      if (!current) return
+      if (typeof input.amountCents === 'number') current.amount = input.amountCents
+      if (input.metadata) current.metadata = { ...input.metadata }
+      const recorded = createdIntents.find((intent) => intent.id === input.id)
+      if (recorded) {
+        if (typeof input.amountCents === 'number') recorded.amountCents = input.amountCents
+        if (input.metadata) recorded.metadata = current.metadata
+      }
     },
     async retrievePaymentIntent(id) {
       return intentsById.get(id) ?? null

@@ -1,3 +1,15 @@
+import { buyerFeeQuote, CARD_MIN_CHARGE_CENTS } from './buyer-fee'
+
+export const PROMO_INVALID_ERROR = 'That promo code is no longer valid.'
+export const FREE_TICKET_PROMO_ERROR = "Promo codes don't apply to free tickets."
+
+export class PromoUnavailable extends Error {
+  constructor(message = PROMO_INVALID_ERROR) {
+    super(message)
+    this.name = 'PromoUnavailable'
+  }
+}
+
 export type PromoDiscountType = 'percent' | 'fixed'
 
 export type PromoStatus = 'active' | 'scheduled' | 'expired' | 'off' | 'used_up'
@@ -41,6 +53,75 @@ export function promoDiscountCents(
     return Math.floor(faceCents * promo.discountValue / 100)
   }
   return Math.min(promo.discountValue, faceCents)
+}
+
+export type PromoQuote = {
+  originalFaceCents: number
+  discountCents: number
+  discountedFaceCents: number
+  feeCents: number
+  totalCents: number
+}
+
+/**
+ * Discount comes off the face. The buyer fee is buyerFeeQuote on what is left.
+ * A face of 0 is free: no service fee. A positive total under the card minimum
+ * gives back just enough of the discount that the charge is at least 50 cents.
+ */
+export function promoQuote(input: {
+  faceCents: number
+  feeUnits: number
+  promo: { discountType: string; discountValue: number }
+}): PromoQuote {
+  const faceCents = input.faceCents
+  const feeUnits = input.feeUnits
+  if (!Number.isInteger(faceCents) || faceCents < 0) {
+    throw new Error('faceCents must be a non-negative integer')
+  }
+  if (!Number.isInteger(feeUnits) || feeUnits < 0) {
+    throw new Error('feeUnits must be a non-negative integer')
+  }
+
+  let discountCents = Math.min(Math.max(promoDiscountCents(input.promo, faceCents), 0), faceCents)
+  let discountedFaceCents = faceCents - discountCents
+  let priced = priceFace(discountedFaceCents, feeUnits)
+  if (priced.totalCents > 0 && priced.totalCents < CARD_MIN_CHARGE_CENTS) {
+    while (discountedFaceCents < faceCents && priced.totalCents < CARD_MIN_CHARGE_CENTS) {
+      discountedFaceCents += 1
+      priced = priceFace(discountedFaceCents, feeUnits)
+    }
+    discountCents = faceCents - discountedFaceCents
+  }
+
+  return {
+    originalFaceCents: faceCents,
+    discountCents,
+    discountedFaceCents,
+    feeCents: priced.feeCents,
+    totalCents: priced.totalCents,
+  }
+}
+
+export function promoIsRedeemable(
+  promo: {
+    eventId: string
+    isActive: boolean
+    startsAt: Date | null
+    expiresAt: Date | null
+    maxUses: number | null
+    usedCount: number
+  },
+  now: Date,
+  eventId: string,
+): boolean {
+  if (promo.eventId !== eventId) return false
+  return promoStatus(promo, now) === 'active'
+}
+
+function priceFace(faceCents: number, feeUnits: number): { feeCents: number; totalCents: number } {
+  if (faceCents <= 0) return { feeCents: 0, totalCents: 0 }
+  const quote = buyerFeeQuote(faceCents, feeUnits)
+  return { feeCents: quote.feeCents, totalCents: quote.totalCents }
 }
 
 export function parsePromoWrite(input: {

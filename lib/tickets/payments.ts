@@ -76,6 +76,7 @@ export type PaymentIntentResult = {
   amount: number
   currency: string
   status: string
+  metadata?: Record<string, string>
 }
 
 export type TicketPayments = {
@@ -83,7 +84,13 @@ export type TicketPayments = {
   createMultiCheckoutSession(input: MultiCheckoutSessionRequest): Promise<{ id: string; url: string }>
   createPaymentIntent(input: PaymentIntentRequest): Promise<PaymentIntentResult>
   retrievePaymentIntent(id: string): Promise<PaymentIntentResult | null>
-  updatePaymentIntent?(input: { id: string; stripeCustomerId?: string | null; savePaymentMethod?: boolean }): Promise<void>
+  updatePaymentIntent?(input: {
+    id: string
+    stripeCustomerId?: string | null
+    savePaymentMethod?: boolean
+    amountCents?: number
+    metadata?: Record<string, string>
+  }): Promise<void>
   createRefund(input: { paymentIntentId: string; idempotencyKey: string }): Promise<{ id: string }>
 }
 
@@ -209,12 +216,17 @@ export function stripePayments(): TicketPayments {
         amount: intent.amount,
         currency: intent.currency,
         status: intent.status,
+        metadata: intent.metadata ?? {},
       }
     },
     async updatePaymentIntent(input) {
-      const fields = paymentIntentCustomerFields(input)
-      if (!fields.customer) return
-      await stripe.paymentIntents.update(input.id, fields)
+      const params: Stripe.PaymentIntentUpdateParams = {
+        ...paymentIntentCustomerFields(input),
+      }
+      if (typeof input.amountCents === 'number') params.amount = input.amountCents
+      if (input.metadata) params.metadata = input.metadata
+      if (Object.keys(params).length === 0) return
+      await stripe.paymentIntents.update(input.id, params)
     },
     async retrievePaymentIntent(id) {
       const intent = await stripe.paymentIntents.retrieve(id)
@@ -225,6 +237,7 @@ export function stripePayments(): TicketPayments {
         amount: intent.amount,
         currency: intent.currency,
         status: intent.status,
+        metadata: intent.metadata ?? {},
       }
     },
     async createRefund(input) {

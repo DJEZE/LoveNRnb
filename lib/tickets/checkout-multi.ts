@@ -1,5 +1,5 @@
-import { buyerFeeQuote } from './buyer-fee'
-import { feeUnitsForHold, ticketsIssuedPerPurchase } from './bundle'
+import { CARD_MIN_CHARGE_CENTS } from './buyer-fee'
+import { ticketsIssuedPerPurchase } from './bundle'
 import { publicVisible } from './visibility'
 import { assertTestStripeKey, holdWindow, randomSuffix, requireEnv, siteOrigin } from './config'
 import { getPrisma, isUniqueConflict } from './db'
@@ -8,6 +8,12 @@ import { consumeRateLimit } from './rate-limit'
 import { stripePayments, type TicketPayments } from './payments'
 import { clerkUserMetadata } from '@/lib/accounts/clerk-id'
 import { checkoutBuyerMetadata } from './buyer'
+import type { EmailSender } from './email'
+import { brevoSender } from './email'
+import { fulfillFreeHolds } from './fulfill'
+import { cartIsFreeOnly, discountLineItems, holdLines, priceLines } from './order-pricing'
+import { FREE_TICKET_PROMO_ERROR } from './promo'
+import { loadRedeemablePromo } from './promo-lookup'
 import { usableExternalUrl } from './posh'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -29,6 +35,7 @@ export type MultiCheckoutInput = {
   idempotencyKey: string
   rateSubject: string
   clerkUserId?: string | null
+  promoCodeId?: string | null
 }
 
 export type MultiCheckoutResult =
@@ -212,9 +219,22 @@ async function reserveSingleHold(input: {
   }
 }
 
+export async function releaseUnstampedHolds(holdIds: string[]): Promise<void> {
+  if (holdIds.length === 0) return
+  await getPrisma().inventoryHold.updateMany({
+    where: {
+      id: { in: holdIds },
+      status: 'active',
+      stripePaymentIntentId: null,
+      stripeCheckoutSessionId: null,
+    },
+    data: { status: 'released' },
+  })
+}
+
 export async function createMultiTicketCheckout(
   input: MultiCheckoutInput,
-  deps?: { payments?: TicketPayments; now?: Date },
+  deps?: { payments?: TicketPayments; sender?: EmailSender; now?: Date },
 ): Promise<MultiCheckoutResult> {
   assertTestStripeKey(requireEnv('STRIPE_SECRET_KEY'))
   const rate = await consumeRateLimit({
@@ -240,7 +260,7 @@ export async function createMultiTicketCheckout(
     if (url) return { ok: true, url }
   }
 
-  return openMultiStripeSession(holds, deps?.payments ?? stripePayments(), {
+  return openMultiStripeSession(holds, deps?.payments ?? stripePayments(), deps?.sender ?? brevoSender, input.promoCodeId ?? null, {
     ...checkoutBuyerMetadata({
       name: input.name.trim(),
       firstName: input.firstName,
@@ -252,7 +272,13 @@ export async function createMultiTicketCheckout(
   })
 }
 
-async function openMultiStripeSession(holds: HoldRecord[], payments: TicketPayments, buyerMetadata: Record<string, string>): Promise<MultiCheckoutResult> {
+async function openMultiStripeSession(
+  holds: HoldRecord[],
+  payments: TicketPayments,
+  sender: EmailSender,
+  promoCodeId: string | null,
+  buyerMetadata: Record<string, string>,
+): Promise<MultiCheckoutResult> {
   const prisma = getPrisma()
   const holdIds = holds.map((h) => h.id)
 
@@ -264,9 +290,50 @@ async function openMultiStripeSession(holds: HoldRecord[], payments: TicketPayme
 
   const tierMap = new Map(tiers.map((t) => [t.id, t]))
   const event = tiers[0].event
+  const lines = holdLines(holds, (id) => tierMap.get(id))
+  if (promoCodeId && cartIsFreeOnly(lines)) {
+    await releaseUnstampedHolds(holdIds)
+    return { ok: false, status: 409, error: FREE_TICKET_PROMO_ERROR }
+  }
+  const promo = await loadRedeemablePromo(promoCodeId, event.id)
+  if (!promo.ok) {
+    await releaseUnstampedHolds(holdIds)
+    return { ok: false, status: promo.status, error: promo.error }
+  }
+  const charge = priceLines(lines, promo.promo)
+  if (charge.totalCents === 0) {
+    if (!charge.promoCodeId) {
+      await releaseUnstampedHolds(holdIds)
+      return { ok: false, status: 409, error: 'This order is below the minimum card charge.' }
+    }
+    const free = await fulfillFreeHolds({
+      holds,
+      eventId: event.id,
+      metadata: buyerMetadata,
+      charge,
+    }, { payments, sender })
+    if (!free.ok) {
+      await releaseUnstampedHolds(holdIds)
+      return free
+    }
+    return { ok: true, url: `${siteOrigin()}/buy/success?payment_intent=${encodeURIComponent(free.paymentIntentId)}` }
+  }
+  if (charge.totalCents < CARD_MIN_CHARGE_CENTS) {
+    await releaseUnstampedHolds(holdIds)
+    return { ok: false, status: 409, error: 'This order is below the minimum card charge.' }
+  }
+
   const origin = siteOrigin()
   const window = holdWindow(Date.now())
   const idempotencyKey = `multi_${holdIds.join('_').slice(0, 180)}`
+  const rawLines = holds.map((hold) => {
+    const tier = tierMap.get(hold.ticketTypeId)
+    return {
+      tierName: tier?.name ?? 'Ticket',
+      unitAmountCents: hold.unitPriceCents,
+      quantity: hold.quantity,
+    }
+  })
 
   try {
     const session = await payments.createMultiCheckoutSession({
@@ -277,24 +344,18 @@ async function openMultiStripeSession(holds: HoldRecord[], payments: TicketPayme
       customerEmail: holds[0].buyerEmail,
       eventName: event.name,
       currency: tierMap.get(holds[0].ticketTypeId)?.currency ?? 'usd',
-      feeCents: buyerFeeQuote(
-        holds.reduce((sum, hold) => sum + hold.quantity * hold.unitPriceCents, 0),
-        holds.reduce((sum, hold) => sum + feeUnitsForHold(hold, tierMap.get(hold.ticketTypeId)), 0),
-      ).feeCents,
-      lineItems: holds.map((hold) => {
-        const tier = tierMap.get(hold.ticketTypeId)
-        return {
-          tierName: tier?.name ?? 'Ticket',
-          unitAmountCents: hold.unitPriceCents,
-          quantity: hold.quantity,
-        }
-      }),
+      feeCents: charge.feeCents,
+      lineItems: discountLineItems(rawLines, charge.discountCents),
       successUrl: `${origin}/buy/success?session_id={CHECKOUT_SESSION_ID}`,
       cancelUrl: `${origin}/buy/${event.slug}?canceled=1`,
       sample: event.isSample,
       metadata: {
         hold_ids: holdIds.join(','),
         event_id: event.id,
+        face_cents: String(charge.faceCents),
+        fee_cents: String(charge.feeCents),
+        total_cents: String(charge.totalCents),
+        ...(charge.promoCodeId ? { promo_code_id: charge.promoCodeId, discount_cents: String(charge.discountCents) } : {}),
         ...buyerMetadata,
       },
     })
@@ -313,10 +374,7 @@ async function openMultiStripeSession(holds: HoldRecord[], payments: TicketPayme
     return { ok: true, url: session.url }
   } catch (error) {
     // Release holds that have no Stripe session yet
-    await prisma.inventoryHold.updateMany({
-      where: { id: { in: holdIds }, status: 'active', stripeCheckoutSessionId: null },
-      data: { status: 'released' },
-    })
+    await releaseUnstampedHolds(holdIds)
     const message = error instanceof Error ? error.message : 'Checkout failed'
     console.error(JSON.stringify({
       level: 'error',

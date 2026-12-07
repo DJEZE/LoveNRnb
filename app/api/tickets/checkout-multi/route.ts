@@ -19,6 +19,7 @@ export async function POST(req: NextRequest) {
       email?: string
       phone?: string | null
       gender?: string | null
+      promoCodeId?: string | null
     } | null
 
     if (!body || !Array.isArray(body.items) || body.items.length === 0) {
@@ -38,6 +39,7 @@ export async function POST(req: NextRequest) {
       idempotencyKey,
       rateSubject,
       clerkUserId: await readClerkUserId(),
+      promoCodeId: typeof body.promoCodeId === 'string' ? body.promoCodeId : null,
     })
 
     if (!result.ok) {

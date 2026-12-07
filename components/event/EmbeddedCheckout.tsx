@@ -52,7 +52,6 @@ export function EmbeddedCheckout({
   eventId,
   eventName,
   promoCodeId,
-  discountCents,
   savePaymentMethod,
   customerSessionClientSecret,
 }: {
@@ -69,7 +68,6 @@ export function EmbeddedCheckout({
   eventId?: string
   eventName?: string
   promoCodeId?: string
-  discountCents?: number
   savePaymentMethod?: boolean
   customerSessionClientSecret?: string | null
 }) {
@@ -107,7 +105,6 @@ export function EmbeddedCheckout({
         eventId={eventId}
         eventName={eventName}
         promoCodeId={promoCodeId}
-        discountCents={discountCents}
         savePaymentMethod={savePaymentMethod}
         customerSessionClientSecret={customerSessionClientSecret}
       />
@@ -128,7 +125,6 @@ function CheckoutFields({
   eventId,
   eventName,
   promoCodeId,
-  discountCents,
   savePaymentMethod,
 }: {
   amountCents: number
@@ -143,7 +139,6 @@ function CheckoutFields({
   eventId?: string
   eventName?: string
   promoCodeId?: string
-  discountCents?: number
   savePaymentMethod?: boolean
   customerSessionClientSecret?: string | null
 }) {
@@ -288,7 +283,6 @@ function CheckoutFields({
         phone: payer.phone,
         gender: payer.gender,
         promoCodeId: promoCodeId ?? null,
-        discountCents: discountCents ?? 0,
         savePaymentMethod: savePaymentMethod === true,
         ...readBrowserMetaCookies(),
       }),

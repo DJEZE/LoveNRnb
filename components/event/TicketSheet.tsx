@@ -257,7 +257,15 @@ export function TicketSheet({
   const [unlockError, setUnlockError] = useState<string | null>(null)
   const [unlocking, setUnlocking] = useState(false)
   const [promoCode, setPromoCode] = useState('')
-  const [promoApplied, setPromoApplied] = useState<{ id: string; code: string; discountCents: number; discountType: string; discountValue: number } | null>(null)
+  const [promoApplied, setPromoApplied] = useState<{
+    id: string
+    code: string
+    discountCents: number
+    feeCents: number
+    totalCents: number
+    discountType: string
+    discountValue: number
+  } | null>(null)
   const [promoError, setPromoError] = useState<string | null>(null)
   const [promoChecking, setPromoChecking] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -397,7 +405,18 @@ export function TicketSheet({
   const localQuote = totals.issuedTickets > 0 && totals.feeUnits > 0
     ? buyerFeeQuote(totals.faceCents, totals.feeUnits)
     : null
-  const localTotalLabel = localQuote ? formatCents(localQuote.totalCents, currency) : null
+  const baseQuote = quote ?? localQuote
+  const due = promoApplied
+    ? { feeCents: promoApplied.feeCents, totalCents: promoApplied.totalCents, discountCents: promoApplied.discountCents }
+    : baseQuote
+      ? { feeCents: baseQuote.feeCents, totalCents: baseQuote.totalCents, discountCents: 0 }
+      : null
+  const freeOrder = promoApplied != null && due?.totalCents === 0
+  const localTotalLabel = promoApplied
+    ? formatCents(promoApplied.totalCents, currency)
+    : localQuote
+      ? formatCents(localQuote.totalCents, currency)
+      : null
 
   const canContinue = continueBlockReason({
     tickets: totals.issuedTickets,
@@ -415,9 +434,7 @@ export function TicketSheet({
     }
     setContinueHint(null)
     if (eventId && eventName) {
-      const dueCents = localQuote
-        ? Math.max(0, localQuote.totalCents - (promoApplied?.discountCents ?? 0))
-        : totals.faceCents
+      const dueCents = due?.totalCents ?? totals.faceCents
       trackInitiateCheckout({
         content_name: eventName,
         content_ids: [eventId],
@@ -489,14 +506,31 @@ export function TicketSheet({
       const res = await fetch('/api/tickets/promo-code', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ eventId, code: trimmed, faceCents: totals.faceCents }),
+        body: JSON.stringify({ eventId, code: trimmed, items: apiItems }),
       })
-      const data = await res.json().catch(() => ({})) as { promoCodeId?: string; code?: string; discountCents?: number; discountType?: string; discountValue?: number; error?: string }
-      if (!res.ok) {
+      const data = await res.json().catch(() => ({})) as {
+        promoCodeId?: string
+        code?: string
+        discountCents?: number
+        feeCents?: number
+        totalCents?: number
+        discountType?: string
+        discountValue?: number
+        error?: string
+      }
+      if (!res.ok || typeof data.discountCents !== 'number' || typeof data.feeCents !== 'number' || typeof data.totalCents !== 'number') {
         setPromoError(data.error ?? 'Invalid promo code.')
         return
       }
-      setPromoApplied({ id: data.promoCodeId!, code: data.code!, discountCents: data.discountCents!, discountType: data.discountType!, discountValue: data.discountValue! })
+      setPromoApplied({
+        id: data.promoCodeId!,
+        code: data.code!,
+        discountCents: data.discountCents,
+        feeCents: data.feeCents,
+        totalCents: data.totalCents,
+        discountType: data.discountType!,
+        discountValue: data.discountValue!,
+      })
       setPromoCode('')
       idempotencyKey.current = null
     } catch {
@@ -547,7 +581,6 @@ export function TicketSheet({
           phone: parsed.buyer.phone,
           gender: parsed.buyer.gender,
           promoCodeId: promoApplied?.id ?? null,
-          discountCents: promoApplied?.discountCents ?? 0,
         }),
       })
       const data = await res.json().catch(() => ({})) as { error?: string; url?: string }
@@ -558,6 +591,48 @@ export function TicketSheet({
         return
       }
       window.location.assign(data.url)
+    } catch {
+      setError('Could not reach checkout. Try again.')
+      setPending(false)
+    }
+  }
+
+  async function claimFreeOrder() {
+    if (!enabled || !agreed || !freeOrder || !promoApplied) return
+    const parsed = parsePublicCheckout(buyer)
+    if (!parsed.ok) {
+      setError(parsed.error)
+      return
+    }
+    if (apiItems.length === 0) return
+    if (!idempotencyKey.current) idempotencyKey.current = crypto.randomUUID()
+    setPending(true)
+    setError(null)
+    try {
+      const res = await fetch('/api/tickets/free-order', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'idempotency-key': idempotencyKey.current,
+        },
+        body: JSON.stringify({
+          items: apiItems,
+          firstName: parsed.buyer.firstName,
+          lastName: parsed.buyer.lastName,
+          email: parsed.buyer.email,
+          phone: parsed.buyer.phone,
+          gender: parsed.buyer.gender,
+          promoCodeId: promoApplied.id,
+        }),
+      })
+      const data = await res.json().catch(() => ({})) as { error?: string; paymentIntentId?: string }
+      if (!res.ok || !data.paymentIntentId) {
+        if (res.status === 400 || res.status === 409) idempotencyKey.current = null
+        setError(data.error ?? 'Could not complete that order.')
+        setPending(false)
+        return
+      }
+      window.location.assign(`/buy/success?payment_intent=${encodeURIComponent(data.paymentIntentId)}`)
     } catch {
       setError('Could not reach checkout. Try again.')
       setPending(false)
@@ -709,14 +784,14 @@ export function TicketSheet({
                     )}
                     <div className="mt-2 flex justify-between gap-3 font-body text-sm text-white/60">
                       <span>Service fee (incl. sales tax)</span>
-                      <span className="tabular-nums">{(quote ?? localQuote) ? formatCents((quote ?? localQuote)!.feeCents, quote?.currency ?? currency) : '—'}</span>
+                      <span className="tabular-nums">{due ? formatCents(due.feeCents, quote?.currency ?? currency) : '—'}</span>
                     </div>
                   </div>
 
-                  {surface === 'embedded' && localQuote && payDock ? (
+                  {surface === 'embedded' && due && due.totalCents >= 50 && payDock ? (
                     <EmbeddedCheckout
                       publishableKey={publishableKey}
-                      amountCents={Math.max(50, localQuote.totalCents - (promoApplied?.discountCents ?? 0))}
+                      amountCents={due.totalCents}
                       currency={quote?.currency ?? currency}
                       items={apiItems}
                       buyer={buyer}
@@ -727,7 +802,6 @@ export function TicketSheet({
                       eventId={eventId}
                       eventName={eventName}
                       promoCodeId={promoApplied?.id}
-                      discountCents={promoApplied?.discountCents}
                       savePaymentMethod={savePaymentMethod}
                       customerSessionClientSecret={customerSessionClientSecret}
                       onBuyer={(next) => {
@@ -738,13 +812,13 @@ export function TicketSheet({
                       }}
                     />
                   ) : null}
-                  {surface === 'hosted' ? (
+                  {surface === 'hosted' && !freeOrder ? (
                     <div className="mt-3" data-testid="payment-method">
                       <p className="font-body text-xs text-white/45">Payment method</p>
                       <p className="mt-1 flex h-11 items-center rounded-xl border border-white/15 px-3 font-body text-sm text-white">Pay with card</p>
                     </div>
                   ) : null}
-                  {surface !== 'embedded' || payMode !== 'wallet' ? (
+                  {freeOrder || surface !== 'embedded' || payMode !== 'wallet' ? (
                     <BuyerFields
                       firstName={firstName}
                       lastName={lastName}
@@ -774,10 +848,8 @@ export function TicketSheet({
 
                   <div className="mt-3 flex justify-between gap-3 font-body text-base font-semibold text-white">
                     <span>Total due</span>
-                    <span className="tabular-nums">
-                      {(quote ?? localQuote)
-                        ? formatCents(Math.max(0, (quote ?? localQuote)!.totalCents - (promoApplied?.discountCents ?? 0)), quote?.currency ?? currency)
-                        : '—'}
+                    <span className="tabular-nums" data-testid="total-due">
+                      {due ? formatCents(due.totalCents, quote?.currency ?? currency) : '—'}
                     </span>
                   </div>
                 </div>
@@ -796,7 +868,20 @@ export function TicketSheet({
                     body: JSON.stringify({ gender: value }),
                   }).catch(() => {})
                 }} />
-                {surface === 'hosted' ? (
+                {freeOrder ? (
+                  <div className="mt-2">
+                    <button
+                      type="button"
+                      data-testid="get-tickets"
+                      disabled={!enabled || pending || !agreed || !parsePublicCheckout(buyer).ok}
+                      onClick={() => void claimFreeOrder()}
+                      className="h-12 w-full rounded-full bg-[#CC0000] font-body text-base font-semibold text-white disabled:opacity-40"
+                    >
+                      {pending ? 'Sending tickets…' : 'Get tickets'}
+                    </button>
+                    <MarketingConsentNotice className="mt-2 text-center" />
+                  </div>
+                ) : surface === 'hosted' ? (
                   <form onSubmit={onCheckout} className="mt-2">
                     <button
                       type="submit"
@@ -804,7 +889,7 @@ export function TicketSheet({
                       disabled={!enabled || pending || !agreed || !quoteReady || !requireCheckoutGender(gender).ok}
                       className="h-12 w-full rounded-full bg-[#CC0000] font-body text-base font-semibold text-white disabled:opacity-40"
                     >
-                      {pending ? 'Paying…' : `Pay ${quote ? formatCents(quote.totalCents, quote.currency) : ''}`}
+                      {pending ? 'Paying…' : `Pay ${due ? formatCents(due.totalCents, currency) : ''}`}
                     </button>
                     <MarketingConsentNotice className="mt-2 text-center" />
                   </form>
