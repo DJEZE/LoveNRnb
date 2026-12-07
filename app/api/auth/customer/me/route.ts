@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { auth, currentUser, clerkClient } from '@clerk/nextjs/server'
+import { auth, clerkClient, currentUser } from '@clerk/nextjs/server'
 import { parseBuyerGender } from '@/lib/tickets/buyer'
+import { profileFromClerkUser } from '@/lib/accounts/clerk-event'
+import { readClerkProfile } from '@/lib/accounts/session'
+import { setMarketingOptIn, upsertClerkUser } from '@/lib/accounts/sync'
+import { getPrisma } from '@/lib/tickets/db'
 
 export const runtime = 'nodejs'
 
@@ -11,47 +15,45 @@ type PrivateMeta = {
   tiktok?: string
 }
 
-function getMeta(user: Awaited<ReturnType<typeof currentUser>>): PrivateMeta {
-  return (user?.privateMetadata ?? {}) as PrivateMeta
-}
-
 export async function GET() {
-  const { userId } = await auth()
-  if (!userId) return NextResponse.json({ customer: null })
-
-  const user = await currentUser()
-  if (!user) return NextResponse.json({ customer: null })
-
-  const meta = getMeta(user)
-  const email = user.emailAddresses[0]?.emailAddress ?? ''
-  const firstName = user.firstName ?? ''
-  const lastName = user.lastName ?? ''
-  const name = [firstName, lastName].filter(Boolean).join(' ')
-  const phone = (user.phoneNumbers[0]?.phoneNumber ?? '') as string
-  const gender = parseBuyerGender(meta.gender)
-
-  return NextResponse.json({
-    customer: {
-      name,
-      email,
-      phone,
-      gender: gender && gender !== 'invalid' ? gender : null,
-      birthday: meta.birthday ?? null,
-      instagram: meta.instagram ?? null,
-      tiktok: meta.tiktok ?? null,
-    },
-  })
+  try {
+    const { userId } = await auth()
+    if (!userId) return NextResponse.json({ customer: null })
+    const user = await currentUser()
+    if (!user) return NextResponse.json({ customer: null })
+    const profile = profileFromClerkUser(user)
+    const meta = (user.privateMetadata ?? {}) as PrivateMeta
+    const gender = parseBuyerGender(meta.gender)
+    const account = await accountFlags(profile.clerkUserId)
+    const name = [profile.firstName, profile.lastName].filter(Boolean).join(' ')
+    return NextResponse.json({
+      customer: {
+        name,
+        email: profile.primaryEmail ?? '',
+        phone: profile.phone,
+        gender: gender && gender !== 'invalid' ? gender : null,
+        birthday: meta.birthday ?? null,
+        instagram: meta.instagram ?? null,
+        tiktok: meta.tiktok ?? null,
+        marketingEmail: account.marketingEmail,
+        hasSavedCustomer: account.hasSavedCustomer,
+      },
+    })
+  } catch {
+    return NextResponse.json({ customer: null })
+  }
 }
 
 export async function PATCH(req: NextRequest) {
-  const { userId } = await auth()
-  if (!userId) return NextResponse.json({ error: 'Not logged in' }, { status: 401 })
+  const profile = await readClerkProfile()
+  if (!profile) return NextResponse.json({ error: 'Not logged in' }, { status: 401 })
 
   const body = await req.json().catch(() => ({})) as {
     gender?: string
     birthday?: string | null
     instagram?: string | null
     tiktok?: string | null
+    marketingEmail?: boolean
   }
 
   const update: PrivateMeta = {}
@@ -79,10 +81,47 @@ export async function PATCH(req: NextRequest) {
     update.tiktok = body.tiktok?.replace(/^@/, '').trim() || undefined
   }
 
-  const client = await clerkClient()
-  await client.users.updateUserMetadata(userId, {
-    privateMetadata: update,
-  })
+  if (Object.keys(update).length > 0) {
+    const client = await clerkClient()
+    await client.users.updateUserMetadata(profile.clerkUserId, {
+      privateMetadata: update,
+    })
+  }
+
+  if (typeof body.marketingEmail === 'boolean') {
+    try {
+      const customerId = await upsertClerkUser(profile)
+      await setMarketingOptIn(customerId, body.marketingEmail)
+    } catch (error) {
+      console.error(JSON.stringify({
+        level: 'error',
+        msg: 'marketing_opt_in_failed',
+        error: error instanceof Error ? error.message : 'marketing opt-in failed',
+      }))
+      return NextResponse.json({ error: 'Could not save email preference.' }, { status: 503 })
+    }
+  }
 
   return NextResponse.json({ ok: true })
+}
+
+async function accountFlags(clerkUserId: string): Promise<{ marketingEmail: boolean; hasSavedCustomer: boolean }> {
+  try {
+    const account = await getPrisma().customer.findUnique({
+      where: { clerkUserId },
+      select: { marketingEmail: true, marketingConsentAt: true, stripeCustomerId: true, deletedAt: true },
+    })
+    if (!account || account.deletedAt) return { marketingEmail: false, hasSavedCustomer: false }
+    return {
+      marketingEmail: account.marketingEmail && account.marketingConsentAt !== null,
+      hasSavedCustomer: Boolean(account.stripeCustomerId),
+    }
+  } catch (error) {
+    console.error(JSON.stringify({
+      level: 'error',
+      msg: 'customer_account_unavailable',
+      error: error instanceof Error ? error.message : 'account lookup failed',
+    }))
+    return { marketingEmail: false, hasSavedCustomer: false }
+  }
 }

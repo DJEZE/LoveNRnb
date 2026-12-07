@@ -43,6 +43,36 @@ export default async function AccountPage() {
         </Link>
 
         <Link
+          href="/account/orders"
+          className="group bg-zinc-900 border border-zinc-800 rounded-2xl px-5 py-5 flex items-center justify-between hover:border-zinc-600 transition-colors"
+        >
+          <div>
+            <p className="font-body text-xs uppercase tracking-[0.15em] text-zinc-500 mb-1">Orders</p>
+            <p className="font-display font-black uppercase text-white text-xl leading-tight">Past orders</p>
+            <p className="font-body text-xs text-zinc-500 mt-1">Receipts linked to this account</p>
+          </div>
+        </Link>
+        <Link
+          href="/account/saved"
+          className="group bg-zinc-900 border border-zinc-800 rounded-2xl px-5 py-5 flex items-center justify-between hover:border-zinc-600 transition-colors"
+        >
+          <div>
+            <p className="font-body text-xs uppercase tracking-[0.15em] text-zinc-500 mb-1">Saved</p>
+            <p className="font-display font-black uppercase text-white text-xl leading-tight">Saved events</p>
+            <p className="font-body text-xs text-zinc-500 mt-1">Events you bookmarked while signed in</p>
+          </div>
+        </Link>
+        <Link
+          href="/account/claim"
+          className="group bg-zinc-900 border border-zinc-800 rounded-2xl px-5 py-5 flex items-center justify-between hover:border-zinc-600 transition-colors"
+        >
+          <div>
+            <p className="font-body text-xs uppercase tracking-[0.15em] text-zinc-500 mb-1">Guest orders</p>
+            <p className="font-display font-black uppercase text-white text-xl leading-tight">Claim tickets</p>
+            <p className="font-body text-xs text-zinc-500 mt-1">Use a verified email or a one-time code</p>
+          </div>
+        </Link>
+        <Link
           href="/"
           className="group bg-zinc-900 border border-zinc-800 rounded-2xl px-5 py-5 flex items-center justify-between hover:border-zinc-600 transition-colors"
         >

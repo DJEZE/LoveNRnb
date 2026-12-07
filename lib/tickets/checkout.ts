@@ -6,6 +6,7 @@ import { getPrisma, isUniqueConflict } from './db'
 import { heldAdmissions, lockTicketType, releaseExpiredEmbeddedHolds, releaseSignaledHolds } from './inventory'
 import { consumeRateLimit } from './rate-limit'
 import { stripePayments, type TicketPayments } from './payments'
+import { clerkUserMetadata } from '@/lib/accounts/clerk-id'
 import { checkoutBuyerMetadata } from './buyer'
 import { usableExternalUrl } from './posh'
 
@@ -23,6 +24,7 @@ export type CheckoutInput = {
   gender?: string | null
   idempotencyKey: string
   rateSubject: string
+  clerkUserId?: string | null
 }
 
 export type CheckoutResult =
@@ -98,13 +100,16 @@ export async function createTicketCheckout(
     })
   if (!('hold' in reserved)) return reserved
 
-  return openStripeSession(reserved.hold, deps?.payments ?? stripePayments(), checkoutBuyerMetadata({
-    name,
-    firstName: input.firstName,
-    lastName: input.lastName,
-    phone,
-    gender: input.gender,
-  }))
+  return openStripeSession(reserved.hold, deps?.payments ?? stripePayments(), {
+    ...checkoutBuyerMetadata({
+      name,
+      firstName: input.firstName,
+      lastName: input.lastName,
+      phone,
+      gender: input.gender,
+    }),
+    ...clerkUserMetadata(input.clerkUserId),
+  })
 }
 
 async function reserveHold(input: {

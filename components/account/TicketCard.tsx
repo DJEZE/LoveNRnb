@@ -8,6 +8,7 @@ type Ticket = {
   orderPublicNumber: string
   ticketTypeName: string
   admits: number
+  checkedIn?: boolean
   signedToken: string | null
 }
 
@@ -40,6 +41,9 @@ export function TicketCard({ ticket }: { ticket: Ticket }) {
           {ticket.admits > 1 && (
             <p className="font-body text-xs text-zinc-500 mt-0.5">Admits {ticket.admits}</p>
           )}
+          {ticket.checkedIn ? (
+            <p className="font-body text-xs text-zinc-300 mt-0.5">Checked in</p>
+          ) : null}
         </div>
         <div className="flex items-center gap-2">
           {ticket.signedToken && (

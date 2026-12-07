@@ -1,0 +1,273 @@
+import crypto from 'node:crypto'
+import type { ClerkProfile } from './clerk-event'
+import { syncBrevoContact } from './brevo-contact'
+import { getPrisma, isUniqueConflict } from '@/lib/tickets/db'
+
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+
+export function referralCode(bytes: (size: number) => Buffer = (size) => crypto.randomBytes(size)): string {
+  const raw = bytes(8)
+  return Array.from(raw, (value) => ALPHABET[value % ALPHABET.length]).join('')
+}
+
+export function deliverableEmail(email: string | null | undefined): email is string {
+  if (!email) return false
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && !email.endsWith('@accounts.invalid')
+}
+
+export async function applyClerkDelivery(input: {
+  deliveryId: string
+  type: 'user.created' | 'user.updated' | 'user.deleted'
+  profile: ClerkProfile
+}): Promise<{ duplicate: boolean }> {
+  const state = await claimDelivery(input.deliveryId, input.type)
+  if (state === 'done') return { duplicate: true }
+  if (input.type === 'user.deleted') await anonymizeClerkUser(input.profile.clerkUserId)
+  else await upsertClerkUser(input.profile)
+  await getPrisma().webhookEvent.update({
+    where: { eventId: input.deliveryId },
+    data: { processedAt: new Date(), error: null },
+  })
+  return { duplicate: false }
+}
+
+export async function upsertClerkUser(profile: ClerkProfile): Promise<string> {
+  const prisma = getPrisma()
+  let email = normalizeEmail(profile.primaryEmail) ?? placeholderEmail(profile.clerkUserId)
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const existing = await prisma.customer.findUnique({ where: { clerkUserId: profile.clerkUserId } })
+    if (existing?.deletedAt) return existing.id
+    if (existing) {
+      await updateLiveAccount(existing.id, profile, email)
+      return existing.id
+    }
+    try {
+      const created = await prisma.customer.create({
+        data: {
+          clerkUserId: profile.clerkUserId,
+          email,
+          name: displayName(profile),
+          phone: cleanPhone(profile.phone),
+          emailVerified: verified(profile, email),
+          marketingEmail: false,
+          marketingSms: false,
+          referralCode: referralCode(),
+        },
+      })
+      if (verified(profile, email)) await linkVerifiedOrders(created.id, profile.clerkUserId, email)
+      return created.id
+    } catch (error) {
+      if (!isUniqueConflict(error)) throw error
+      const fields = uniqueFields(error)
+      if (fields.some((field) => field.includes('email'))) {
+        const other = await prisma.customer.findUnique({ where: { email } })
+        if (other && !other.clerkUserId && !other.deletedAt && verified(profile, email)) {
+          await prisma.customer.update({
+            where: { id: other.id },
+            data: {
+              clerkUserId: profile.clerkUserId,
+              name: displayName(profile),
+              phone: cleanPhone(profile.phone),
+              emailVerified: true,
+              referralCode: other.referralCode ?? referralCode(),
+            },
+          })
+          await linkVerifiedOrders(other.id, profile.clerkUserId, email)
+          return other.id
+        }
+        email = placeholderEmail(profile.clerkUserId)
+        continue
+      }
+    }
+  }
+  const saved = await prisma.customer.findUnique({ where: { clerkUserId: profile.clerkUserId } })
+  if (saved) return saved.id
+  throw new Error(`Could not save Clerk user ${profile.clerkUserId}`)
+}
+
+export async function anonymizeClerkUser(clerkUserId: string): Promise<void> {
+  const prisma = getPrisma()
+  const existing = await prisma.customer.findUnique({ where: { clerkUserId } })
+  if (existing?.deletedAt) return
+  if (existing && deliverableEmail(existing.email)) {
+    await syncBrevoContact({
+      email: existing.email,
+      firstName: existing.name,
+      lastName: '',
+      phone: existing.phone,
+      marketingOptIn: false,
+    }, brevoEnv())
+  }
+  if (!existing) {
+    await prisma.customer.create({
+      data: {
+        clerkUserId,
+        email: `deleted+${clerkUserId}@accounts.invalid`,
+        name: 'Deleted',
+        emailVerified: false,
+        marketingEmail: false,
+        marketingSms: false,
+        deletedAt: new Date(),
+        referralCode: referralCode(),
+      },
+    })
+    return
+  }
+  await prisma.customer.update({
+    where: { id: existing.id },
+    data: {
+      email: `deleted+${existing.id}@accounts.invalid`,
+      name: 'Deleted',
+      phone: null,
+      emailVerified: false,
+      marketingEmail: false,
+      marketingSms: false,
+      marketingConsentAt: null,
+      deletedAt: new Date(),
+    },
+  })
+}
+
+export async function setMarketingOptIn(customerId: string, optIn: boolean): Promise<void> {
+  const customer = await getPrisma().customer.update({
+    where: { id: customerId },
+    data: {
+      marketingEmail: optIn,
+      marketingConsentAt: optIn ? new Date() : null,
+    },
+  })
+  if (!deliverableEmail(customer.email)) return
+  await syncBrevoContact({
+    email: customer.email,
+    firstName: customer.name,
+    lastName: '',
+    phone: customer.phone,
+    marketingOptIn: optIn,
+  }, brevoEnv())
+}
+
+export async function viewerForClerkUser(clerkUserId: string): Promise<
+  { clerkUserId: string; customerId: string | null; deleted: boolean }
+> {
+  try {
+    const account = await getPrisma().customer.findUnique({
+      where: { clerkUserId },
+      select: { id: true, deletedAt: true },
+    })
+    if (!account) return { clerkUserId, customerId: null, deleted: false }
+    return { clerkUserId, customerId: account.id, deleted: account.deletedAt !== null }
+  } catch (error) {
+    console.error(JSON.stringify({
+      level: 'error',
+      msg: 'customer_account_unavailable',
+      error: error instanceof Error ? error.message : 'account lookup failed',
+    }))
+    return { clerkUserId, customerId: null, deleted: false }
+  }
+}
+
+export async function linkVerifiedOrders(customerId: string, clerkUserId: string, email: string): Promise<number> {
+  if (!deliverableEmail(email)) return 0
+  const prisma = getPrisma()
+  const orders = await prisma.order.findMany({
+    where: {
+      email: { equals: email, mode: 'insensitive' },
+      clerkUserId: null,
+      OR: [{ customerId: null }, { customerId }],
+    },
+    select: { id: true },
+  })
+  if (orders.length === 0) return 0
+  await prisma.order.updateMany({
+    where: { id: { in: orders.map((order) => order.id) } },
+    data: { clerkUserId, customerId },
+  })
+  return orders.length
+}
+
+async function updateLiveAccount(customerId: string, profile: ClerkProfile, email: string): Promise<void> {
+  const prisma = getPrisma()
+  const current = await prisma.customer.findUniqueOrThrow({ where: { id: customerId } })
+  const nextEmail = email === current.email || !(await emailTaken(email, customerId)) ? email : current.email
+  const updated = await prisma.customer.update({
+    where: { id: customerId },
+    data: {
+      email: nextEmail,
+      name: displayName(profile),
+      phone: cleanPhone(profile.phone),
+      emailVerified: verified(profile, nextEmail),
+      referralCode: current.referralCode ?? referralCode(),
+    },
+  })
+  if (verified(profile, nextEmail)) await linkVerifiedOrders(customerId, profile.clerkUserId, nextEmail)
+  if (updated.marketingEmail && deliverableEmail(updated.email)) {
+    await syncBrevoContact({
+      email: updated.email,
+      firstName: updated.name,
+      lastName: '',
+      phone: updated.phone,
+      marketingOptIn: true,
+    }, brevoEnv())
+  }
+}
+
+async function emailTaken(email: string, customerId: string): Promise<boolean> {
+  const other = await getPrisma().customer.findUnique({ where: { email } })
+  return Boolean(other && other.id !== customerId)
+}
+
+async function claimDelivery(deliveryId: string, eventType: string): Promise<'done' | 'work'> {
+  const prisma = getPrisma()
+  const id = crypto.randomUUID()
+  const inserted = await prisma.$queryRaw<{ id: string }[]>`
+    INSERT INTO webhook_events (id, provider, event_id, event_type, created_at)
+    VALUES (${id}, 'clerk', ${deliveryId}, ${eventType}, NOW())
+    ON CONFLICT (event_id) DO NOTHING
+    RETURNING id
+  `
+  if (inserted.length > 0) return 'work'
+  const row = await prisma.webhookEvent.findUnique({ where: { eventId: deliveryId } })
+  if (!row) throw new Error(`Webhook event ${deliveryId} disappeared after a unique conflict`)
+  if (row.processedAt) return 'done'
+  return 'work'
+}
+
+function brevoEnv(): { apiKey?: string; listId?: string } {
+  return {
+    apiKey: process.env.BREVO_API_KEY,
+    listId: process.env.BREVO_LIST_ID,
+  }
+}
+
+function verified(profile: ClerkProfile, email: string): boolean {
+  return profile.primaryEmailVerified && normalizeEmail(profile.primaryEmail) === email
+}
+
+function normalizeEmail(email: string | null): string | null {
+  const value = email?.trim().toLowerCase() ?? ''
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return null
+  return value
+}
+
+function placeholderEmail(clerkUserId: string): string {
+  return `clerk+${clerkUserId}@accounts.invalid`
+}
+
+function displayName(profile: ClerkProfile): string {
+  const name = [profile.firstName, profile.lastName].filter(Boolean).join(' ').trim()
+  return name || 'Guest'
+}
+
+function cleanPhone(phone: string | null): string | null {
+  const value = phone?.trim() ?? ''
+  if (!value) return null
+  return value.slice(0, 40)
+}
+
+function uniqueFields(error: unknown): string[] {
+  if (!isUniqueConflict(error)) return []
+  const target = (error as { meta?: { target?: string | string[] } }).meta?.target
+  if (Array.isArray(target)) return target
+  if (typeof target === 'string') return [target]
+  return []
+}

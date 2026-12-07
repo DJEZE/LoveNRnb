@@ -52,6 +52,8 @@ export function EmbeddedCheckout({
   eventName,
   promoCodeId,
   discountCents,
+  savePaymentMethod,
+  customerSessionClientSecret,
 }: {
   publishableKey: string
   amountCents: number
@@ -67,12 +69,15 @@ export function EmbeddedCheckout({
   eventName?: string
   promoCodeId?: string
   discountCents?: number
+  savePaymentMethod?: boolean
+  customerSessionClientSecret?: string | null
 }) {
   const stripePromise = useMemo(() => stripeFor(publishableKey), [publishableKey])
   const options = useMemo(() => ({
     mode: 'payment' as const,
     amount: amountCents,
     currency: currency.toLowerCase(),
+    ...(customerSessionClientSecret ? { customerSessionClientSecret } : {}),
     appearance: {
       theme: 'night' as const,
       variables: {
@@ -84,7 +89,7 @@ export function EmbeddedCheckout({
         fontFamily: 'system-ui, sans-serif',
       },
     },
-  }), [amountCents, currency])
+  }), [amountCents, currency, customerSessionClientSecret])
 
   return (
     <Elements stripe={stripePromise} options={options}>
@@ -102,6 +107,8 @@ export function EmbeddedCheckout({
         eventName={eventName}
         promoCodeId={promoCodeId}
         discountCents={discountCents}
+        savePaymentMethod={savePaymentMethod}
+        customerSessionClientSecret={customerSessionClientSecret}
       />
     </Elements>
   )
@@ -121,6 +128,7 @@ function CheckoutFields({
   eventName,
   promoCodeId,
   discountCents,
+  savePaymentMethod,
 }: {
   amountCents: number
   currency: string
@@ -135,6 +143,8 @@ function CheckoutFields({
   eventName?: string
   promoCodeId?: string
   discountCents?: number
+  savePaymentMethod?: boolean
+  customerSessionClientSecret?: string | null
 }) {
   const stripe = useStripe()
   const elements = useElements()
@@ -278,6 +288,7 @@ function CheckoutFields({
         gender: payer.gender,
         promoCodeId: promoCodeId ?? null,
         discountCents: discountCents ?? 0,
+        savePaymentMethod: savePaymentMethod === true,
         ...readBrowserMetaCookies(),
       }),
     })
