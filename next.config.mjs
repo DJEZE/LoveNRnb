@@ -4,7 +4,7 @@ const nextConfig = {
   async redirects() {
     return [
       { source: '/live/charlotte', destination: '/live', permanent: false },
-      { source: '/buy/:slug', destination: '/e/:slug', permanent: false },
+      { source: '/buy/:slug((?!success$)[^/]+)', destination: '/e/:slug', permanent: false },
     ]
   },
   async headers() {

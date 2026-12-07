@@ -121,7 +121,7 @@ function TierCard({
           {size} pack
         </p>
       ) : null}
-      {tier.description ? <p className="mt-2 truncate font-body text-xs text-white/45">{tier.description}</p> : null}
+      {tier.description ? <p className="mt-2 font-body text-xs text-white/45">{tier.description}</p> : null}
       {!tier.onSale && tier.reason ? <p className="mt-2 font-body text-xs text-white/40">{tier.reason}</p> : null}
     </div>
   )
@@ -160,7 +160,7 @@ function TierGroups({
             >
               <span className="min-w-0 font-body text-sm text-white">
                 {group.label}
-                <span className="ml-2 text-white/45">{group.tiers.length}</span>
+                <span className="ml-2 text-white/45" aria-label={`${group.tiers.length} ticket types`}>{group.tiers.length}</span>
               </span>
               {fromLabel ? (
                 <span className="ml-auto shrink-0 font-body text-xs text-white/50" data-testid={`group-from-${group.id}`}>{fromLabel}</span>
@@ -576,7 +576,7 @@ export function TicketSheet({
             onKeyDown={onDialogKeyDown}
             className="absolute flex w-full flex-col overflow-hidden bg-black text-white max-md:inset-0 max-md:h-[100dvh] md:left-1/2 md:top-1/2 md:h-[min(844px,calc(100%-2rem))] md:w-[min(420px,calc(100%-2rem))] md:-translate-x-1/2 md:-translate-y-1/2 md:border md:border-white/15"
           >
-            <div className="flex items-center gap-2 px-4 pb-2 pt-3">
+            <div className="shrink-0 flex items-center gap-2 px-4 pb-2 pt-3">
               {step === 'checkout' ? (
                 <button
                   type="button"
@@ -604,12 +604,12 @@ export function TicketSheet({
               </button>
             </div>
 
-            <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+            <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto px-4 pb-8">
               {step === 'tickets' ? (
                 <>
                   <TierGroups tiers={tiers} groups={groups} quantities={quantities} onChange={setQty} />
                   <div className="mt-3 rounded-2xl border border-white/10 p-3">
-                    <p className="font-body text-xs uppercase tracking-[0.16em] text-white/50">Access code</p>
+                    <p id="access-code-label" className="font-body text-xs uppercase tracking-[0.16em] text-white/50">Access code</p>
                     <div className="mt-2 flex gap-2">
                       <input
                         value={code}
@@ -621,6 +621,7 @@ export function TicketSheet({
                           }
                         }}
                         autoComplete="off"
+                        aria-labelledby="access-code-label"
                         placeholder="Code"
                         className="h-9 min-w-0 flex-1 border border-white/15 bg-black px-3 font-body text-sm text-white placeholder:text-white/30"
                       />
@@ -800,9 +801,9 @@ export function TicketSheet({
                 <button
                   type="button"
                   data-testid="continue-checkout"
-                  aria-disabled={!canContinue}
+                  disabled={!canContinue}
                   onClick={tryContinue}
-                  className={`h-12 w-full rounded-full bg-[#CC0000] font-body text-base font-semibold text-white ${canContinue ? '' : 'opacity-40'}`}
+                  className="h-12 w-full rounded-full bg-[#CC0000] font-body text-base font-semibold text-white disabled:opacity-40"
                 >
                   {ticketButtonLabel(totals.issuedTickets, localTotalLabel)}
                 </button>

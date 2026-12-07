@@ -143,7 +143,7 @@ export default function AustinPage() {
               <AnimatedSection delay={0.1} className="max-w-5xl">
                 <div className="inline-flex items-center gap-2 border border-gold/40 px-4 py-2 mb-8">
                   <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse flex-shrink-0" />
-                  <span className="font-body text-2xs text-gold uppercase tracking-[0.25em]">Night 2 · Friday, Apr 17</span>
+                  <span className="font-body text-2xs text-gold uppercase tracking-[0.25em]">Night 2 · Saturday, Apr 17</span>
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-start">
@@ -175,7 +175,7 @@ export default function AustinPage() {
                   <div className="space-y-0 border-t border-white/10 self-center">
                     {[
                       { label: 'Date', value: 'April 17, 2027' },
-                      { label: 'Day', value: 'Friday' },
+                      { label: 'Day', value: 'Saturday' },
                       { label: 'Venue', value: 'Rivere' },
                       { label: 'City', value: 'Austin, TX' },
                     ].map(({ label, value }) => (

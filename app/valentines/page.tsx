@@ -295,7 +295,7 @@ export default function ValentinesPage() {
                   Get Tickets
                 </a>
                 <p className="font-body text-2xs text-white/20 mt-6">
-                  Venue and full event details to be announced · 21+ · Houston, TX
+                  Tribeca · 2222 Emancipation Ave · Houston, TX · 21+
                 </p>
               </AnimatedSection>
             </div>
