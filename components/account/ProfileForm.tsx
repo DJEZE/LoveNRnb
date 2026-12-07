@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react'
 
-type Profile = { birthday: string; instagram: string; tiktok: string; marketingEmail: boolean }
+type Profile = { birthday: string; instagram: string; tiktok: string }
 
 const inputClass = 'h-11 w-full border border-zinc-700 bg-zinc-900 px-3 font-body text-sm text-white placeholder:text-zinc-600 focus:border-zinc-400 focus:outline-none'
 
 export function ProfileForm() {
-  const [profile, setProfile] = useState<Profile>({ birthday: '', instagram: '', tiktok: '', marketingEmail: false })
+  const [profile, setProfile] = useState<Profile>({ birthday: '', instagram: '', tiktok: '' })
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -16,13 +16,12 @@ export function ProfileForm() {
   useEffect(() => {
     fetch('/api/auth/customer/me', { credentials: 'include' })
       .then((r) => r.json())
-      .then((d: { customer: { birthday?: string | null; instagram?: string | null; tiktok?: string | null; marketingEmail?: boolean } | null }) => {
+      .then((d: { customer: { birthday?: string | null; instagram?: string | null; tiktok?: string | null } | null }) => {
         if (!d.customer) return
         setProfile({
           birthday: d.customer.birthday ?? '',
           instagram: d.customer.instagram ?? '',
           tiktok: d.customer.tiktok ?? '',
-          marketingEmail: d.customer.marketingEmail === true,
         })
       })
       .catch(() => {})
@@ -43,7 +42,6 @@ export function ProfileForm() {
           birthday: profile.birthday || null,
           instagram: profile.instagram || null,
           tiktok: profile.tiktok || null,
-          marketingEmail: profile.marketingEmail,
         }),
       })
       if (!res.ok) {
@@ -110,17 +108,6 @@ export function ProfileForm() {
           />
         </div>
       </div>
-
-      <label className="flex items-start gap-2 font-body text-sm text-zinc-300" htmlFor="marketing-email">
-        <input
-          id="marketing-email"
-          type="checkbox"
-          className="mt-1"
-          checked={profile.marketingEmail}
-          onChange={(e) => setProfile((p) => ({ ...p, marketingEmail: e.target.checked }))}
-        />
-        <span>Email me about upcoming LoveNRnB events. Leave this unchecked and we will not add you to the mailing list.</span>
-      </label>
 
       {error ? <p className="font-body text-sm text-[#CC0000]" role="alert">{error}</p> : null}
 

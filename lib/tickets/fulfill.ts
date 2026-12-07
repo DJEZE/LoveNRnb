@@ -10,6 +10,7 @@ import { feeUnitsForHold } from './bundle'
 import { clerkUserIdFromMetadata } from '@/lib/accounts/clerk-id'
 import { buyerForOrder, type StoredBuyer } from './buyer'
 import { syncBuyerToLaylo } from './laylo'
+import { syncBrevoContact } from '@/lib/accounts/brevo-contact'
 import { sendCapiPurchase } from '../meta/capi'
 import { pixelId } from '../meta/pixel'
 import type { PrismaClient } from '@prisma/client'
@@ -351,6 +352,7 @@ export async function fulfillPaidSession(
   } else {
     await ensureTicketEmail(result.orderId, 'tickets', deps.sender)
     void syncBuyerToLaylo({ email: hold.buyerEmail, name: hold.buyerName, phone: hold.buyerPhone })
+    void syncBrevoContact({ email: hold.buyerEmail, firstName: hold.buyerName ?? '', lastName: '', phone: hold.buyerPhone, marketingOptIn: true }, { apiKey: process.env.BREVO_API_KEY, listId: process.env.BREVO_LIST_ID })
     void fireCapiPurchase(result.orderId, session)
   }
   return result
@@ -525,6 +527,7 @@ export async function fulfillMultiTierSession(
   } else {
     await ensureTicketEmail(result.orderId, 'tickets', deps.sender)
     void syncBuyerToLaylo({ email: holds[0].buyerEmail, name: holds[0].buyerName, phone: holds[0].buyerPhone })
+    void syncBrevoContact({ email: holds[0].buyerEmail, firstName: holds[0].buyerName ?? '', lastName: '', phone: holds[0].buyerPhone, marketingOptIn: true }, { apiKey: process.env.BREVO_API_KEY, listId: process.env.BREVO_LIST_ID })
     void fireCapiPurchase(result.orderId, session)
   }
   return result
