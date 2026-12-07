@@ -7,11 +7,11 @@ import { AnimatedSection } from '@/components/ui/AnimatedSection'
 export const metadata: Metadata = {
   title: 'LoveNRnB Live: Austin, TX — Feb 26 & Apr 17, 2027',
   description:
-    'LoveNRnB Live comes to Austin twice in 2027. Feb 26: Drake vs. Chris Brown at Twins Rooftop. Apr 17: US vs. UK R&B at Rivere. Sign up for exclusive early access.',
+    'LoveNRnB Live comes to Austin twice in 2027. Feb 26: Drake vs. Chris Brown at Twins Rooftop. Apr 17: US vs. UK R&B at Riviere Austin. Sign up for exclusive early access.',
   openGraph: {
     title: 'LoveNRnB Live: Austin, TX — Feb 26 & Apr 17, 2027',
     description:
-      'Two nights. Feb 26: Drake vs. Chris Brown at Twins Rooftop. Apr 17: US vs. UK R&B at Rivere.',
+      'Two nights. Feb 26: Drake vs. Chris Brown at Twins Rooftop. Apr 17: US vs. UK R&B at Riviere Austin.',
     images: [{ url: '/images/hero-concert.jpg', width: 2000, height: 1333, alt: 'LoveNRnB Live — Austin 2027' }],
   },
   twitter: {
@@ -148,7 +148,7 @@ export default function AustinPage() {
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-start">
                   <div>
-                    <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-4">Rivere · Austin, TX</p>
+                    <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-4">Riviere Austin · Austin, TX</p>
                     <h2
                       className="font-display font-black uppercase text-white leading-none mb-5"
                       style={{ fontSize: 'clamp(2.5rem, 6vw, 6rem)', letterSpacing: '-0.03em' }}
@@ -176,7 +176,7 @@ export default function AustinPage() {
                     {[
                       { label: 'Date', value: 'April 17, 2027' },
                       { label: 'Day', value: 'Saturday' },
-                      { label: 'Venue', value: 'Rivere' },
+                      { label: 'Venue', value: 'Riviere Austin' },
                       { label: 'City', value: 'Austin, TX' },
                     ].map(({ label, value }) => (
                       <div key={label} className="py-5 border-b border-white/10 flex justify-between items-center">
