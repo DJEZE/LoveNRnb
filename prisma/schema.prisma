@@ -156,6 +156,7 @@ model Event {
   tickets            Ticket[]
   promoCodes         PromoCode[]
   performers         EventPerformer[]
+  savedBy            SavedEvent[]
 
   @@index([status, confirmation])
   @@map("events")
@@ -307,6 +308,7 @@ model Order {
   refunds                 Refund[]
   disputes                Dispute[]
   emails                  TicketEmail[]
+  claimCodes              OrderClaimCode[]
 
   @@index([eventId])
   @@index([email])
@@ -385,17 +387,51 @@ model Customer {
   birthday         DateTime?           @db.Date
   city             String?
   emailVerified    Boolean             @default(false) @map("email_verified")
-  stripeCustomerId String?             @unique @map("stripe_customer_id")
-  marketingEmail   Boolean             @default(true) @map("marketing_email")
-  marketingSms     Boolean             @default(true) @map("marketing_sms")
-  createdAt        DateTime            @default(now()) @map("created_at")
-  updatedAt        DateTime            @updatedAt @map("updated_at")
-  sessions         CustomerSession[]
-  orders           Order[]
-  verifyTokens     EmailVerifyToken[]
-  resetTokens      PasswordResetToken[]
+  stripeCustomerId     String?             @unique @map("stripe_customer_id")
+  clerkUserId          String?             @unique @map("clerk_user_id")
+  marketingEmail       Boolean             @default(true) @map("marketing_email")
+  marketingSms         Boolean             @default(true) @map("marketing_sms")
+  marketingConsentAt   DateTime?           @map("marketing_consent_at")
+  referralCode         String?             @unique @map("referral_code")
+  referredByCustomerId String?             @map("referred_by_customer_id")
+  referredBy           Customer?           @relation("CustomerReferrals", fields: [referredByCustomerId], references: [id])
+  referrals            Customer[]          @relation("CustomerReferrals")
+  deletedAt            DateTime?           @map("deleted_at")
+  createdAt            DateTime            @default(now()) @map("created_at")
+  updatedAt            DateTime            @updatedAt @map("updated_at")
+  sessions             CustomerSession[]
+  orders               Order[]
+  verifyTokens         EmailVerifyToken[]
+  resetTokens          PasswordResetToken[]
+  savedEvents          SavedEvent[]
 
   @@map("customers")
+}
+
+model SavedEvent {
+  id         String   @id @default(cuid())
+  customerId String   @map("customer_id")
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  eventId    String   @map("event_id")
+  event      Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@unique([customerId, eventId])
+  @@index([customerId])
+  @@map("saved_events")
+}
+
+model OrderClaimCode {
+  id        String    @id @default(cuid())
+  orderId   String    @map("order_id")
+  order     Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  codeHash  String    @map("code_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([orderId])
+  @@map("order_claim_codes")
 }
 
 model CustomerSession {

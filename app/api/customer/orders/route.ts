@@ -1,23 +1,19 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { auth, currentUser } from '@clerk/nextjs/server'
+import { NextResponse } from 'next/server'
+import { auth } from '@clerk/nextjs/server'
+import { orderAccessWhere } from '@/lib/accounts/access'
+import { viewerForClerkUser } from '@/lib/accounts/sync'
 import { getPrisma } from '@/lib/tickets/db'
 
 export const runtime = 'nodejs'
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   const { userId } = await auth()
   if (!userId) return NextResponse.json({ error: 'Not logged in' }, { status: 401 })
-
-  const user = await currentUser()
-  const email = user?.emailAddresses[0]?.emailAddress ?? ''
+  const viewer = await viewerForClerkUser(userId)
+  if (viewer.deleted) return NextResponse.json({ error: 'Not logged in' }, { status: 401 })
 
   const orders = await getPrisma().order.findMany({
-    where: {
-      OR: [
-        { clerkUserId: userId },
-        { email, status: 'paid' },
-      ],
-    },
+    where: orderAccessWhere(viewer),
     include: {
       event: { select: { id: true, name: true, slug: true, startsAt: true, heroImageUrl: true, venue: { select: { name: true, city: true, state: true } } } },
       items: { include: { ticketType: { select: { name: true } } } },

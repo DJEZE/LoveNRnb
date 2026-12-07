@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { stripeCustomerForSave } from '@/lib/accounts/checkout-customer'
+import { readClerkProfile } from '@/lib/accounts/session'
 import { ConfigError } from '@/lib/tickets/config'
 import { createEmbeddedPayment } from '@/lib/tickets/embedded-payment'
 import { clientIp } from '@/lib/tickets/rate-limit'
@@ -19,6 +21,7 @@ export async function POST(req: NextRequest) {
       gender?: string | null
       promoCodeId?: string | null
       discountCents?: number
+      savePaymentMethod?: boolean
       fbp?: string | null
       fbc?: string | null
     } | null
@@ -27,6 +30,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Choose at least one ticket.' }, { status: 400 })
     }
 
+    const profile = await readClerkProfile()
+    const savePaymentMethod = body.savePaymentMethod === true && Boolean(profile)
+    const stripeCustomerId = profile && savePaymentMethod
+      ? await stripeCustomerForSave(profile, {
+        email: body.email ?? '',
+        name: [body.firstName, body.lastName].filter(Boolean).join(' '),
+      })
+      : null
     const result = await createEmbeddedPayment({
       items: body.items,
       firstName: body.firstName,
@@ -38,6 +49,9 @@ export async function POST(req: NextRequest) {
       discountCents: body.discountCents,
       idempotencyKey,
       rateSubject,
+      clerkUserId: profile?.clerkUserId ?? null,
+      stripeCustomerId,
+      savePaymentMethod: Boolean(stripeCustomerId),
       attribution: {
         fbp: typeof body.fbp === 'string' ? body.fbp : null,
         fbc: typeof body.fbc === 'string' ? body.fbc : null,

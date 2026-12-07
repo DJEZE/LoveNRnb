@@ -1,0 +1,6 @@
+ts	phase	decision	why	evidence	result
+2026-12-07T04:02:00Z	audit	Recorded Clerk customer auth as missing a Neon row keyed by clerk user id	The Customer table is email-keyed and unused. Order.clerk_user_id is never written.	docs/customer-accounts-audit.md	PR 49
+2026-12-07T04:08:00Z	model	Reuse customers and add nullable unique clerk_user_id, deleted_at, referral_code, saved_events, order_claim_codes, and two SQL views	The table already has stripe_customer_id and orders. A second profile table would duplicate it. Password columns stay unused.	prisma/schema.prisma Customer	upsert test passed
+2026-12-07T04:12:00Z	auth	Account reads match clerk user id or customer id, never the email string	An unverified Clerk email must not open someone else's guest order.	lib/accounts/access.ts	user B query returned no rows
+2026-12-07T04:15:00Z	checkout	Pass clerk_user_id and an optional Stripe customer through payment creation without changing buyerFeeQuote	A $20 GA must stay 2349 cents. Guest checkout sends no clerk id.	tests/tickets/customer-accounts.test.ts	buyerFeeQuote(2000, 1) is 2349
+2026-12-07T04:17:06Z	brevo	Contact sync returns skipped when BREVO_API_KEY is missing and sets emailBlacklisted unless marketing consent was saved	Checkout and the webhook must not throw, and opt-in is explicit.	lib/accounts/brevo-contact.ts	no-op test passed
