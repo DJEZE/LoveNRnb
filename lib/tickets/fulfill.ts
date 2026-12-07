@@ -10,6 +10,7 @@ import { feeUnitsForHold } from './bundle'
 import { priceLines, type PricedOrder } from './order-pricing'
 import { PromoUnavailable, promoIsRedeemable } from './promo'
 import { clerkUserIdFromMetadata } from '@/lib/accounts/clerk-id'
+import { allocatePublicNumber } from './public-number'
 import { buyerForOrder, type StoredBuyer } from './buyer'
 import { syncBuyerToLaylo } from './laylo'
 import { syncBrevoContact } from '@/lib/accounts/brevo-contact'
@@ -161,10 +162,7 @@ async function ensureBuyer(
 }
 
 async function nextPublicNumber(tx: Tx, sample: boolean): Promise<string> {
-  const rows = await tx.$queryRaw<{ n: string }[]>`
-    SELECT nextval('order_public_number_seq')::text AS n
-  `
-  return `${sample ? 'SAMPLE' : 'LNR'}-${rows[0].n}`
+  return allocatePublicNumber(tx, sample)
 }
 
 function checkoutSessionId(session: SessionSnapshot): string | null {

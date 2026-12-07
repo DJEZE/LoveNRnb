@@ -360,9 +360,11 @@ model Ticket {
   voidReason      String?      @map("void_reason")
   checkedInAt     DateTime?    @map("checked_in_at")
   checkedInBy     String?      @map("checked_in_by")
+  transfers       TicketTransfer[]
 
   @@index([orderId])
   @@index([eventId, status])
+  @@index([ownerEmail])
   @@map("tickets")
 }
 
@@ -441,6 +443,78 @@ model OrderClaimCode {
 
   @@index([orderId])
   @@map("order_claim_codes")
+}
+
+model TicketAccessCode {
+  id        String    @id @default(cuid())
+  email     String
+  codeHash  String    @map("code_hash")
+  codeSalt  String    @map("code_salt")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([email, createdAt])
+  @@map("ticket_access_codes")
+}
+
+model TicketAccessSession {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique @map("token_hash")
+  email     String
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([email])
+  @@map("ticket_access_sessions")
+}
+
+model TicketAccessAudit {
+  id        String   @id @default(cuid())
+  action    String
+  emailHash String?  @map("email_hash")
+  ipHash    String?  @map("ip_hash")
+  outcome   String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([action, createdAt])
+  @@map("ticket_access_audits")
+}
+
+model TicketTransfer {
+  id                   String    @id @default(cuid())
+  ticketId             String    @map("ticket_id")
+  ticket               Ticket    @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  fromEmail            String    @map("from_email")
+  toEmail              String    @map("to_email")
+  status               String
+  codeHash             String    @map("code_hash")
+  codeSalt             String    @map("code_salt")
+  tokenHash            String    @unique @map("token_hash")
+  previousTokenVersion Int?      @map("previous_token_version")
+  expiresAt            DateTime  @map("expires_at")
+  acceptedAt           DateTime? @map("accepted_at")
+  cancelledAt          DateTime? @map("cancelled_at")
+  createdAt            DateTime  @default(now()) @map("created_at")
+
+  @@index([ticketId, status])
+  @@index([toEmail])
+  @@map("ticket_transfers")
+}
+
+model TicketTransferLog {
+  id         String   @id @default(cuid())
+  transferId String   @map("transfer_id")
+  ticketId   String   @map("ticket_id")
+  fromEmail  String   @map("from_email")
+  toEmail    String   @map("to_email")
+  action     String
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([transferId])
+  @@index([ticketId])
+  @@map("ticket_transfer_logs")
 }
 
 model CustomerSession {

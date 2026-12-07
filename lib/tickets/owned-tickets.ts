@@ -1,0 +1,73 @@
+import { ConfigError } from './config'
+import { getPrisma } from './db'
+import { emailsMatch } from './access-code'
+import { loadSigningKeys, signTicketToken } from './qr'
+
+export type OwnedTicket = {
+  id: string
+  orderPublicNumber: string
+  eventName: string
+  eventDate: string | null
+  ticketTypeName: string
+  admits: number
+  checkedIn: boolean
+  signedToken: string | null
+  pendingTransfer: boolean
+}
+
+/** A pass is shown only to the current owner, never from an order number. */
+export function mayShowPass(viewerEmail: string | null | undefined, ownerEmail: string): boolean {
+  return emailsMatch(viewerEmail, ownerEmail)
+}
+
+export async function listOwnedTickets(email: string, now = new Date()): Promise<OwnedTicket[]> {
+  const prisma = getPrisma()
+  const tickets = await prisma.ticket.findMany({
+    where: {
+      ownerEmail: { equals: email, mode: 'insensitive' },
+      status: { in: ['issued', 'checked_in'] },
+    },
+    include: {
+      event: { select: { name: true, startsAt: true } },
+      order: { select: { publicNumber: true } },
+      ticketType: { select: { name: true, admits: true } },
+    },
+    orderBy: { issuedAt: 'desc' },
+    take: 100,
+  })
+  const pending = tickets.length === 0
+    ? []
+    : await prisma.ticketTransfer.findMany({
+      where: {
+        ticketId: { in: tickets.map((ticket) => ticket.id) },
+        status: 'pending',
+        expiresAt: { gt: now },
+      },
+      select: { ticketId: true },
+    })
+  const pendingIds = new Set(pending.map((row) => row.ticketId))
+  let sign: ((ticketId: string, eventId: string, version: number) => string | null) = () => null
+  try {
+    const keys = loadSigningKeys()
+    sign = (ticketId, eventId, version) => {
+      try {
+        return signTicketToken({ tid: ticketId, eid: eventId, v: version, kid: keys.kid }, keys)
+      } catch {
+        return null
+      }
+    }
+  } catch (error) {
+    if (!(error instanceof ConfigError)) throw error
+  }
+  return tickets.map((ticket) => ({
+    id: ticket.id,
+    orderPublicNumber: ticket.order.publicNumber,
+    eventName: ticket.event.name,
+    eventDate: ticket.event.startsAt?.toISOString() ?? null,
+    ticketTypeName: ticket.ticketType.name,
+    admits: ticket.ticketType.admits,
+    checkedIn: ticket.status === 'checked_in',
+    signedToken: sign(ticket.id, ticket.eventId, ticket.tokenVersion),
+    pendingTransfer: pendingIds.has(ticket.id),
+  }))
+}

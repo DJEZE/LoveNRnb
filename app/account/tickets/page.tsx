@@ -1,9 +1,12 @@
 import Link from 'next/link'
 import { auth } from '@clerk/nextjs/server'
-import { orderAccessWhere } from '@/lib/accounts/access'
-import { viewerForClerkUser } from '@/lib/accounts/sync'
+import { readClerkProfile } from '@/lib/accounts/session'
+import { linkVerifiedOrders, viewerForClerkUser } from '@/lib/accounts/sync'
+import { listOwnedTickets } from '@/lib/tickets/owned-tickets'
+import { listIncomingTransfers } from '@/lib/tickets/transfer'
 import { formatChicagoDate } from '@/lib/tickets/zoned-time'
 import { TicketCard } from '@/components/account/TicketCard'
+import { IncomingTransfers } from '@/components/tickets/IncomingTransfers'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,6 +19,7 @@ type Ticket = {
   admits: number
   checkedIn: boolean
   signedToken: string | null
+  pendingTransfer: boolean
 }
 
 type GroupedEvent = {
@@ -36,6 +40,7 @@ function groupByEvent(tickets: Ticket[]): GroupedEvent[] {
 
 export default async function TicketsPage() {
   let groups: GroupedEvent[] = []
+  let incoming: { id: string; eventName: string; ticketName: string; fromEmail: string }[] = []
   let errorMsg: string | null = null
 
   try {
@@ -45,47 +50,14 @@ export default async function TicketsPage() {
       if (viewer.deleted) {
         groups = []
       } else {
-      const { getPrisma } = await import('@/lib/tickets/db')
-      const tickets = await getPrisma().ticket.findMany({
-        where: {
-          order: orderAccessWhere(viewer),
-          status: { in: ['issued', 'checked_in'] },
-        },
-        include: {
-          event: true,
-          order: { select: { publicNumber: true } },
-          ticketType: { select: { name: true, admits: true } },
-        },
-        orderBy: { issuedAt: 'desc' },
-        take: 100,
-      })
-
-      // Sign tokens — if keys are unavailable, tokens are null (not an error)
-      let signFn: ((tid: string, eid: string, v: number) => string | null) = () => null
-      try {
-        const { loadSigningKeys, signTicketToken } = await import('@/lib/tickets/qr')
-        const keys = loadSigningKeys()
-        signFn = (tid, eid, v) => {
-          try {
-            return signTicketToken({ tid, eid, v, kid: keys.kid }, keys)
-          } catch {
-            return null
-          }
+        const profile = await readClerkProfile()
+        const email = profile?.primaryEmailVerified ? profile.primaryEmail : null
+        if (email && viewer.customerId) {
+          await linkVerifiedOrders(viewer.customerId, userId, email)
         }
-      } catch { /* signing keys not configured — QR codes disabled */ }
-
-      groups = groupByEvent(
-        tickets.map((t) => ({
-          id: t.id,
-          orderPublicNumber: t.order.publicNumber,
-          eventName: t.event.name,
-          eventDate: t.event.startsAt?.toISOString() ?? null,
-          ticketTypeName: t.ticketType.name,
-          admits: t.ticketType.admits,
-          checkedIn: t.status === 'checked_in',
-          signedToken: signFn(t.id, t.eventId, t.tokenVersion),
-        }))
-      )
+        const tickets = email ? await listOwnedTickets(email) : []
+        incoming = email ? await listIncomingTransfers(email) : []
+        groups = groupByEvent(tickets)
       }
     }
   } catch (err) {
@@ -99,6 +71,8 @@ export default async function TicketsPage() {
         <h1 className="font-display font-black uppercase text-3xl text-white leading-tight">My Tickets</h1>
       </div>
 
+      <IncomingTransfers transfers={incoming} />
+
       {errorMsg && (
         <div className="bg-zinc-900 border border-red-900/50 rounded-2xl px-5 py-6 max-w-2xl">
           <p className="font-body text-sm text-red-400 mb-1">Could not load tickets.</p>
@@ -109,12 +83,18 @@ export default async function TicketsPage() {
       {!errorMsg && groups.length === 0 && (
         <div className="bg-zinc-900 border border-zinc-800 rounded-2xl px-5 py-10 max-w-2xl text-center">
           <p className="font-display font-black uppercase text-2xl text-white mb-2">No tickets yet</p>
-          <p className="font-body text-sm text-zinc-500 mb-6">When you buy tickets they&apos;ll show up here.</p>
+          <p className="font-body text-sm text-zinc-500 mb-6">When you buy tickets they&apos;ll show up here. A verified email that matches the purchase is enough — an order number is not.</p>
           <Link
             href="/events"
             className="inline-flex items-center h-10 px-6 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-[#CC0000] hover:bg-red-700 transition-colors"
           >
             Browse Events
+          </Link>
+          <Link
+            href="/find-tickets"
+            className="ml-3 inline-flex items-center h-10 px-6 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white border border-white/30 hover:bg-white hover:text-black transition-colors"
+          >
+            Find tickets
           </Link>
         </div>
       )}

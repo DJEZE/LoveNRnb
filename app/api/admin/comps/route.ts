@@ -3,6 +3,7 @@ import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
 import { getPrisma } from '@/lib/tickets/db'
 import { ensureTicketEmail } from '@/lib/tickets/email'
 import { ticketsIssuedPerPurchase } from '@/lib/tickets/bundle'
+import { allocatePublicNumber } from '@/lib/tickets/public-number'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -42,12 +43,9 @@ export async function POST(req: NextRequest) {
   }
 
   const fakeSessionId = `comp_${Date.now()}_${Math.random().toString(36).slice(2)}`
-  const rows = await prisma.$queryRaw<{ n: string }[]>`
-    SELECT nextval('order_public_number_seq')::text AS n
-  `
-  const publicNumber = `${event.isSample ? 'SAMPLE' : 'LNR'}-${rows[0].n}`
 
   const order = await prisma.$transaction(async (tx) => {
+    const publicNumber = await allocatePublicNumber(tx, event.isSample)
     const order = await tx.order.create({
       data: {
         publicNumber,
@@ -107,5 +105,5 @@ export async function POST(req: NextRequest) {
 
   await ensureTicketEmail(order.id, 'tickets')
 
-  return NextResponse.json({ ok: true, orderId: order.id, publicNumber })
+  return NextResponse.json({ ok: true, orderId: order.id, publicNumber: order.publicNumber })
 }

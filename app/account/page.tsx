@@ -68,8 +68,8 @@ export default async function AccountPage() {
         >
           <div>
             <p className="font-body text-xs uppercase tracking-[0.15em] text-zinc-500 mb-1">Guest orders</p>
-            <p className="font-display font-black uppercase text-white text-xl leading-tight">Claim tickets</p>
-            <p className="font-body text-xs text-zinc-500 mt-1">Use a verified email or a one-time code</p>
+            <p className="font-display font-black uppercase text-white text-xl leading-tight">Find tickets</p>
+            <p className="font-body text-xs text-zinc-500 mt-1">Purchase email and a one-time code</p>
           </div>
         </Link>
         <Link

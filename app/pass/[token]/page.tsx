@@ -105,6 +105,7 @@ function InvalidPass({
   const statusMap: Record<string, { label: string; color: string }> = {
     refunded: { label: 'Ticket refunded', color: 'bg-zinc-700' },
     void: { label: 'Ticket voided', color: 'bg-zinc-700' },
+    transferred: { label: 'Ticket transferred', color: 'bg-zinc-700' },
     checked_in: { label: 'Already scanned', color: 'bg-amber-700' },
   }
   const { label, color } = statusMap[reason] ?? { label: 'Invalid ticket', color: 'bg-red-800' }
