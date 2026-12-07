@@ -13,6 +13,7 @@ import { continueBlockReason, quoteMatchesIssuedTickets, selectionLines, selecti
 import { GenderField } from '@/components/tickets/GenderField'
 import { formatCents } from '@/lib/tickets/money'
 import { tierSaleLabel, tierSaleState } from '@/lib/tickets/offer'
+import { centsToDollars } from '@/lib/meta/events'
 import { trackAddToCart, trackInitiateCheckout } from '@/lib/meta/pixel'
 
 const EmbeddedCheckout = dynamic(
@@ -396,13 +397,16 @@ export function TicketSheet({
     }
     setContinueHint(null)
     if (eventId && eventName) {
+      const dueCents = localQuote
+        ? Math.max(0, localQuote.totalCents - (promoApplied?.discountCents ?? 0))
+        : totals.faceCents
       trackInitiateCheckout({
         content_name: eventName,
         content_ids: [eventId],
         currency: 'USD',
-        value: totals.faceCents / 100,
+        value: centsToDollars(dueCents),
         num_items: totals.issuedTickets,
-      }, `initiate_checkout_${eventId}_${Date.now()}`)
+      })
     }
     setStep('checkout')
   }

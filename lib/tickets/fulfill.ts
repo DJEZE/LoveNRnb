@@ -10,36 +10,53 @@ import { feeUnitsForHold } from './bundle'
 import { buyerForOrder, type StoredBuyer } from './buyer'
 import { syncBuyerToLaylo } from './laylo'
 import { sendCapiPurchase } from '../meta/capi'
+import { pixelId } from '../meta/pixel'
 import type { PrismaClient } from '@prisma/client'
 
 type FulfillKind = 'unpaid' | 'ignored' | 'issued' | 'oversell'
 
-async function fireCapiPurchase(orderId: string, session: { id: string; amount_total: number | null; currency: string | null }): Promise<void> {
-  const prisma = getPrisma()
-  const order = await prisma.order.findUnique({
-    where: { id: orderId },
-    include: {
-      tickets: { take: 1, include: { ticketType: { include: { event: true } } } },
-    },
-  })
-  if (!order) return
-  const event = order.tickets[0]?.ticketType?.event
-  if (!event) return
-  void sendCapiPurchase({
-    orderId: order.publicNumber ?? orderId,
-    eventName: event.name,
-    eventSlug: event.slug,
-    contentIds: [event.id],
-    value: (session.amount_total ?? 0) / 100,
-    currency: (session.currency ?? 'usd').toLowerCase(),
-    numItems: order.tickets.length,
-    user: {
-      email: order.email,
-      phone: order.buyerPhone ?? order.phone,
-      firstName: order.buyerFirstName,
-      lastName: order.buyerLastName,
-    },
-  })
+async function fireCapiPurchase(orderId: string, session: {
+  amount_total: number | null
+  payment_intent: string | null
+  metadata: Record<string, string>
+}): Promise<void> {
+  const paymentIntentId = session.payment_intent?.trim() ?? ''
+  if (!paymentIntentId) return
+  if (!process.env.META_CONVERSIONS_API_ACCESS_TOKEN?.trim() || !pixelId()) return
+  try {
+    const prisma = getPrisma()
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        tickets: { take: 1, include: { ticketType: { include: { event: true } } } },
+      },
+    })
+    if (!order) return
+    const event = order.tickets[0]?.ticketType?.event
+    if (!event) return
+    const numItems = await prisma.ticket.count({ where: { orderId } })
+    await sendCapiPurchase({
+      paymentIntentId,
+      eventName: event.name,
+      eventSlug: event.slug,
+      contentIds: [event.id],
+      value: (session.amount_total ?? 0) / 100,
+      currency: 'USD',
+      numItems,
+      user: {
+        email: order.email,
+        phone: order.buyerPhone ?? order.phone,
+        firstName: order.buyerFirstName,
+        lastName: order.buyerLastName,
+        clientIpAddress: session.metadata.client_ip ?? null,
+        clientUserAgent: session.metadata.client_ua ?? null,
+        fbp: session.metadata.fbp ?? null,
+        fbc: session.metadata.fbc ?? null,
+      },
+    })
+  } catch (err) {
+    console.error('[CAPI] Purchase skipped:', err instanceof Error ? err.message : 'fulfillment continued')
+  }
 }
 
 function storedBuyer(session: SessionSnapshot, hold: { buyerEmail: string; buyerName: string; buyerPhone: string | null }): StoredBuyer {
