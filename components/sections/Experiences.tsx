@@ -89,7 +89,7 @@ export function Experiences() {
                   Feb 26 — Drake vs. Chris Brown at Twins Rooftop.
                 </p>
                 <p className="font-body text-base text-white/40 leading-relaxed mb-2">
-                  Apr 17 — US vs. UK R&amp;B at Rivere.
+                  Apr 17 — US vs. UK R&amp;B at Riviere Austin.
                 </p>
                 <p className="font-body text-xs text-white/25 uppercase tracking-[0.15em] mb-8">DJ-Led Experiences</p>
                 <a

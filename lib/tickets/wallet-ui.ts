@@ -52,6 +52,37 @@ export const MORE_PAYMENT_METHODS = [
   { id: 'amazon_pay', label: 'Amazon Pay' },
 ] as const
 
+export type CheckoutPaymentMenu = {
+  /** Apple Pay is the only wallet that can be selected by default. */
+  wallet: 'apple_pay' | null
+  choice: 'wallet' | 'card'
+  top: readonly { id: 'apple_pay' | 'card' | 'more'; label: string }[]
+  more: typeof MORE_PAYMENT_METHODS
+}
+
+/**
+ * Card is the default. Apple Pay replaces it only when this browser can show
+ * Apple Pay. Google Pay is never a top-level or default method.
+ */
+export function checkoutPaymentMenu(applePay: boolean): CheckoutPaymentMenu {
+  const wallet = applePay ? 'apple_pay' as const : null
+  return {
+    wallet,
+    choice: wallet ? 'wallet' : 'card',
+    top: [
+      ...(wallet ? [{ id: 'apple_pay' as const, label: 'Apple Pay' }] : []),
+      { id: 'card' as const, label: 'Pay with card' },
+      { id: 'more' as const, label: 'More' },
+    ],
+    more: MORE_PAYMENT_METHODS,
+  }
+}
+
+/** Keep the Payment Request button when Apple Pay or Google Pay can open it. */
+export function keepWalletRequest(availability: { applePay?: boolean; googlePay?: boolean }): boolean {
+  return availability.applePay === true || availability.googlePay === true
+}
+
 export const CARD_PAYMENT_OPTIONS = {
   layout: {
     type: 'accordion' as const,

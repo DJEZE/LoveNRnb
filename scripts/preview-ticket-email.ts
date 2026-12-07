@@ -30,7 +30,7 @@ async function main() {
   const doorsAt = new Date('2027-04-18T01:00:00.000Z')
   const endsAt = new Date('2027-04-18T05:00:00.000Z')
   const venue = {
-    name: 'Rivere',
+    name: 'Riviere Austin',
     address: '1501 E 7th St',
     city: 'Austin',
     state: 'TX',
