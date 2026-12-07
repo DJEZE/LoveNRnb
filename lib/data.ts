@@ -15,10 +15,10 @@ export const NAV_LINKS: NavLink[] = [
     ],
   },
   { label: 'Events', href: '/events' },
-  { label: 'OffTheWall', href: '/offthewall' },
   { label: 'Recaps', href: '/recaps' },
   { label: 'Partnerships', href: '/partnerships' },
   { label: 'Shop', href: '/shop' },
+  { label: 'OffTheWall', href: '/offthewall' },
 ]
 
 // ---------------------------------------------------------------------------
