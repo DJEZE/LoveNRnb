@@ -19,6 +19,8 @@ export async function POST(req: NextRequest) {
       gender?: string | null
       promoCodeId?: string | null
       discountCents?: number
+      fbp?: string | null
+      fbc?: string | null
     } | null
 
     if (!body || !Array.isArray(body.items) || body.items.length === 0) {
@@ -36,6 +38,12 @@ export async function POST(req: NextRequest) {
       discountCents: body.discountCents,
       idempotencyKey,
       rateSubject,
+      attribution: {
+        fbp: typeof body.fbp === 'string' ? body.fbp : null,
+        fbc: typeof body.fbc === 'string' ? body.fbc : null,
+        clientIp: rateSubject,
+        clientUserAgent: req.headers.get('user-agent'),
+      },
     })
 
     if (!result.ok) {

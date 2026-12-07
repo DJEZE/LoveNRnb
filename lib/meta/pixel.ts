@@ -1,7 +1,11 @@
 /**
  * Client-side Meta Pixel helper.
- * All calls are no-ops when the pixel ID is not configured or fbq is absent.
+ * The pixel id is NEXT_PUBLIC_META_PIXEL_ID when that is set, otherwise the
+ * id already used on this site. Calls made before the bootstrap stub exists
+ * wait briefly and then run, so the first ViewContent is not dropped.
  */
+
+import { EXISTING_META_PIXEL_ID } from './events'
 
 declare global {
   interface Window {
@@ -11,16 +15,48 @@ declare global {
 }
 
 export function pixelId(): string | null {
-  return process.env.NEXT_PUBLIC_META_PIXEL_ID ?? null
+  const fromEnv = process.env.NEXT_PUBLIC_META_PIXEL_ID?.trim()
+  const id = fromEnv || EXISTING_META_PIXEL_ID
+  return /^\d{5,20}$/.test(id) ? id : null
+}
+
+type QueuedCall = [string, string, Record<string, unknown> | undefined, Record<string, unknown> | undefined]
+
+const queued: QueuedCall[] = []
+let waiting = false
+
+function deliver(event: string, name: string, params?: Record<string, unknown>, options?: Record<string, unknown>): void {
+  if (!window.fbq) return
+  if (options) window.fbq(event, name, params ?? {}, options)
+  else window.fbq(event, name, params ?? {})
+}
+
+function flushQueued(): boolean {
+  if (typeof window === 'undefined' || !window.fbq || !pixelId()) return false
+  const batch = queued.splice(0)
+  for (const [event, name, params, options] of batch) deliver(event, name, params, options)
+  return true
 }
 
 export function fbq(event: string, name: string, params?: Record<string, unknown>, options?: Record<string, unknown>): void {
-  if (typeof window === 'undefined' || !window.fbq || !pixelId()) return
-  if (options) {
-    window.fbq(event, name, params ?? {}, options)
-  } else {
-    window.fbq(event, name, params ?? {})
+  if (typeof window === 'undefined' || !pixelId()) return
+  if (!window.fbq) {
+    queued.push([event, name, params, options])
+    if (!waiting) {
+      waiting = true
+      const timer = window.setInterval(() => {
+        if (!flushQueued()) return
+        window.clearInterval(timer)
+        waiting = false
+      }, 200)
+      window.setTimeout(() => {
+        window.clearInterval(timer)
+        waiting = false
+      }, 8000)
+    }
+    return
   }
+  deliver(event, name, params, options)
 }
 
 export function trackPageView(): void {

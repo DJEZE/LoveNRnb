@@ -92,7 +92,7 @@ export function PublicEventPage({
         </div>
       ) : null}
       <Navigation topClassName={draftPreview ? 'top-9' : undefined} />
-      <MetaViewContent eventId={event.id} eventName={event.name} />
+      <MetaViewContent eventId={event.id} eventName={event.name} valueCents={fromCents} />
       <div className="pt-20 lg:pt-36">
       {event.isSample ? <SampleBanner /> : null}
       <main className={`mx-auto w-full max-w-6xl px-5 pb-8 lg:px-8 ${images.length > 0 ? 'pt-0 lg:pt-6' : 'pt-6'}`}>

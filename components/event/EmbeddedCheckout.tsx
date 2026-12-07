@@ -8,6 +8,7 @@ import { ChevronDown } from 'lucide-react'
 import { buyerForPayment, GENDER_REQUIRED_ERROR, requireCheckoutGender } from '@/lib/tickets/buyer'
 import { formatCents } from '@/lib/tickets/money'
 import { CARD_PAYMENT_OPTIONS, uaFamily, walletCheckingLabel } from '@/lib/tickets/wallet-ui'
+import { browserPurchase, centsToDollars, readBrowserMetaCookies } from '@/lib/meta/events'
 import { trackAddPaymentInfo, trackPurchase } from '@/lib/meta/pixel'
 
 const stripeCache = new Map<string, Promise<Stripe | null>>()
@@ -156,8 +157,38 @@ function CheckoutFields({
   const buyerRef = useRef(buyer)
   const onBuyerRef = useRef(onBuyer)
   const payWithMethodRef = useRef<(payer: Buyer, paymentMethodId: string, complete: (status: 'success' | 'fail') => void) => void>(() => {})
+  const lastPaymentMethod = useRef<string | null>(null)
+  const walletKind = useRef<'apple_pay' | 'google_pay' | null>(null)
+  const trackPaymentMethodRef = useRef<(method: string) => void>(() => {})
   buyerRef.current = buyer
   onBuyerRef.current = onBuyer
+
+  function trackPaymentMethod(method: string) {
+    if (!eventId || !eventName || !method) return
+    if (lastPaymentMethod.current === method) return
+    lastPaymentMethod.current = method
+    trackAddPaymentInfo({
+      content_name: eventName,
+      content_ids: [eventId],
+      currency: 'USD',
+      value: centsToDollars(amountCents),
+    })
+  }
+  trackPaymentMethodRef.current = trackPaymentMethod
+
+  function recordPurchase(status: string | null | undefined, paymentIntentId: string) {
+    if (!eventId || !eventName) return
+    const purchase = browserPurchase({
+      status,
+      paymentIntentId,
+      totalCents: amountCents,
+      contentName: eventName,
+      contentId: eventId,
+      numItems: items.reduce((sum, item) => sum + item.quantity, 0),
+    })
+    if (!purchase) return
+    trackPurchase(purchase.params, purchase.eventId)
+  }
   const checkingLabel = walletCheckingLabel(typeof navigator === 'undefined' ? '' : navigator.userAgent)
 
   useEffect(() => {
@@ -183,6 +214,7 @@ function CheckoutFields({
         return
       }
       onBuyerRef.current?.(chosen.buyer)
+      trackPaymentMethodRef.current(walletKind.current === 'google_pay' ? 'google_pay' : 'apple_pay')
       payWithMethodRef.current(chosen.buyer, event.paymentMethod.id, (status) => event.complete(status))
     })
     request.canMakePayment().then((result) => {
@@ -192,10 +224,12 @@ function CheckoutFields({
       reportWallets({ applePay, googlePay, link: false }, 'wallet_availability')
       if (applePay || googlePay) {
         walletRequest.current = request
+        walletKind.current = applePay ? 'apple_pay' : 'google_pay'
         setWallet(applePay ? 'apple_pay' : 'google_pay')
         setChoice('wallet')
       } else {
         walletRequest.current = null
+        walletKind.current = null
         setWallet(null)
         setChoice('card')
       }
@@ -203,6 +237,7 @@ function CheckoutFields({
     }).catch((err: unknown) => {
       if (cancelled) return
       reportWallets(undefined, 'load_error', err instanceof Error ? err.message : 'wallet unavailable')
+      walletKind.current = null
       setWallet(null)
       setChoice('card')
       setChecking(false)
@@ -251,6 +286,7 @@ function CheckoutFields({
         gender: payer.gender,
         promoCodeId: promoCodeId ?? null,
         discountCents: discountCents ?? 0,
+        ...readBrowserMetaCookies(),
       }),
     })
     const data = await res.json().catch(() => ({})) as {
@@ -284,10 +320,6 @@ function CheckoutFields({
         complete('fail')
         return
       }
-      if (eventId && eventName) {
-        const eventID = `add_payment_info_${eventId}_${Date.now()}`
-        trackAddPaymentInfo({ content_name: eventName, content_ids: [eventId], currency: currency.toUpperCase(), value: amountCents / 100 }, eventID)
-      }
       const result = await stripe.confirmPayment({
         clientSecret: data.clientSecret,
         confirmParams: {
@@ -305,9 +337,7 @@ function CheckoutFields({
       const status = result.paymentIntent?.status
       if (status === 'succeeded' || status === 'processing') {
         const id = result.paymentIntent?.id ?? data.paymentIntentId
-        if (eventId && eventName) {
-          trackPurchase({ content_name: eventName, content_ids: [eventId], content_type: 'product', currency: currency.toUpperCase(), value: amountCents / 100, num_items: items.reduce((s, i) => s + i.quantity, 0) }, `purchase_${id}`)
-        }
+        recordPurchase(status, id)
         window.location.assign(`/buy/success?payment_intent=${encodeURIComponent(id)}`)
         return
       }
@@ -341,10 +371,6 @@ function CheckoutFields({
         walletEvent?.paymentFailed({ reason: 'fail', message: 'Payment could not start.' })
         return
       }
-      if (eventId && eventName) {
-        const eventID = `add_payment_info_${eventId}_${Date.now()}`
-        trackAddPaymentInfo({ content_name: eventName, content_ids: [eventId], currency: currency.toUpperCase(), value: amountCents / 100 }, eventID)
-      }
       const result = await stripe.confirmPayment({
         elements,
         clientSecret: data.clientSecret,
@@ -369,9 +395,7 @@ function CheckoutFields({
       const status = result.paymentIntent?.status
       if (status === 'succeeded' || status === 'processing') {
         const id = result.paymentIntent?.id ?? data.paymentIntentId
-        if (eventId && eventName) {
-          trackPurchase({ content_name: eventName, content_ids: [eventId], content_type: 'product', currency: currency.toUpperCase(), value: amountCents / 100, num_items: items.reduce((s, i) => s + i.quantity, 0) }, `purchase_${id}`)
-        }
+        recordPurchase(status, id)
         window.location.assign(`/buy/success?payment_intent=${encodeURIComponent(id)}`)
         return
       }
@@ -395,6 +419,7 @@ function CheckoutFields({
       return
     }
     if (choice === 'wallet' && walletRequest.current) {
+      trackPaymentMethod(wallet === 'google_pay' ? 'google_pay' : 'apple_pay')
       try {
         walletRequest.current.show()
       } catch (err) {
@@ -442,11 +467,11 @@ function CheckoutFields({
       {menu && !checking ? (
         <div className="mt-1 overflow-hidden rounded-xl border border-white/15">
           {wallet ? (
-            <button type="button" onClick={() => { setChoice('wallet'); setMenu(false) }} className="block w-full px-3 py-2 text-left font-body text-sm text-white">
+            <button type="button" onClick={() => { setChoice('wallet'); setMenu(false); trackPaymentMethod(wallet === 'google_pay' ? 'google_pay' : 'apple_pay') }} className="block w-full px-3 py-2 text-left font-body text-sm text-white">
               {wallet === 'google_pay' ? 'Google Pay' : 'Apple Pay'}
             </button>
           ) : null}
-          <button type="button" onClick={() => { setChoice('card'); setMenu(false) }} className="block w-full px-3 py-2 text-left font-body text-sm text-white">
+          <button type="button" onClick={() => { setChoice('card'); setMenu(false); trackPaymentMethod('card') }} className="block w-full px-3 py-2 text-left font-body text-sm text-white">
             Pay with card
           </button>
           <button type="button" onClick={() => { setChoice('more'); setMenu(true) }} className="block w-full px-3 py-2 text-left font-body text-sm text-white/70">
@@ -456,7 +481,7 @@ function CheckoutFields({
             <button
               key={item.id}
               type="button"
-              onClick={() => { setMoreId(item.id); setChoice('more'); setMenu(false) }}
+              onClick={() => { setMoreId(item.id); setChoice('more'); setMenu(false); trackPaymentMethod(item.id) }}
               className="block w-full px-3 py-2 pl-6 text-left font-body text-sm text-white/80"
             >
               {item.label}
@@ -467,6 +492,9 @@ function CheckoutFields({
       {showCardForm ? (
         <div className="mt-2" data-testid="card-payment">
           <PaymentElement
+            onChange={(event) => {
+              if (event.value.type) trackPaymentMethod(event.value.type)
+            }}
             options={{
               layout: { ...CARD_PAYMENT_OPTIONS.layout, visibleAccordionItemsCount: 1 },
               paymentMethodOrder: methodOrder,

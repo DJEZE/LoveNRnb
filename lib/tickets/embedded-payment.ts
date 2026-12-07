@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import { metaMatchMetadata } from '../meta/events'
 import { buyerFeeQuote } from './buyer-fee'
 import { checkoutBuyerMetadata, parsePublicCheckout } from './buyer'
 import { feeUnitsForHold } from './bundle'
@@ -38,6 +39,13 @@ export type EmbeddedPaymentDraft = {
   discountCents?: number
   idempotencyKey: string
   rateSubject: string
+  /** Facebook click cookies plus the request IP and user agent. Stored on the PaymentIntent for CAPI. */
+  attribution?: {
+    fbp?: string | null
+    fbc?: string | null
+    clientIp?: string | null
+    clientUserAgent?: string | null
+  }
 }
 
 export type EmbeddedPaymentResult =
@@ -152,6 +160,12 @@ export async function createEmbeddedPayment(
     channel: 'embedded',
     ...checkoutBuyerMetadata(buyer.buyer),
     ...(input.promoCodeId ? { promo_code_id: input.promoCodeId, discount_cents: String(discountCents) } : {}),
+    ...metaMatchMetadata({
+      fbp: input.attribution?.fbp,
+      fbc: input.attribution?.fbc,
+      clientIp: input.attribution?.clientIp,
+      clientUserAgent: input.attribution?.clientUserAgent,
+    }),
   }
 
   try {
