@@ -1,6 +1,16 @@
 'use client'
 
-export default function GlobalError({ reset }: { error: Error; reset: () => void }) {
+import { useStaleBuildReload } from '@/lib/use-stale-build-reload'
+
+export default function GlobalError({
+  error,
+  reset,
+}: {
+  error: Error & { digest?: string }
+  reset: () => void
+}) {
+  useStaleBuildReload(error)
+
   return (
     <html>
       <body style={{ background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', margin: 0 }}>
