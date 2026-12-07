@@ -23,6 +23,22 @@ const EVENTS = [
       '/images/offthewall/drake-vs-kanye/img-07.jpg',
     ],
   },
+  {
+    id: 'past-events',
+    title: 'Past Events',
+    subtitle: 'OffTheWall',
+    photos: [
+      '/images/offthewall/past-events/img-01.jpg',
+      '/images/offthewall/past-events/img-02.jpg',
+      '/images/offthewall/past-events/img-03.jpg',
+      '/images/offthewall/past-events/img-04.jpg',
+      '/images/offthewall/past-events/img-05.jpg',
+      '/images/offthewall/past-events/img-06.jpg',
+      '/images/offthewall/past-events/img-07.jpg',
+      '/images/offthewall/past-events/img-08.jpg',
+      '/images/offthewall/past-events/img-09.jpg',
+    ],
+  },
 ]
 
 export default function OffTheWallGalleryPage() {
