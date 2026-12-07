@@ -43,10 +43,7 @@ export default function OffTheWallPage() {
                   priority
                 />
               </div>
-              <p className="font-body text-2xs text-otw uppercase tracking-[0.3em] mb-6">
-                By Fifty Hospitality
-              </p>
-              <h1
+<h1
                 className="font-display font-black uppercase text-white leading-none mb-6"
                 style={{ fontSize: 'clamp(3.5rem, 10vw, 9rem)', letterSpacing: '-0.03em' }}
               >
