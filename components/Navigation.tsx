@@ -124,10 +124,17 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
     const uat = document.cookie.split('; ').find((part) => part.startsWith('__client_uat='))
     const maybeSignedIn = !!uat && !uat.endsWith('=0')
     if (maybeSignedIn) {
-      idleId = window.requestIdleCallback(load, { timeout: 4000 })
+      if (typeof window.requestIdleCallback === 'function') {
+        idleId = window.requestIdleCallback(load, { timeout: 4000 })
+      } else {
+        idleId = window.setTimeout(load, 200) as unknown as number
+      }
       return () => {
         cancelled = true
-        if (idleId) window.cancelIdleCallback(idleId)
+        if (idleId) {
+          if (typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idleId)
+          else window.clearTimeout(idleId)
+        }
       }
     }
     const onIntent = () => load()
