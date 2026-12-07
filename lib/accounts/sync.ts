@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import type { ClerkProfile } from './clerk-event'
 import { syncBrevoContact } from './brevo-contact'
+import { syncBuyerToLaylo } from '@/lib/tickets/laylo'
 import { getPrisma, isUniqueConflict } from '@/lib/tickets/db'
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -65,6 +66,13 @@ export async function upsertClerkUser(profile: ClerkProfile): Promise<string> {
           marketingOptIn: true,
         }, brevoEnv())
       }
+      void syncBuyerToLaylo({
+        email,
+        name: displayName(profile),
+        phone: cleanPhone(profile.phone),
+        firstName: profile.firstName || undefined,
+        lastName: profile.lastName || undefined,
+      })
       return created.id
     } catch (error) {
       if (!isUniqueConflict(error)) throw error

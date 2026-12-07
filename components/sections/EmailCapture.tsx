@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 interface FormValues {
   name: string
   email: string
+  phone?: string
 }
 
 // Rolling Loud style marquee ticker content
@@ -33,7 +34,7 @@ export function EmailCapture() {
       const res = await fetch('/api/subscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: data.email, name: data.name }),
+        body: JSON.stringify({ email: data.email, name: data.name, phone: data.phone || undefined }),
       })
       if (!res.ok) throw new Error('Failed')
       reportLead('newsletter')
@@ -127,6 +128,23 @@ export function EmailCapture() {
                     )}
                   </div>
 
+                  {/* Phone */}
+                  <div className="relative mb-3">
+                    <input
+                      {...register('phone')}
+                      type="tel"
+                      placeholder="Phone number (for SMS updates)"
+                      autoComplete="tel"
+                      className={cn(
+                        'w-full h-12 lg:h-14 px-5',
+                        'font-body text-sm text-white placeholder:text-white/25',
+                        'bg-surface-2 border border-white/15',
+                        'focus:outline-none focus:border-gold',
+                        'transition-colors duration-200',
+                      )}
+                    />
+                  </div>
+
                   {/* Email + Submit */}
                   <div className="flex flex-col sm:flex-row gap-0 mt-2">
                     <div className="flex-1 relative">
@@ -176,25 +194,9 @@ export function EmailCapture() {
               </div>
             )}
 
-          {/* SMS via Laylo */}
-          <div className="mt-10 pt-8 border-t border-white/10">
-            <p className="font-body text-2xs text-white/30 uppercase tracking-[0.2em] mb-4">Also join via SMS</p>
-            <a
-              href="https://laylo.com/lovenrnb_/X16P9f"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center h-11 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-gold border border-gold/30 hover:border-gold hover:bg-gold/5 transition-all duration-200"
-            >
-              Get SMS Updates
-            </a>
-            <p className="font-body text-2xs text-white/20 mt-3">
-              By subscribing you agree to receive SMS messages from LoveNRnB. Message &amp; data rates may apply. Reply STOP to unsubscribe.
-            </p>
-          </div>
-
           {/* Trust line */}
           <p className="font-body text-2xs text-white/20 uppercase tracking-[0.2em] mt-8">
-            No spam · Unsubscribe anytime
+            No spam · SMS opt-in optional · Unsubscribe anytime
           </p>
         </AnimatedSection>
       </div>

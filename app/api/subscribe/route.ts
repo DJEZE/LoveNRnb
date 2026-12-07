@@ -1,13 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-
-// ---------------------------------------------------------------------------
-// POST /api/subscribe
-// Adds an email to your Brevo (formerly Sendinblue) contact list.
-//
-// Required env vars (set in Vercel dashboard or .env.local):
-//   BREVO_API_KEY   — Brevo dashboard → SMTP & API → API Keys
-//   BREVO_LIST_ID   — Brevo dashboard → Contacts → Lists → pick your list → ID in the URL
-// ---------------------------------------------------------------------------
+import { syncBuyerToLaylo } from '@/lib/tickets/laylo'
 
 function toE164(phone: string | undefined): string {
   if (!phone) return ''
@@ -33,32 +25,40 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const res = await fetch('https://api.brevo.com/v3/contacts', {
-      method: 'POST',
-      headers: {
-        accept: 'application/json',
-        'content-type': 'application/json',
-        'api-key': apiKey,
-      },
-      body: JSON.stringify({
-        email,
-        attributes: { FIRSTNAME: name ?? '', SMS: toE164(phone) },
-        listIds: [Number(listId)],
-        updateEnabled: true,
+    const [brevoRes] = await Promise.allSettled([
+      fetch('https://api.brevo.com/v3/contacts', {
+        method: 'POST',
+        headers: {
+          accept: 'application/json',
+          'content-type': 'application/json',
+          'api-key': apiKey,
+        },
+        body: JSON.stringify({
+          email,
+          attributes: { FIRSTNAME: name ?? '', SMS: toE164(phone) },
+          listIds: [Number(listId)],
+          updateEnabled: true,
+        }),
+      }).then(async (res) => {
+        const body = res.status !== 204 ? await res.json().catch(() => null) : null
+        if (!res.ok && body?.code !== 'duplicate_parameter') {
+          throw new Error(body?.message ?? 'Brevo error')
+        }
+        return res
       }),
-    })
+      phone
+        ? syncBuyerToLaylo({ email, name: name ?? null, phone })
+        : Promise.resolve(),
+    ])
 
-    const body = res.status !== 204 ? await res.json().catch(() => null) : null
-    console.log('Brevo response:', res.status, JSON.stringify(body))
-
-    if (!res.ok) {
-      const alreadyExists = body?.code === 'duplicate_parameter'
-      if (!alreadyExists) throw new Error(body?.message ?? 'Brevo error')
+    if (brevoRes.status === 'rejected') {
+      console.error('Brevo subscribe error:', brevoRes.reason)
+      return NextResponse.json({ error: 'Subscription failed' }, { status: 500 })
     }
 
     return NextResponse.json({ success: true })
   } catch (err) {
-    console.error('Brevo subscribe error:', err)
+    console.error('Subscribe error:', err)
     return NextResponse.json({ error: 'Subscription failed' }, { status: 500 })
   }
 }
