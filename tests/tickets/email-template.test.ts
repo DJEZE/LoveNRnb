@@ -19,7 +19,7 @@ import { loadSigningKeys, signTicketToken } from '../../lib/tickets/qr'
 import { TICKET_QR_PIXELS, ticketQrPng, ticketQrUrl } from '../../lib/tickets/qr-image'
 
 const venue = {
-  name: 'Rivere',
+  name: 'Riviere Austin',
   address: '100 Sample Street',
   city: 'Austin',
   state: 'TX',
@@ -103,7 +103,7 @@ test('ticket email is a branded receipt with an inline flyer and QR', () => {
   assert.match(mail.html, /Saturday, April 17, 2027/)
   assert.match(mail.html, /Show 9:00 PM CDT/)
   assert.match(mail.html, /Doors 8:00 PM CDT/)
-  assert.match(mail.html, /Rivere/)
+  assert.match(mail.html, /Riviere Austin/)
   assert.match(mail.html, /100 Sample Street, Austin, TX 78702/)
   assert.match(mail.html, /https:\/\/www\.google\.com\/maps\/search\/\?api=1&amp;query=/)
   assert.match(mail.html, />18\+</)
@@ -154,7 +154,7 @@ test('sample banner stays, and Google Wallet appears only as a real button', () 
   assert.match(hidden.html, new RegExp(SAMPLE_BANNER.replace(/\./g, '\\.')))
   assert.match(hidden.text, /This is a sample/)
   assert.doesNotMatch(hidden.html, /100 Sample Street/)
-  assert.match(hidden.html, /Rivere/)
+  assert.match(hidden.html, /Riviere Austin/)
   assert.match(hidden.html, /Austin, TX/)
   assert.doesNotMatch(hidden.html, /flyer\.jpg|javascript:/)
   assert.match(hidden.html, /Add to Google Wallet/)
