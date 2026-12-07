@@ -3,7 +3,7 @@ import crypto from 'node:crypto'
 import { NextRequest } from 'next/server'
 import { POST as postClerkWebhook } from '../../app/api/webhooks/clerk/route'
 import { orderAccessWhere } from '../../lib/accounts/access'
-import { confirmClaim, startClaim } from '../../lib/accounts/claim'
+import { startClaim } from '../../lib/accounts/claim'
 import type { ClerkProfile } from '../../lib/accounts/clerk-event'
 import { anonymizeClerkUser, setMarketingPreferences, upsertClerkUser } from '../../lib/accounts/sync'
 import { getPrisma } from '../../lib/tickets/db'
@@ -123,7 +123,7 @@ serial('user A cannot read user B orders through the account query', async () =>
   assert.deepEqual(seenByA.map((order) => order.publicNumber), ['LNR-A'])
 })
 
-serial('claim attaches a verified email and otherwise requires the emailed code', async () => {
+serial('claim attaches a verified email and an order number does not grant another order', async () => {
   await resetDb()
   await paidOrder('ada@example.com', 'LNR-CLAIM')
   const sends: string[] = []
@@ -141,33 +141,16 @@ serial('claim attaches a verified email and otherwise requires the emailed code'
   assert.equal(attached.clerkUserId, 'user_ada1234567')
 
   await paidOrder('guest@example.com', 'LNR-CODE')
-  let code = ''
-  const started = await startClaim({
-    profile: profile({ primaryEmail: 'ada@example.com' }),
+  const ignored = await startClaim({
+    profile: profile(),
     orderNumber: 'LNR-CODE',
-    send: async (message) => {
-      code = message.text.match(/\b(\d{6})\b/)?.[1] ?? ''
-      assert.doesNotMatch(message.text, /unsubscribe|sale|list/i)
-      return 'sent'
+    send: async () => {
+      throw new Error('an order number must not send a claim code')
     },
   })
-  assert.equal(started.ok && started.status, 'code_sent')
-  const wrong = await confirmClaim({
-    profile: profile(),
-    orderNumber: 'LNR-CODE',
-    code: '000000',
-  })
-  assert.equal(wrong.ok, false)
-  const confirmed = await confirmClaim({
-    profile: profile(),
-    orderNumber: 'LNR-CODE',
-    code,
-  })
-  assert.equal(confirmed.ok && confirmed.status, 'confirmed')
-  const claimed = await getPrisma().order.findUniqueOrThrow({ where: { publicNumber: 'LNR-CODE' } })
-  assert.equal(claimed.clerkUserId, 'user_ada1234567')
-  const replay = await confirmClaim({ profile: profile(), orderNumber: 'LNR-CODE', code })
-  assert.equal(replay.ok && replay.status, 'already_yours')
+  assert.equal(ignored.ok && ignored.status, 'attached')
+  const guest = await getPrisma().order.findUniqueOrThrow({ where: { publicNumber: 'LNR-CODE' } })
+  assert.equal(guest.clerkUserId, null)
 })
 
 serial('a deleted clerk user keeps the order and a replay does not recreate the profile', async () => {

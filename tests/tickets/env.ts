@@ -7,6 +7,7 @@ if (!/localhost|127\.0\.0\.1/.test(configured)) {
 }
 process.env.DATABASE_URL = configured
 process.env.DIRECT_URL = configured
+process.env.TICKET_EMAIL_DISABLE = '1'
 process.env.STRIPE_SECRET_KEY ||= 'sk_test_ticket_tests'
 process.env.STRIPE_TICKETS_WEBHOOK_SECRET ||= 'whsec_ticket_tests'
 process.env.NEXT_PUBLIC_SITE_URL ||= 'http://127.0.0.1:3000'

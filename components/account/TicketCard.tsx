@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { TransferTicket } from '@/components/tickets/TransferTicket'
 
 type Ticket = {
   id: string
@@ -10,6 +11,7 @@ type Ticket = {
   admits: number
   checkedIn?: boolean
   signedToken: string | null
+  pendingTransfer?: boolean
 }
 
 function QrCode({ token, size }: { token: string; size: number }) {
@@ -73,6 +75,11 @@ export function TicketCard({ ticket }: { ticket: Ticket }) {
       {showQr && ticket.signedToken && (
         <div className="border-t border-zinc-800 bg-white p-6 flex justify-center">
           <QrCode token={ticket.signedToken} size={200} />
+        </div>
+      )}
+      {!ticket.checkedIn && (
+        <div className="border-t border-zinc-800 px-5 py-4">
+          <TransferTicket ticketId={ticket.id} pending={ticket.pendingTransfer === true} />
         </div>
       )}
     </div>

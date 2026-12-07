@@ -12,7 +12,18 @@ export async function decideEntry(token: string): Promise<EntryDecision> {
   if (!verified.ok) return verified
   const ticket = await getPrisma().ticket.findUnique({ where: { id: verified.payload.tid } })
   if (!ticket || ticket.eventId !== verified.payload.eid) return { ok: false, reason: 'not_found' }
-  if (ticket.tokenVersion !== verified.payload.v) return { ok: false, reason: 'version_mismatch', ticketId: ticket.id }
+  if (ticket.tokenVersion !== verified.payload.v) {
+    const moved = await getPrisma().ticketTransfer.findFirst({
+      where: {
+        ticketId: ticket.id,
+        status: 'accepted',
+        previousTokenVersion: verified.payload.v,
+      },
+      select: { id: true },
+    })
+    if (moved) return { ok: false, reason: 'transferred', ticketId: ticket.id }
+    return { ok: false, reason: 'version_mismatch', ticketId: ticket.id }
+  }
   if (ticket.status === 'void') return { ok: false, reason: 'void', ticketId: ticket.id }
   if (ticket.status === 'refunded') return { ok: false, reason: 'refunded', ticketId: ticket.id }
   if (ticket.status === 'transferred') return { ok: false, reason: 'transferred', ticketId: ticket.id }

@@ -29,6 +29,11 @@ export async function resetDb() {
   }
   await getPrisma().$executeRawUnsafe(`
     TRUNCATE TABLE
+      ticket_transfer_logs,
+      ticket_transfers,
+      ticket_access_audits,
+      ticket_access_sessions,
+      ticket_access_codes,
       order_claim_codes,
       saved_events,
       customer_sessions,
