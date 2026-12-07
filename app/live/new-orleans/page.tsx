@@ -105,7 +105,7 @@ export default function NewOrleansPage() {
               {/* CTAs */}
               <div className="flex flex-col sm:flex-row gap-4 mb-20">
                 <a
-                  href="https://laylo.com/lovenrnb_/OmnUoi"
+                  href="https://laylo.com/lovenrnb_/m/MzCxxJ"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center h-14 px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
@@ -199,7 +199,7 @@ export default function NewOrleansPage() {
                 <div className="mt-10 pt-8 border-t border-white/10">
                   <p className="font-body text-2xs text-white/30 uppercase tracking-[0.2em] mb-4">Also get SMS updates</p>
                   <a
-                    href="https://laylo.com/lovenrnb_/OmnUoi"
+                    href="https://laylo.com/lovenrnb_/m/MzCxxJ"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center justify-center h-11 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-gold border border-gold/30 hover:border-gold hover:bg-gold/5 transition-all duration-200"

@@ -68,7 +68,7 @@ export function NewOrleansCountdown({ showCountdownOnly, showFormOnly }: Props) 
   const cta = (
     <div className="max-w-lg w-full space-y-4">
       <a
-        href="https://laylo.com/lovenrnb_/OmnUoi"
+        href="https://laylo.com/lovenrnb_/m/MzCxxJ"
         target="_blank"
         rel="noopener noreferrer"
         className="inline-flex items-center justify-center gap-2 w-full h-14 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
