@@ -109,14 +109,6 @@ export default function SxswPage() {
                       We&apos;re bringing rising R&amp;B talent and unforgettable performances to Austin during one
                       of the world&apos;s premier music festivals. More details — artists, venue, and tickets — to be announced.
                     </p>
-                    <a
-                      href="https://laylo.com/lovenrnb_/X16P9f"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center h-12 px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
-                    >
-                      Get Early Access
-                    </a>
                   </div>
 
                   <div className="space-y-0 border-t border-white/10 self-center">
@@ -154,14 +146,6 @@ export default function SxswPage() {
               <p className="font-body text-base text-white/45 leading-relaxed mb-10">
                 Be first to know when artists and tickets are announced for LoveNRnB Live at SXSW 2027.
               </p>
-              <a
-                href="https://laylo.com/lovenrnb_/X16P9f"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center h-14 px-14 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
-              >
-                Get Early Access
-              </a>
             </AnimatedSection>
           </div>
         </section>
