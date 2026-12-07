@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form'
 import { ArrowRight, CheckCircle2, ChevronDown } from 'lucide-react'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
 import { StaggerContainer, staggerChild } from '@/components/ui/Stagger'
+import { reportLead } from '@/lib/meta/report-lead'
 import { cn } from '@/lib/utils'
 
 // ── Style tokens (match existing site patterns) ──────────────────────────────
@@ -49,6 +50,7 @@ function SponsorForm() {
         body: JSON.stringify({ type: 'sponsor', ...data }),
       })
       if (!res.ok) throw new Error()
+      reportLead('sponsor')
       setDone(true)
       reset()
     } catch {
@@ -236,6 +238,7 @@ function InvestorForm() {
         body: JSON.stringify({ type: 'investor', ...data }),
       })
       if (!res.ok) throw new Error()
+      reportLead('investor')
       setDone(true)
       reset()
     } catch {
