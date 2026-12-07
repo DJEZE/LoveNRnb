@@ -167,16 +167,18 @@ export function ProductDetailClient({ product }: Props) {
           <div className="flex items-center border border-white/20">
             <button
               onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+              aria-label="Decrease quantity"
               className="w-12 h-12 flex items-center justify-center text-white/40 hover:text-white transition-colors"
             >
-              <Minus size={14} />
+              <Minus size={14} aria-hidden />
             </button>
-            <span className="w-10 text-center font-body text-sm text-white">{quantity}</span>
+            <span className="w-10 text-center font-body text-sm text-white" aria-live="polite" aria-label={`Quantity: ${quantity}`}>{quantity}</span>
             <button
               onClick={() => setQuantity((q) => Math.min(10, q + 1))}
+              aria-label="Increase quantity"
               className="w-12 h-12 flex items-center justify-center text-white/40 hover:text-white transition-colors"
             >
-              <Plus size={14} />
+              <Plus size={14} aria-hidden />
             </button>
           </div>
           <span className="font-body text-sm text-white/30">Max 10 per order</span>

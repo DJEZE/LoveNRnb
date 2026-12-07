@@ -1,4 +1,5 @@
 import Stripe from 'stripe'
+import { PRODUCT_AUGMENTS } from './shop-static'
 
 export interface ShopProduct {
   id: string
@@ -48,6 +49,7 @@ function stripeProductToShopProduct(
   price: Stripe.Price
 ): ShopProduct {
   const m = product.metadata ?? {}
+  const aug = PRODUCT_AUGMENTS[product.id] ?? {}
   return {
     id: product.id,
     name: product.name,
@@ -57,8 +59,8 @@ function stripeProductToShopProduct(
     price: price.unit_amount ?? 0,
     currency: price.currency ?? 'usd',
     category: m.category ?? 'apparel',
-    sizes: parseList(m.sizes),
-    colors: parseList(m.colors),
+    sizes: aug.sizes ?? parseList(m.sizes),
+    colors: aug.colors ?? parseList(m.colors),
     collection: m.collection ?? '',
     preorder: m.preorder === 'true',
     featured: m.featured === 'true',

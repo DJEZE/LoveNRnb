@@ -1,5 +1,13 @@
 import type { ShopProduct } from './shop'
 
+/**
+ * Sizes/colors for Stripe products that don't have them set in Stripe metadata.
+ * Key is the Stripe product ID.
+ */
+export const PRODUCT_AUGMENTS: Record<string, Partial<Pick<ShopProduct, 'sizes' | 'colors'>>> = {
+  'prod_VhtFOTzZivYZx2': { sizes: ['S', 'M', 'L', 'XL', 'XXL'] },
+}
+
 export const STATIC_PRODUCTS: ShopProduct[] = [
   {
     id: 'pray-for-love-longsleeve',

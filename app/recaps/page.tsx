@@ -207,6 +207,7 @@ export default function RecapsPage() {
                 The Playlist.
               </h2>
               <iframe
+                title="LoveNRnB Playlist on Spotify"
                 style={{ borderRadius: '12px' }}
                 src="https://open.spotify.com/embed/playlist/01cqVnij4GWvs33Ehn2Itc?utm_source=generator&si=46adf2eea9434e99"
                 width="100%"

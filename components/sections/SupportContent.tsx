@@ -447,7 +447,7 @@ export function SupportContent() {
           <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-5">
             An Independent R&amp;B Festival · Houston, TX
           </p>
-          <h1
+          <h2
             className="font-display font-black uppercase text-white leading-none mb-8"
             style={{ fontSize: 'clamp(4rem, 11vw, 11rem)', letterSpacing: '-0.03em' }}
           >
@@ -455,7 +455,7 @@ export function SupportContent() {
             Independently.<br />
             <span className="text-gold">Powered By</span><br />
             Community.
-          </h1>
+          </h2>
         </AnimatedSection>
 
         <div className="w-full h-px bg-white/10 mb-10" />

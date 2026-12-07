@@ -117,9 +117,9 @@ export function PublicEventPage({
               ) : null}
             </div>
 
-            <h1 className="mt-5 font-display text-4xl font-black leading-[0.95] tracking-tight lg:hidden">
+            <h2 className="mt-5 font-display text-4xl font-black leading-[0.95] tracking-tight lg:hidden" aria-hidden="true">
               {event.name}
-            </h1>
+            </h2>
             {event.doorsAt !== event.startsAt ? (
               <p className="mt-4 font-body text-xs text-white/45">Doors {event.doorsLabel}</p>
             ) : null}
