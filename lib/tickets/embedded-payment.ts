@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import { clerkUserMetadata } from '@/lib/accounts/clerk-id'
 import { metaMatchMetadata } from '../meta/events'
 import { buyerFeeQuote } from './buyer-fee'
 import { checkoutBuyerMetadata, parsePublicCheckout } from './buyer'
@@ -39,6 +40,9 @@ export type EmbeddedPaymentDraft = {
   discountCents?: number
   idempotencyKey: string
   rateSubject: string
+  clerkUserId?: string | null
+  stripeCustomerId?: string | null
+  savePaymentMethod?: boolean
   /** Facebook click cookies plus the request IP and user agent. Stored on the PaymentIntent for CAPI. */
   attribution?: {
     fbp?: string | null
@@ -141,6 +145,21 @@ export async function createEmbeddedPayment(
     if (!REUSABLE_INTENT.has(existing.status)) {
       return { ok: false, status: 409, error: 'This checkout expired. Reload the page and try again.' }
     }
+    if (input.stripeCustomerId && payments.updatePaymentIntent) {
+      try {
+        await payments.updatePaymentIntent({
+          id: existing.id,
+          stripeCustomerId: input.stripeCustomerId,
+          savePaymentMethod: input.savePaymentMethod,
+        })
+      } catch (error) {
+        console.error(JSON.stringify({
+          level: 'error',
+          msg: 'payment_intent_customer_update_failed',
+          error: error instanceof Error ? error.message : 'Could not attach the saved customer',
+        }))
+      }
+    }
     return {
       ok: true,
       clientSecret: existing.clientSecret,
@@ -159,6 +178,7 @@ export async function createEmbeddedPayment(
     total_cents: String(quote.totalCents),
     channel: 'embedded',
     ...checkoutBuyerMetadata(buyer.buyer),
+    ...clerkUserMetadata(input.clerkUserId),
     ...(input.promoCodeId ? { promo_code_id: input.promoCodeId, discount_cents: String(discountCents) } : {}),
     ...metaMatchMetadata({
       fbp: input.attribution?.fbp,
@@ -177,6 +197,8 @@ export async function createEmbeddedPayment(
       customerEmail: buyer.buyer.email,
       description: `${event.name} tickets`,
       metadata,
+      stripeCustomerId: input.stripeCustomerId,
+      savePaymentMethod: input.savePaymentMethod,
     })
     if (intent.amount !== quote.totalCents || intent.currency.toLowerCase() !== 'usd') {
       throw new Error(`PaymentIntent amount ${intent.amount} ${intent.currency} did not match quote ${quote.totalCents} usd`)

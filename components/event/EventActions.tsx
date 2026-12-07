@@ -44,7 +44,21 @@ export function EventActions({
     : 'flex h-10 w-10 items-center justify-center border border-white/15 text-white hover:border-white/40'
 
   useEffect(() => {
-    setSaved(readSaved().includes(slug))
+    let cancel = false
+    fetch('/api/customer/saved-events', { credentials: 'include' })
+      .then(async (response) => {
+        if (!response.ok) {
+          if (!cancel) setSaved(readSaved().includes(slug))
+          return
+        }
+        const data = await response.json() as { events?: { slug: string }[] }
+        if (cancel) return
+        setSaved((data.events ?? []).some((event) => event.slug === slug))
+      })
+      .catch(() => {
+        if (!cancel) setSaved(readSaved().includes(slug))
+      })
+    return () => { cancel = true }
   }, [slug])
 
   useEffect(() => {
@@ -59,6 +73,12 @@ export function EventActions({
     if (next) slugs.push(slug)
     writeSaved(slugs)
     setSaved(next)
+    void fetch('/api/customer/saved-events', {
+      method: next ? 'POST' : 'DELETE',
+      credentials: 'include',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ slug }),
+    }).catch(() => undefined)
     setToast(next ? 'Saved' : 'Removed')
   }
 

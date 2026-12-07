@@ -7,6 +7,7 @@ import type { TicketPayments } from './payments'
 import { completeOversellRefund } from './refunds'
 import { buyerFeeQuote } from './buyer-fee'
 import { feeUnitsForHold } from './bundle'
+import { clerkUserIdFromMetadata } from '@/lib/accounts/clerk-id'
 import { buyerForOrder, type StoredBuyer } from './buyer'
 import { syncBuyerToLaylo } from './laylo'
 import { sendCapiPurchase } from '../meta/capi'
@@ -69,7 +70,12 @@ function storedBuyer(session: SessionSnapshot, hold: { buyerEmail: string; buyer
   })
 }
 
-function buyerColumns(buyer: StoredBuyer, fallbackName: string) {
+function clerkLink(metadata: Record<string, string>) {
+  const clerkUserId = clerkUserIdFromMetadata(metadata)
+  return clerkUserId ? { clerkUserId } : {}
+}
+
+function buyerColumns(buyer: StoredBuyer, fallbackName: string, metadata: Record<string, string>) {
   return {
     email: buyer.email,
     name: buyer.name || fallbackName,
@@ -78,10 +84,16 @@ function buyerColumns(buyer: StoredBuyer, fallbackName: string) {
     buyerLastName: buyer.buyerLastName,
     buyerPhone: buyer.buyerPhone,
     buyerGender: buyer.buyerGender,
+    ...clerkLink(metadata),
   }
 }
 
-async function ensureBuyer(db: Pick<PrismaClient, 'order'> | Tx, orderId: string, buyer: StoredBuyer) {
+async function ensureBuyer(
+  db: Pick<PrismaClient, 'order'> | Tx,
+  orderId: string,
+  buyer: StoredBuyer,
+  metadata: Record<string, string>,
+) {
   const order = await db.order.findUnique({ where: { id: orderId } })
   if (!order) return
   const data: {
@@ -90,12 +102,15 @@ async function ensureBuyer(db: Pick<PrismaClient, 'order'> | Tx, orderId: string
     buyerPhone?: string
     buyerGender?: StoredBuyer['buyerGender']
     phone?: string
+    clerkUserId?: string
   } = {}
   if (!order.buyerFirstName && buyer.buyerFirstName) data.buyerFirstName = buyer.buyerFirstName
   if (!order.buyerLastName && buyer.buyerLastName) data.buyerLastName = buyer.buyerLastName
   if (!order.buyerPhone && buyer.buyerPhone) data.buyerPhone = buyer.buyerPhone
   if (!order.buyerGender && buyer.buyerGender) data.buyerGender = buyer.buyerGender
   if (!order.phone && buyer.phone) data.phone = buyer.phone
+  const clerkUserId = clerkUserIdFromMetadata(metadata)
+  if (!order.clerkUserId && clerkUserId) data.clerkUserId = clerkUserId
   if (Object.keys(data).length === 0) return
   await db.order.update({ where: { id: orderId }, data })
 }
@@ -196,7 +211,7 @@ export async function fulfillPaidSession(
     result = await prisma.$transaction(async (tx) => {
       const existing = await findExistingOrder(tx, session)
       if (existing) {
-        await ensureBuyer(tx, existing.id, buyer)
+        await ensureBuyer(tx, existing.id, buyer, session.metadata)
         return {
           kind: existing.failureReason === 'sold_out_at_payment' ? 'oversell' as const : 'issued' as const,
           orderId: existing.id,
@@ -224,6 +239,7 @@ export async function fulfillPaidSession(
             buyerLastName: buyer.buyerLastName,
             buyerPhone: buyer.buyerPhone,
             buyerGender: buyer.buyerGender,
+            ...clerkLink(session.metadata),
             status: 'cancelled',
             failureReason: 'sold_out_at_payment',
             faceCents: face,
@@ -258,8 +274,9 @@ export async function fulfillPaidSession(
           buyerFirstName: buyer.buyerFirstName,
           buyerLastName: buyer.buyerLastName,
           buyerPhone: buyer.buyerPhone,
-          buyerGender: buyer.buyerGender,
-          status: 'paid',
+            buyerGender: buyer.buyerGender,
+            ...clerkLink(session.metadata),
+            status: 'paid',
           faceCents: face,
           buyerFeeCents: quote.feeCents,
           discountCents: 0,
@@ -317,7 +334,7 @@ export async function fulfillPaidSession(
     if (isUniqueConflict(error)) {
       const existing = await findExistingOrder(prisma, session)
       if (!existing) throw error
-      await ensureBuyer(prisma, existing.id, buyer)
+      await ensureBuyer(prisma, existing.id, buyer, session.metadata)
       result = {
         kind: existing.failureReason === 'sold_out_at_payment' ? 'oversell' : 'issued',
         orderId: existing.id,
@@ -376,7 +393,7 @@ export async function fulfillMultiTierSession(
     result = await prisma.$transaction(async (tx) => {
       const existing = await findExistingOrder(tx, session)
       if (existing) {
-        await ensureBuyer(tx, existing.id, buyer)
+        await ensureBuyer(tx, existing.id, buyer, session.metadata)
         return {
           kind: existing.failureReason === 'sold_out_at_payment' ? 'oversell' as const : 'issued' as const,
           orderId: existing.id,
@@ -400,7 +417,7 @@ export async function fulfillMultiTierSession(
             data: {
               publicNumber: await nextPublicNumber(tx, event.isSample),
               eventId: event.id,
-              ...buyerColumns(buyer, holds[0].buyerName),
+              ...buyerColumns(buyer, holds[0].buyerName, session.metadata),
               status: 'cancelled',
               failureReason: 'sold_out_at_payment',
               faceCents: faceTotal,
@@ -434,7 +451,7 @@ export async function fulfillMultiTierSession(
         data: {
           publicNumber: await nextPublicNumber(tx, event.isSample),
           eventId: event.id,
-          ...buyerColumns(buyer, holds[0].buyerName),
+          ...buyerColumns(buyer, holds[0].buyerName, session.metadata),
           status: 'paid',
           faceCents: faceTotal,
           buyerFeeCents: quote.feeCents,
@@ -493,7 +510,7 @@ export async function fulfillMultiTierSession(
     if (isUniqueConflict(error)) {
       const existing = await findExistingOrder(prisma, session)
       if (!existing) throw error
-      await ensureBuyer(prisma, existing.id, buyer)
+      await ensureBuyer(prisma, existing.id, buyer, session.metadata)
       result = {
         kind: existing.failureReason === 'sold_out_at_payment' ? 'oversell' : 'issued',
         orderId: existing.id,
@@ -519,7 +536,7 @@ async function recordOversellAfterCap(session: SessionSnapshot, holdId: string) 
   const buyer = storedBuyer(session, hold)
   const existing = await findExistingOrder(prisma, session)
   if (existing) {
-    await ensureBuyer(prisma, existing.id, buyer)
+    await ensureBuyer(prisma, existing.id, buyer, session.metadata)
     return {
       kind: existing.failureReason === 'sold_out_at_payment' ? 'oversell' as const : 'issued' as const,
       orderId: existing.id,
@@ -531,7 +548,7 @@ async function recordOversellAfterCap(session: SessionSnapshot, holdId: string) 
     data: {
       publicNumber: await prisma.$transaction((tx) => nextPublicNumber(tx, hold.ticketType.event.isSample)),
       eventId: hold.ticketType.eventId,
-      ...buyerColumns(buyer, hold.buyerName),
+      ...buyerColumns(buyer, hold.buyerName, session.metadata),
       status: 'cancelled',
       failureReason: 'sold_out_at_payment',
       faceCents: face,
