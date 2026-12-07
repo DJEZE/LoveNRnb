@@ -7,8 +7,7 @@ import { SampleBanner } from '@/components/tickets/SampleBanner'
 import { ConfigError, SUPPORT_EMAIL } from '@/lib/tickets/config'
 import { decideEntry } from '@/lib/tickets/entry'
 import { getPrisma } from '@/lib/tickets/db'
-import { formatWhen } from '@/lib/tickets/money'
-import { EVENT_TIME_ZONE, formatChicagoDate } from '@/lib/tickets/zoned-time'
+import { formatChicagoDate } from '@/lib/tickets/zoned-time'
 import { TicketPassCard } from '@/components/tickets/TicketPassCard'
 import { googleWalletSaveUrl } from '@/lib/tickets/wallet'
 
@@ -61,7 +60,6 @@ export default async function PassPage({ params }: { params: Promise<{ token: st
             <TicketPassCard
               eventName={ticket.event.name}
               dateLabel={dateLabel}
-              doorsLabel={formatWhen(ticket.event.doorsAt, EVENT_TIME_ZONE)}
               venueName={ticket.event.venue.name}
               holderName={ticket.ownerName}
               ticketTypeName={ticket.ticketType.name}

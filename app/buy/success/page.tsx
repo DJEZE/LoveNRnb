@@ -97,7 +97,6 @@ function Shell({ sample, children }: { sample?: boolean; children: ReactNode }) 
 function SoldOut({ view }: { view: ReturnOrderView }) {
   return (
     <>
-      <p className="font-body text-xs uppercase tracking-[0.25em] text-[#CC0000] mb-3">Order {view.publicNumber}</p>
       <h1 className="font-display font-black uppercase text-5xl mb-6">Sold out</h1>
       <p className="font-body text-white/80 mb-4">
         {view.totalCents === 0
@@ -106,6 +105,7 @@ function SoldOut({ view }: { view: ReturnOrderView }) {
             ? `The seats sold out while your payment was confirming. ${formatCents(view.totalCents)} has been refunded to the same card.`
             : 'The seats sold out while your payment was confirming. A refund is being issued to the same card — this typically takes 3–5 business days.'}
       </p>
+      <p className="font-body text-xs text-white/40 mb-4">Order {view.publicNumber}</p>
       <Link href={`/e/${view.eventSlug}`} className="font-body text-sm text-white/50 underline hover:text-white">
         ← Back to event
       </Link>

@@ -7,7 +7,6 @@ import React from 'react'
 export function TicketPassCard({
   eventName,
   dateLabel,
-  doorsLabel,
   venueName,
   holderName,
   ticketTypeName,
@@ -17,7 +16,6 @@ export function TicketPassCard({
 }: {
   eventName: string
   dateLabel: string
-  doorsLabel: string
   venueName: string
   holderName: string
   ticketTypeName: string
@@ -54,10 +52,6 @@ export function TicketPassCard({
           <div className="flex justify-between text-sm">
             <span className="text-white/50 font-body">Date</span>
             <span className="text-white font-body">{dateLabel}</span>
-          </div>
-          <div className="flex justify-between text-sm">
-            <span className="text-white/50 font-body">Doors</span>
-            <span className="text-white font-body">{doorsLabel}</span>
           </div>
           <div className="flex justify-between text-sm">
             <span className="text-white/50 font-body">Venue</span>

@@ -1,3 +1,4 @@
+import React from 'react'
 import Link from 'next/link'
 import { formatCents } from '@/lib/tickets/money'
 import type { ReturnOrderView } from '@/lib/tickets/return-order'
@@ -13,15 +14,15 @@ export function ReadyReturn({ view, signedIn }: { view: ReturnOrderView; signedI
           </svg>
         </div>
         <h1 className="font-display font-black uppercase text-5xl mb-2">You&apos;re in</h1>
-        <p className="font-body text-white/60 text-sm">Order {view.publicNumber} · Confirmation sent to {view.email}</p>
+        <p className="font-body text-white/60 text-sm">Confirmation sent to {view.email}</p>
       </div>
 
-      <div className="mb-8 space-y-1 font-body text-sm">
+      <div className="mb-2 space-y-1 font-body text-sm">
         <p className="text-white font-medium text-lg">{view.eventName}</p>
         <p className="text-white/60">{view.summaryDate}</p>
-        <p className="text-white/60">{view.doorsLabel}</p>
         <p className="text-white/60">{view.venueLine}</p>
       </div>
+      <p className="mb-8 font-body text-xs text-white/40">Order {view.publicNumber}</p>
 
       <div className="space-y-8 mb-8">
         {view.tickets.map((ticket) => (
@@ -29,7 +30,6 @@ export function ReadyReturn({ view, signedIn }: { view: ReturnOrderView; signedI
             <TicketPassCard
               eventName={ticket.eventName}
               dateLabel={ticket.dateLabel}
-              doorsLabel={ticket.doorsLabel}
               venueName={ticket.venueName}
               holderName={ticket.holderName}
               ticketTypeName={ticket.ticketTypeName}

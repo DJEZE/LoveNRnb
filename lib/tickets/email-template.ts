@@ -13,7 +13,7 @@ export const LIVE_LOGO_PATH = '/apple-touch-icon.png'
 export const LIVE_LOGO_DISPLAY_PX = 90
 
 export const SERVICE_FEE_LABEL = 'Service fee (incl. sales tax)'
-export const DOOR_LINE = 'Show this QR at the door. Screenshots work too.'
+export const DOOR_LINE = 'Show this ticket from your Apple Wallet or Google Wallet, or open it from your LoveNRnB account at the door. Screenshots aren\'t accepted.'
 export const RECEIPT_LINE = 'This message is your ticket receipt. It is not a newsletter.'
 export const REFUND_NOTICE_LINE = 'This message is your refund notice.'
 
@@ -145,8 +145,8 @@ export function buildTicketEmail(input: TicketEmailInput): RenderedTicketEmail {
   const cityLine = [input.venue.city, input.venue.state].map((part) => part.trim()).filter(Boolean).join(', ')
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`
   const pageUrl = `${input.origin}/e/${encodeURIComponent(input.eventSlug)}`
-  const subject = `You're in: ${input.eventName} tickets (${input.publicNumber})`
-  const preheader = `Show this QR at the door. ${showDate} at ${input.venue.name}. Screenshots work too.`
+  const subject = `You're in: ${input.eventName} tickets`
+  const preheader = `${DOOR_LINE} ${showDate} at ${input.venue.name}.`
   const money = (cents: number) => formatCents(cents, input.currency)
   const logoSrc = usableImageSrc(input.logoSrc) ?? usableImageSrc(`${input.origin}${LIVE_LOGO_PATH}`)
   const heroSrc = usableImageSrc(input.heroImageUrl)
@@ -330,6 +330,7 @@ function calendarEvent(
     location: details.place,
     startsAt: input.startsAt,
     endsAt: input.endsAt,
+    timeZone: input.venue.timezone,
     url: details.pageUrl,
   }
 }

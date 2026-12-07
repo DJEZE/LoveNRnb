@@ -3,13 +3,12 @@ import { orderVisibleTo, type AccountViewer } from '@/lib/accounts/access'
 import { getPrisma } from './db'
 import type { EmailSender } from './email'
 import { fulfillPaymentIntentSucceeded } from './fulfill'
-import { formatWhen } from './money'
 import { stripePayments, type TicketPayments, type PaymentIntentResult } from './payments'
 import { loadSigningKeys, signTicketToken } from './qr'
 import { freeOrderClientSecret, secretsMatch } from './return-access'
 import type { PaymentIntentSnapshot } from './stripe-events'
 import { googleWalletSaveUrl } from './wallet'
-import { EVENT_TIME_ZONE, formatChicagoDate } from './zoned-time'
+import { formatChicagoDate } from './zoned-time'
 
 export type ReturnViewer = AccountViewer | null
 
@@ -29,7 +28,6 @@ export type ReturnTicketView = {
   id: string
   eventName: string
   dateLabel: string
-  doorsLabel: string
   venueName: string
   holderName: string
   ticketTypeName: string
@@ -49,7 +47,6 @@ export type ReturnOrderView = {
   eventSlug: string
   isSample: boolean
   summaryDate: string
-  doorsLabel: string
   venueLine: string
   tickets: ReturnTicketView[]
 }
@@ -249,7 +246,6 @@ export async function loadReturnTickets(orderId: string): Promise<ReturnOrderVie
   const dateLabel = formatChicagoDate(new Date(order.event.startsAt), {
     weekday: 'short', month: 'short', day: 'numeric', year: 'numeric',
   })
-  const doorsLabel = formatWhen(new Date(order.event.doorsAt), EVENT_TIME_ZONE)
   const venueLine = `${order.event.venue.name} · ${order.event.venue.city}, ${order.event.venue.state}`
 
   let keys: ReturnType<typeof loadSigningKeys> | null = null
@@ -290,7 +286,6 @@ export async function loadReturnTickets(orderId: string): Promise<ReturnOrderVie
       id: ticket.id,
       eventName: order.event.name,
       dateLabel,
-      doorsLabel,
       venueName: order.event.venue.name,
       holderName: ticket.ownerName,
       ticketTypeName: ticket.ticketType.name,
@@ -311,7 +306,6 @@ export async function loadReturnTickets(orderId: string): Promise<ReturnOrderVie
     eventSlug: order.event.slug,
     isSample: order.event.isSample,
     summaryDate,
-    doorsLabel,
     venueLine,
     tickets,
   }

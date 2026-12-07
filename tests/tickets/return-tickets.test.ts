@@ -4,6 +4,7 @@ import crypto from 'node:crypto'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { test } from 'node:test'
+import { ReadyReturn } from '../../components/tickets/ReadyReturn'
 import { TicketPassCard } from '../../components/tickets/TicketPassCard'
 import { ReturnScreen } from '../../components/tickets/ReturnStates'
 import { createEmbeddedPayment } from '../../lib/tickets/embedded-payment'
@@ -20,11 +21,10 @@ import {
 } from '../../lib/tickets/return-order'
 import { capturingSender, createTier, fakePayments, resetDb, serial } from './helpers'
 
-test('a pass card shows the event, the time, the QR, and the wallet links', () => {
+test('a pass card shows the event, the date, the QR, and the wallet links', () => {
   const html = renderToStaticMarkup(createElement(TicketPassCard, {
     eventName: 'Friday Night',
     dateLabel: 'Fri, Dec 11, 2026',
-    doorsLabel: 'Friday, December 11, 2026 at 9:00 PM CST',
     venueName: 'The Hall',
     holderName: 'Ada Lovelace',
     ticketTypeName: 'GA',
@@ -34,11 +34,11 @@ test('a pass card shows the event, the time, the QR, and the wallet links', () =
   }))
   assert.match(html, /Friday Night/)
   assert.match(html, /Fri, Dec 11, 2026/)
-  assert.match(html, /9:00 PM/)
   assert.match(html, /GA/)
   assert.match(html, /<svg/)
   assert.match(html, /Add to Google Wallet/)
   assert.match(html, /Apple Wallet coming soon/)
+  assert.doesNotMatch(html, />Doors</)
 })
 
 test('polling lasts about 30 seconds, then the confirming message is the fallback', () => {
@@ -137,7 +137,6 @@ serial('a succeeded PaymentIntent with no order yet issues tickets once, and the
   if (!view) return
   assert.equal(view.eventName, 'SAMPLE EVENT - not real')
   assert.match(view.summaryDate, /2099/)
-  assert.match(view.doorsLabel, /\d:\d{2}/)
   assert.equal(view.tickets.length, 1)
   assert.equal(view.tickets[0].ticketTypeName, 'Sample GA')
   assert.match(view.tickets[0].qrSvg ?? '', /<svg/)
@@ -147,6 +146,13 @@ serial('a succeeded PaymentIntent with no order yet issues tickets once, and the
   assert.match(html, /<svg/)
   assert.match(html, /2099/)
   assert.match(html, /Apple Wallet coming soon/)
+  assert.doesNotMatch(html, />Doors</)
+  const page = renderToStaticMarkup(createElement(ReadyReturn, { view, signedIn: false }))
+  assert.match(page, /You&#x27;re in|You're in/)
+  assert.match(page, /Confirmation sent to return@example.com/)
+  assert.doesNotMatch(page, /Order [^<]+ · Confirmation/)
+  assert.match(page, new RegExp(`Order ${view.publicNumber}`))
+  assert.doesNotMatch(page, />Doors</)
   assert.deepEqual(await returnStatusResult({
     paymentIntentId: created.paymentIntentId,
     clientSecret: created.clientSecret,
@@ -286,6 +292,7 @@ serial('a free promo order opens the same ticket view immediately', async () => 
   const html = renderToStaticMarkup(createElement(TicketPassCard, view.tickets[0]))
   assert.match(html, /Sample GA/)
   assert.match(html, /<svg/)
+  assert.doesNotMatch(html, />Doors</)
   assert.equal((await getPrisma().promoCode.findUniqueOrThrow({ where: { id: promo.id } })).usedCount, 1)
   assert.equal(mail.sent.length, 1)
 })
