@@ -6,6 +6,7 @@ import { getPrisma, isUniqueConflict } from './db'
 import { heldAdmissions, lockTicketType, releaseExpiredEmbeddedHolds, releaseSignaledHolds } from './inventory'
 import { consumeRateLimit } from './rate-limit'
 import { stripePayments, type TicketPayments } from './payments'
+import { clerkUserMetadata } from '@/lib/accounts/clerk-id'
 import { checkoutBuyerMetadata } from './buyer'
 import { usableExternalUrl } from './posh'
 
@@ -27,6 +28,7 @@ export type MultiCheckoutInput = {
   gender?: string | null
   idempotencyKey: string
   rateSubject: string
+  clerkUserId?: string | null
 }
 
 export type MultiCheckoutResult =
@@ -238,13 +240,16 @@ export async function createMultiTicketCheckout(
     if (url) return { ok: true, url }
   }
 
-  return openMultiStripeSession(holds, deps?.payments ?? stripePayments(), checkoutBuyerMetadata({
-    name: input.name.trim(),
-    firstName: input.firstName,
-    lastName: input.lastName,
-    phone: input.phone,
-    gender: input.gender,
-  }))
+  return openMultiStripeSession(holds, deps?.payments ?? stripePayments(), {
+    ...checkoutBuyerMetadata({
+      name: input.name.trim(),
+      firstName: input.firstName,
+      lastName: input.lastName,
+      phone: input.phone,
+      gender: input.gender,
+    }),
+    ...clerkUserMetadata(input.clerkUserId),
+  })
 }
 
 async function openMultiStripeSession(holds: HoldRecord[], payments: TicketPayments, buyerMetadata: Record<string, string>): Promise<MultiCheckoutResult> {

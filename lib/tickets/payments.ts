@@ -1,4 +1,5 @@
 import Stripe from 'stripe'
+import { paymentIntentCustomerFields } from '@/lib/accounts/stripe-customer'
 import { assertTestStripeKey, requireEnv } from './config'
 
 const TICKET_API_VERSION: Stripe.LatestApiVersion = '2026-11-18.endive'
@@ -65,6 +66,8 @@ export type PaymentIntentRequest = {
   customerEmail: string
   description: string
   metadata: Record<string, string>
+  stripeCustomerId?: string | null
+  savePaymentMethod?: boolean
 }
 
 export type PaymentIntentResult = {
@@ -80,6 +83,7 @@ export type TicketPayments = {
   createMultiCheckoutSession(input: MultiCheckoutSessionRequest): Promise<{ id: string; url: string }>
   createPaymentIntent(input: PaymentIntentRequest): Promise<PaymentIntentResult>
   retrievePaymentIntent(id: string): Promise<PaymentIntentResult | null>
+  updatePaymentIntent?(input: { id: string; stripeCustomerId?: string | null; savePaymentMethod?: boolean }): Promise<void>
   createRefund(input: { paymentIntentId: string; idempotencyKey: string }): Promise<{ id: string }>
 }
 
@@ -192,6 +196,7 @@ export function stripePayments(): TicketPayments {
         receipt_email: input.customerEmail,
         description: input.description.slice(0, 1000),
         metadata: input.metadata,
+        ...paymentIntentCustomerFields(input),
       }, {
         idempotencyKey: input.idempotencyKey,
       })
@@ -205,6 +210,11 @@ export function stripePayments(): TicketPayments {
         currency: intent.currency,
         status: intent.status,
       }
+    },
+    async updatePaymentIntent(input) {
+      const fields = paymentIntentCustomerFields(input)
+      if (!fields.customer) return
+      await stripe.paymentIntents.update(input.id, fields)
     },
     async retrievePaymentIntent(id) {
       const intent = await stripe.paymentIntents.retrieve(id)

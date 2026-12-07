@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { readClerkUserId } from '@/lib/accounts/session'
 import { ConfigError } from '@/lib/tickets/config'
 import { createMultiTicketCheckout } from '@/lib/tickets/checkout-multi'
 import { parsePublicCheckout } from '@/lib/tickets/buyer'
@@ -36,6 +37,7 @@ export async function POST(req: NextRequest) {
       gender: buyer.buyer.gender,
       idempotencyKey,
       rateSubject,
+      clerkUserId: await readClerkUserId(),
     })
 
     if (!result.ok) {

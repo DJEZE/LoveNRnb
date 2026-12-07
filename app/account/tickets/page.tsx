@@ -1,5 +1,7 @@
 import Link from 'next/link'
-import { auth, currentUser } from '@clerk/nextjs/server'
+import { auth } from '@clerk/nextjs/server'
+import { orderAccessWhere } from '@/lib/accounts/access'
+import { viewerForClerkUser } from '@/lib/accounts/sync'
 import { formatChicagoDate } from '@/lib/tickets/zoned-time'
 import { TicketCard } from '@/components/account/TicketCard'
 
@@ -12,6 +14,7 @@ type Ticket = {
   eventDate: string | null
   ticketTypeName: string
   admits: number
+  checkedIn: boolean
   signedToken: string | null
 }
 
@@ -38,14 +41,14 @@ export default async function TicketsPage() {
   try {
     const { userId } = await auth()
     if (userId) {
-      const user = await currentUser()
-      const email = user?.emailAddresses[0]?.emailAddress ?? ''
-
-      // Dynamic import avoids any build-time issues with db/crypto modules
+      const viewer = await viewerForClerkUser(userId)
+      if (viewer.deleted) {
+        groups = []
+      } else {
       const { getPrisma } = await import('@/lib/tickets/db')
       const tickets = await getPrisma().ticket.findMany({
         where: {
-          order: { OR: [{ clerkUserId: userId }, { email }] },
+          order: orderAccessWhere(viewer),
           status: { in: ['issued', 'checked_in'] },
         },
         include: {
@@ -79,9 +82,11 @@ export default async function TicketsPage() {
           eventDate: t.event.startsAt?.toISOString() ?? null,
           ticketTypeName: t.ticketType.name,
           admits: t.ticketType.admits,
+          checkedIn: t.status === 'checked_in',
           signedToken: signFn(t.id, t.eventId, t.tokenVersion),
         }))
       )
+      }
     }
   } catch (err) {
     errorMsg = err instanceof Error ? err.message : String(err)

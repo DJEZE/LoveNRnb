@@ -240,6 +240,10 @@ export function TicketSheet({
   const [step, setStep] = useState<'tickets' | 'checkout'>('tickets')
   const [extra, setExtra] = useState<PublicTier[]>([])
   const [quantities, setQuantities] = useState<Record<string, number>>({})
+  const [signedIn, setSignedIn] = useState(false)
+  const [hasSavedCustomer, setHasSavedCustomer] = useState(false)
+  const [savePaymentMethod, setSavePaymentMethod] = useState(false)
+  const [customerSessionClientSecret, setCustomerSessionClientSecret] = useState<string | null>(null)
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
@@ -327,14 +331,27 @@ export function TicketSheet({
     if (!open) return
     fetch('/api/auth/customer/me', { credentials: 'include' })
       .then((r) => r.json())
-      .then((d: { customer: { name: string; email: string; phone?: string | null; gender?: string | null } | null }) => {
-        if (!d.customer) return
+      .then((d: { customer: { name: string; email: string; phone?: string | null; gender?: string | null; hasSavedCustomer?: boolean } | null }) => {
+        if (!d.customer) {
+          setSignedIn(false)
+          return
+        }
+        setSignedIn(true)
+        setHasSavedCustomer(d.customer.hasSavedCustomer === true)
         const parts = d.customer.name.trim().split(' ')
         if (!firstName) setFirstName(parts[0] ?? '')
         if (!lastName) setLastName(parts.slice(1).join(' ') ?? '')
         if (!email) setEmail(d.customer.email)
         if (!phone && d.customer.phone) setPhone(d.customer.phone)
         if (!gender && d.customer.gender) setGender(d.customer.gender)
+        if (d.customer.hasSavedCustomer) {
+          fetch('/api/customer/payment-session', { credentials: 'include' })
+            .then((r) => r.json())
+            .then((session: { customerSessionClientSecret?: string | null }) => {
+              setCustomerSessionClientSecret(session.customerSessionClientSecret ?? null)
+            })
+            .catch(() => setCustomerSessionClientSecret(null))
+        }
       })
       .catch(() => {})
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -710,6 +727,8 @@ export function TicketSheet({
                       eventName={eventName}
                       promoCodeId={promoApplied?.id}
                       discountCents={promoApplied?.discountCents}
+                      savePaymentMethod={savePaymentMethod}
+                      customerSessionClientSecret={customerSessionClientSecret}
                       onBuyer={(next) => {
                         setFirstName(next.firstName)
                         setLastName(next.lastName)
@@ -735,6 +754,19 @@ export function TicketSheet({
                       onEmail={setEmail}
                       onPhone={setPhone}
                     />
+                  ) : null}
+
+                  {signedIn && !hasSavedCustomer ? (
+                    <label className="mt-3 flex items-start gap-2 font-body text-sm text-white/80" htmlFor="save-payment-method">
+                      <input
+                        id="save-payment-method"
+                        type="checkbox"
+                        className="mt-1"
+                        checked={savePaymentMethod}
+                        onChange={(event) => setSavePaymentMethod(event.target.checked)}
+                      />
+                      <span>Save this card for next time. Stripe stores the card. We only do this if you check this box.</span>
+                    </label>
                   ) : null}
 
                   {error ? <p className="mt-2 font-body text-sm text-gold" role="alert">{error}</p> : null}
