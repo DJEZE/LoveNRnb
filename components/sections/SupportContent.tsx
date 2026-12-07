@@ -494,7 +494,11 @@ export function SupportContent() {
                 Support the Festival
               </a>
               <button
-                onClick={() => scrollTo('sponsor')}
+                onClick={() => {
+                  setShowSponsorForm(true)
+                  scrollTo('sponsor')
+                  setTimeout(() => document.getElementById('sponsor-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 400)
+                }}
                 className="inline-flex items-center justify-center h-12 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-gold border border-gold/40 hover:bg-gold/10 transition-colors duration-200"
               >
                 Become a Sponsor
@@ -691,12 +695,15 @@ export function SupportContent() {
           </AnimatedSection>
 
           <AnimatedSection delay={0.25} className="flex flex-wrap gap-3 mb-10">
-            <a
-              href="mailto:partnerships@lovenrnb.com"
+            <button
+              onClick={() => {
+                setShowSponsorForm(true)
+                setTimeout(() => document.getElementById('sponsor-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)
+              }}
               className="inline-flex items-center justify-center h-12 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
             >
               Become a Sponsor
-            </a>
+            </button>
             <button
               onClick={() => {
                 setShowSponsorForm(!showSponsorForm)
