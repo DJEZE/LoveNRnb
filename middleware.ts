@@ -38,17 +38,41 @@ const clerkHandler = clerkMiddleware(async (_auth, request) => {
   return NextResponse.next({ request: { headers: reqHeaders } })
 })
 
+const CLERK_PAGE = /^\/(account|sign-in|sign-up)(\/|$)/
+const CLERK_API = /^\/api\/(auth\/customer|customer)(\/|$)/
+
+function hasClerkCookie(request: NextRequest) {
+  return request.cookies.getAll().some((cookie) => (
+    cookie.name === '__session' ||
+    cookie.name === '__client_uat' ||
+    cookie.name.startsWith('__clerk')
+  ))
+}
+
 export default async function middleware(request: NextRequest, event: NextFetchEvent) {
-  if (request.nextUrl.pathname.startsWith('/admin')) {
+  const { pathname } = request.nextUrl
+  if (pathname.startsWith('/admin')) {
     return adminMiddleware(request)
   }
+
+  // Anonymous visits to public pages skip Clerk. Sign-in, account, and any
+  // request that already carries a Clerk cookie or handshake still run it.
+  const needsClerk =
+    CLERK_PAGE.test(pathname) ||
+    CLERK_API.test(pathname) ||
+    pathname === '/buy/success' ||
+    request.nextUrl.searchParams.has('__clerk_handshake') ||
+    hasClerkCookie(request)
+
+  if (!needsClerk) return NextResponse.next()
   return clerkHandler(request, event)
 }
 
 export const config = {
   matcher: [
-    '/admin/:path*',
-    // All pages except Next.js internals and static files — Clerk needs this to inject session state
-    '/((?!_next/static|_next/image|favicon\\.ico|images/).*)',
+    // Pages and APIs, but not static assets. Public HTML still matches so a
+    // Clerk handshake can be handled; the function above returns immediately
+    // when the visitor has no session.
+    '/((?!_next/static|_next/image|images/|.*\\.(?:ico|png|jpg|jpeg|gif|webp|avif|svg|css|js|map|txt|xml|woff2?|ttf|webmanifest|json)$).*)',
   ],
 }

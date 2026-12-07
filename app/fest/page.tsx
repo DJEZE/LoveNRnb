@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Image from 'next/image'
 import { Navigation } from '@/components/Navigation'
 import { Footer } from '@/components/Footer'
-import { EmailCapture } from '@/components/sections/EmailCapture'
+import { DeferredEmailCapture } from '@/components/sections/DeferredEmailCapture'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
 
 const GALLERY = [
@@ -110,6 +110,7 @@ export default function FestPage() {
                     src={src}
                     alt={alt}
                     fill
+                    sizes="(max-width: 1024px) 50vw, 33vw"
                     className="object-cover object-center hover:scale-105 transition-transform duration-700"
                   />
                 </div>
@@ -181,7 +182,7 @@ export default function FestPage() {
           </div>
         </section>
 
-        <EmailCapture />
+        <DeferredEmailCapture />
       </main>
       <Footer />
     </>

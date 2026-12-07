@@ -207,8 +207,9 @@ export default function EventsPage() {
                 <Image
                   src="/images/sxsw-logo.png"
                   alt="SXSW"
-                  width={2000}
-                  height={461}
+                  width={220}
+                  height={51}
+                  sizes="200px"
                   className="w-auto h-10 lg:h-14 object-contain"
                 />
               </div>

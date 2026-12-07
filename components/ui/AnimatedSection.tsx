@@ -1,7 +1,6 @@
 'use client'
 
-import { motion, useInView } from 'framer-motion'
-import { useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 interface AnimatedSectionProps {
@@ -11,6 +10,10 @@ interface AnimatedSectionProps {
   direction?: 'up' | 'fade'
 }
 
+/**
+ * Content in the first screen stays visible so the heading can paint immediately.
+ * Sections below the fold still fade in once they scroll near the viewport.
+ */
 export function AnimatedSection({
   children,
   className,
@@ -18,80 +21,43 @@ export function AnimatedSection({
   direction = 'up',
 }: AnimatedSectionProps) {
   const ref = useRef<HTMLDivElement>(null)
-  const isInView = useInView(ref, { once: true, margin: '-80px 0px' })
+  const [phase, setPhase] = useState<'visible' | 'hidden' | 'shown'>('visible')
 
-  const variants = {
-    hidden:
-      direction === 'up'
-        ? { opacity: 0, y: 28 }
-        : { opacity: 0 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: {
-        duration: 0.7,
-        ease: [0.16, 1, 0.3, 1],
-        delay,
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const rect = el.getBoundingClientRect()
+    const inFirstScreen = rect.top < window.innerHeight * 0.92 && rect.bottom > 0
+    if (inFirstScreen) return
+
+    setPhase('hidden')
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return
+        setPhase('shown')
+        observer.disconnect()
       },
-    },
-  }
+      { rootMargin: '0px 0px -8% 0px' },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  const style =
+    phase === 'hidden'
+      ? { opacity: 0, transform: direction === 'up' ? 'translateY(28px)' : undefined }
+      : phase === 'shown'
+        ? {
+            opacity: 1,
+            transform: 'none',
+            transition: `opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1) ${delay}s, transform 0.7s cubic-bezier(0.16, 1, 0.3, 1) ${delay}s`,
+          }
+        : undefined
 
   return (
-    <motion.div
-      ref={ref}
-      className={cn(className)}
-      initial="hidden"
-      animate={isInView ? 'visible' : 'hidden'}
-      variants={variants}
-    >
+    <div ref={ref} className={cn(className)} style={style}>
       {children}
-    </motion.div>
+    </div>
   )
-}
-
-interface StaggerContainerProps {
-  children: ReactNode
-  className?: string
-  staggerDelay?: number
-}
-
-export function StaggerContainer({
-  children,
-  className,
-  staggerDelay = 0.08,
-}: StaggerContainerProps) {
-  const ref = useRef<HTMLDivElement>(null)
-  const isInView = useInView(ref, { once: true, margin: '-60px 0px' })
-
-  return (
-    <motion.div
-      ref={ref}
-      className={cn(className)}
-      initial="hidden"
-      animate={isInView ? 'visible' : 'hidden'}
-      variants={{
-        hidden: {},
-        visible: {
-          transition: {
-            staggerChildren: staggerDelay,
-            delayChildren: 0.1,
-          },
-        },
-      }}
-    >
-      {children}
-    </motion.div>
-  )
-}
-
-export const staggerChild = {
-  hidden: { opacity: 0, y: 24 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: {
-      duration: 0.6,
-      ease: [0.16, 1, 0.3, 1],
-    },
-  },
 }
