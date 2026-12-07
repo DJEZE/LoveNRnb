@@ -110,7 +110,7 @@ test('stripe reuses a stored customer and creates with one idempotency key', asy
   assert.deepEqual(paymentIntentCustomerFields({ stripeCustomerId: 'cus_stored', savePaymentMethod: false }), { customer: 'cus_stored' })
   assert.deepEqual(paymentIntentCustomerFields({ stripeCustomerId: 'cus_stored', savePaymentMethod: true }), {
     customer: 'cus_stored',
-    setup_future_usage: 'off_session',
+    setup_future_usage: 'on_session',
   })
   let creates = 0
   const first = await ensureStripeCustomer({

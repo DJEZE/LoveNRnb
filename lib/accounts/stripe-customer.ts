@@ -10,12 +10,12 @@ export function stripeCustomerPlan(storedId: string | null | undefined, clerkUse
 export function paymentIntentCustomerFields(input: {
   stripeCustomerId?: string | null
   savePaymentMethod?: boolean
-}): { customer?: string; setup_future_usage?: 'off_session' } {
+}): { customer?: string; setup_future_usage?: 'on_session' } {
   if (!input.stripeCustomerId) return {}
-  const fields: { customer?: string; setup_future_usage?: 'off_session' } = {
+  const fields: { customer?: string; setup_future_usage?: 'on_session' } = {
     customer: input.stripeCustomerId,
   }
-  if (input.savePaymentMethod) fields.setup_future_usage = 'off_session'
+  if (input.savePaymentMethod) fields.setup_future_usage = 'on_session'
   return fields
 }
 
