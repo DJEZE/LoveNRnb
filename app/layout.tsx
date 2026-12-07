@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Barlow_Condensed, Inter, DM_Mono } from 'next/font/google'
 import { ShopProviders } from '@/components/shop/ShopProviders'
 import { SiteAnalytics } from '@/components/SiteAnalytics'
+import { AppClerkProvider } from '@/components/AppClerkProvider'
 import './globals.css'
 
 const barlowCondensed = Barlow_Condensed({
@@ -116,9 +117,11 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${barlowCondensed.variable} ${inter.variable} ${dmMono.variable}`}>
       <body>
-        <ShopProviders>
-        {children}
-        </ShopProviders>
+        <AppClerkProvider>
+          <ShopProviders>
+            {children}
+          </ShopProviders>
+        </AppClerkProvider>
 
         <SiteAnalytics />
       </body>
