@@ -108,8 +108,8 @@ export default function OffTheWallGalleryPage() {
 
             {/* Videos */}
             {[
-              { id: 'EXEIXcc9CYk', title: 'Juneteenth' },
               { id: 'zCZm9sRn7Fc', title: 'Sunday Fundsy' },
+              { id: 'EXEIXcc9CYk', title: 'Juneteenth' },
             ].map(({ id, title }) => (
               <AnimatedSection key={id} className="mb-20">
                 <div className="flex items-baseline gap-4 mb-8">
