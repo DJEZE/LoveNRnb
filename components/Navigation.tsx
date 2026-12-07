@@ -175,7 +175,7 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
         )}
       >
         <div className="container mx-auto px-6">
-          <div className="flex items-center justify-between h-20 lg:h-[144px]">
+          <div className="flex items-center justify-between min-h-20 lg:min-h-[144px]">
 
             {/* Logo */}
             <Link href="/" aria-label="LoveNRnb">
@@ -215,7 +215,7 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
             </nav>
 
             {/* Desktop CTA */}
-            <div className="hidden md:flex items-center gap-3">
+            <div className="hidden md:flex items-start gap-3 pt-3 lg:pt-0">
               {desktopAccount}
               <a
                 href="https://laylo.com/lovenrnb_/X16P9f"

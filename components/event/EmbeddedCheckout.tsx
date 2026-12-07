@@ -10,6 +10,7 @@ import { paymentAttemptKind } from '@/lib/tickets/checkout-fields'
 import { formatCents } from '@/lib/tickets/money'
 import { CARD_PAYMENT_OPTIONS, WALLET_PAYER_REQUEST, checkoutPaymentMenu, keepWalletRequest, uaFamily, walletCheckingLabel } from '@/lib/tickets/wallet-ui'
 import { browserPurchase, centsToDollars, readBrowserMetaCookies } from '@/lib/meta/events'
+import { MarketingConsentNotice } from '@/components/legal/MarketingConsentNotice'
 import { trackAddPaymentInfo, trackPurchase } from '@/lib/meta/pixel'
 
 const stripeCache = new Map<string, Promise<Stripe | null>>()
@@ -558,15 +559,18 @@ function CheckoutFields({
       ) : null}
       {error ? <p className="mt-2 font-body text-sm text-gold" role="alert">{error}</p> : null}
       {payDock ? createPortal(
-        <button
-          type="button"
-          data-testid="pay-total"
-          onClick={onPay}
-          disabled={pending || !agreed || !stripe || !requireCheckoutGender(buyer.gender).ok || (showCardForm && !elements)}
-          className="h-12 w-full rounded-full bg-[#CC0000] font-body text-base font-semibold text-white disabled:opacity-40"
-        >
-          {pending ? 'Paying…' : `Pay ${formatCents(amountCents, currency)}`}
-        </button>,
+        <>
+          <button
+            type="button"
+            data-testid="pay-total"
+            onClick={onPay}
+            disabled={pending || !agreed || !stripe || !requireCheckoutGender(buyer.gender).ok || (showCardForm && !elements)}
+            className="h-12 w-full rounded-full bg-[#CC0000] font-body text-base font-semibold text-white disabled:opacity-40"
+          >
+            {pending ? 'Paying…' : `Pay ${formatCents(amountCents, currency)}`}
+          </button>
+          <MarketingConsentNotice className="mt-2 text-center" />
+        </>,
         payDock,
       ) : null}
     </div>
