@@ -73,7 +73,7 @@ export default async function AccountPage() {
           </div>
         </Link>
         <Link
-          href="/"
+          href="/events"
           className="group bg-zinc-900 border border-zinc-800 rounded-2xl px-5 py-5 flex items-center justify-between hover:border-zinc-600 transition-colors"
         >
           <div>

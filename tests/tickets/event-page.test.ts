@@ -41,7 +41,7 @@ test('the from price is one ticket of the cheapest public tier, plus the service
   assert.equal(buyOffer({ salesMode: 'onsale', tiers: [], fromCents: null }).label, 'Not on sale')
 })
 
-test('calendar file uses UTC stamps and escapes commas', () => {
+test('calendar file uses the venue zone and escapes commas', () => {
   const ics = buildEventIcs({
     uid: 'sample-example-hall@lovenrnb.com',
     title: 'SAMPLE EVENT - not real',
@@ -54,13 +54,41 @@ test('calendar file uses UTC stamps and escapes commas', () => {
   })
   const unfolded = ics.replace(/\r\n[ \t]/g, '')
   assert.match(unfolded, /^BEGIN:VCALENDAR\r\n/)
-  assert.match(unfolded, /DTSTART:20990910T020000Z/)
-  assert.match(unfolded, /DTEND:20990910T060000Z/)
+  assert.match(unfolded, /BEGIN:VTIMEZONE\r\nTZID:America\/Chicago/)
+  assert.match(unfolded, /TZNAME:CDT/)
+  assert.match(unfolded, /TZNAME:CST/)
+  assert.match(unfolded, /RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU/)
+  assert.match(unfolded, /RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU/)
+  assert.match(unfolded, /DTSTART;TZID=America\/Chicago:20990909T210000/)
+  assert.match(unfolded, /DTEND;TZID=America\/Chicago:20990910T010000/)
+  assert.doesNotMatch(unfolded, /DTSTART[^:\r\n]*:\d{8}T\d{6}Z/)
+  assert.doesNotMatch(unfolded, /DTEND[^:\r\n]*:\d{8}T\d{6}Z/)
   assert.match(unfolded, /SUMMARY:SAMPLE EVENT - not real/)
   assert.match(unfolded, /LOCATION:100 Sample Street\\, Houston\\, TX 00000/)
   assert.match(unfolded, /DESCRIPTION:Line one\\, with a comma\\nSecond line/)
   assert.match(unfolded, /END:VCALENDAR\r\n$/)
   assert.equal(ics.includes('\n') && !ics.includes('\r\n'), false)
+})
+
+test('Valentine wall time is America/Chicago with no UTC DTSTART or DTEND', () => {
+  const ics = buildEventIcs({
+    uid: 'valentines@lovenrnb.com',
+    title: "LoveNRnB: The Valentine's Experience",
+    description: 'Houston',
+    location: 'Houston, TX',
+    startsAt: new Date('2027-02-13T04:00:00.000Z'),
+    endsAt: new Date('2027-02-13T08:10:00.000Z'),
+    timeZone: 'America/Chicago',
+    stampedAt: new Date('2026-12-04T00:00:00.000Z'),
+  })
+  const unfolded = ics.replace(/\r\n[ \t]/g, '')
+  assert.match(unfolded, /TZID=America\/Chicago/)
+  assert.match(unfolded, /DTSTART;TZID=America\/Chicago:20270212T220000/)
+  assert.match(unfolded, /DTEND;TZID=America\/Chicago:20270213T021000/)
+  assert.doesNotMatch(unfolded, /DTSTART[^:\r\n]*:\d{8}T\d{6}Z/)
+  assert.doesNotMatch(unfolded, /DTEND[^:\r\n]*:\d{8}T\d{6}Z/)
+  assert.match(unfolded, /TZOFFSETFROM:-0600/)
+  assert.match(unfolded, /TZOFFSETTO:-0500/)
 })
 
 test('a missing end time lasts three hours and a hidden address stays off the page', () => {
@@ -73,7 +101,8 @@ test('a missing end time lasts three hours and a hidden address stays off the pa
     endsAt: null,
     stampedAt: new Date('2026-12-04T00:00:00.000Z'),
   })
-  assert.match(ics, /DTEND:20990910T050000Z/)
+  assert.match(ics, /DTEND;TZID=America\/Chicago:20990910T000000/)
+  assert.doesNotMatch(ics, /DTEND[^:\r\n]*:\d{8}T\d{6}Z/)
   assert.equal(publicAddress({
     address: '100 Sample Street',
     city: 'Houston',

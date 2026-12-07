@@ -78,12 +78,15 @@ function sampleEmail(overrides?: Partial<Parameters<typeof buildTicketEmail>[0]>
   })
 }
 
-const forbidden = /Apple Wallet|coming soon|demo pass|demo\)|not available in this preview|Transfers are not open|Google Wallet pass/i
+const forbidden = /coming soon|demo pass|demo\)|not available in this preview|Transfers are not open|Google Wallet pass/i
 
 test('ticket email is a branded receipt with an inline flyer and QR', () => {
   const mail = sampleEmail()
-  assert.equal(mail.subject, "You're in: LoveNRnB Live: US vs. UK R&B tickets (LNR-1042)")
-  assert.match(mail.preheader, /Show this QR at the door/)
+  assert.equal(mail.subject, "You're in: LoveNRnB Live: US vs. UK R&B tickets")
+  assert.doesNotMatch(mail.subject, /LNR-1042/)
+  assert.match(mail.preheader, /Apple Wallet or Google Wallet/)
+  assert.match(mail.preheader, /Screenshots aren't accepted/)
+  assert.doesNotMatch(mail.preheader, /Screenshots work too|Show this QR at the door/)
   assert.match(mail.html, new RegExp(`>${mail.preheader.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
   assert.match(mail.html, /display:none/)
   assert.match(mail.html, new RegExp(`src="https://lovenrnb.com${LIVE_LOGO_PATH}"`))
@@ -123,16 +126,21 @@ test('ticket email is a branded receipt with an inline flyer and QR', () => {
   assert.match(mail.html, />View ticket</)
   assert.match(mail.html, /ticket-1\.png/)
   assert.match(mail.html, new RegExp(DOOR_LINE.replace(/\./g, '\\.')))
-  assert.doesNotMatch(mail.html, /Google Wallet/)
-  assert.doesNotMatch(mail.text, /Google Wallet/)
+  assert.doesNotMatch(mail.html, /Add to Google Wallet/)
+  assert.doesNotMatch(mail.text, /Add to Google Wallet/)
+  assert.doesNotMatch(`${mail.html}\n${mail.text}`, /screenshots work|save an image|screen shot/i)
+  assert.match(`${mail.html}\n${mail.text}`, /Screenshots aren't accepted/)
   assert.doesNotMatch(`${mail.html}\n${mail.text}\n${mail.subject}`, forbidden)
   assert.doesNotMatch(mail.html, /SAMPLE_BANNER|This is a sample/)
 
   assert.match(mail.html, /Add to Google Calendar/)
   assert.match(mail.html, /calendar\.google\.com\/calendar\/render\?action=TEMPLATE&amp;/)
-  assert.match(mail.googleCalendarUrl, /dates=20270418T020000Z%2F20270418T050000Z/)
-  assert.match(mail.ics, /DTSTART:20270418T020000Z/)
-  assert.match(mail.ics, /DTEND:20270418T050000Z/)
+  assert.match(mail.googleCalendarUrl, /dates=20270417T210000%2F20270418T000000/)
+  assert.match(mail.googleCalendarUrl, /ctz=America%2FChicago/)
+  assert.match(mail.ics, /DTSTART;TZID=America\/Chicago:20270417T210000/)
+  assert.match(mail.ics, /DTEND;TZID=America\/Chicago:20270418T000000/)
+  assert.doesNotMatch(mail.ics, /DTSTART(?:;TZID=[^:\r\n]*)?:\d{8}T\d{6}Z/)
+  assert.doesNotMatch(mail.ics, /DTEND(?:;TZID=[^:\r\n]*)?:\d{8}T\d{6}Z/)
   assert.match(mail.ics, /SUMMARY:LoveNRnB Live: US vs\. UK R&B/)
   assert.equal(mail.icsFilename, 'us-vs-uk.ics')
   assert.match(mail.text, /A calendar file is attached \(us-vs-uk\.ics\)/)
@@ -163,7 +171,7 @@ test('sample banner stays, and Google Wallet appears only as a real button', () 
   assert.doesNotMatch(hidden.text, /demo pass|coming soon/)
 
   const plain = sampleEmail({ walletUrl: 'not a url' })
-  assert.doesNotMatch(plain.html, /Google Wallet/)
+  assert.doesNotMatch(plain.html, /Add to Google Wallet/)
 })
 
 test('a discount is its own line and a zero service fee is still listed', () => {

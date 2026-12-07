@@ -52,7 +52,6 @@ export default async function BuySuccessPage({
           <main className="bg-black min-h-screen pt-20 text-white">
             {order.event.isSample && <SampleBanner />}
             <div className="container mx-auto px-6 py-16 max-w-xl">
-              <p className="font-body text-xs uppercase tracking-[0.25em] text-[#CC0000] mb-3">Order {order.publicNumber}</p>
               <h1 className="font-display font-black uppercase text-5xl mb-6">Sold out</h1>
               <p className="font-body text-white/80 mb-4">
                 {order.totalCents === 0
@@ -61,6 +60,7 @@ export default async function BuySuccessPage({
                     ? `The seats sold out while your payment was confirming. ${formatCents(order.totalCents)} has been refunded to the same card.`
                     : 'The seats sold out while your payment was confirming. A refund is being issued to the same card — this typically takes 3–5 business days.'}
               </p>
+              <p className="font-body text-xs text-white/40 mb-4">Order {order.publicNumber}</p>
               <Link href={`/e/${order.event.slug}`} className="font-body text-sm text-white/50 underline hover:text-white">
                 ← Back to event
               </Link>
@@ -89,15 +89,16 @@ export default async function BuySuccessPage({
                 </svg>
               </div>
               <h1 className="font-display font-black uppercase text-5xl mb-2">You&apos;re in</h1>
-              <p className="font-body text-white/60 text-sm">Order {order.publicNumber} · Confirmation sent to {order.email}</p>
+              <p className="font-body text-white/60 text-sm">Confirmation sent to {order.email}</p>
             </div>
 
             {/* Event summary */}
-            <div className="mb-8 space-y-1 font-body text-sm">
+            <div className="mb-2 space-y-1 font-body text-sm">
               <p className="text-white font-medium text-lg">{order.event.name}</p>
               <p className="text-white/60">{dateLabel}</p>
               <p className="text-white/60">{order.event.venue.name} · {order.event.venue.city}, {order.event.venue.state}</p>
             </div>
+            <p className="mb-8 font-body text-xs text-white/40">Order {order.publicNumber}</p>
 
             {/* Tickets */}
             <div className="space-y-3 mb-8">
