@@ -3,7 +3,7 @@ import { auth, clerkClient, currentUser } from '@clerk/nextjs/server'
 import { parseBuyerGender } from '@/lib/tickets/buyer'
 import { profileFromClerkUser } from '@/lib/accounts/clerk-event'
 import { readClerkProfile } from '@/lib/accounts/session'
-import { setMarketingOptIn, upsertClerkUser } from '@/lib/accounts/sync'
+import { setMarketingPreferences, upsertClerkUser } from '@/lib/accounts/sync'
 import { getPrisma } from '@/lib/tickets/db'
 
 export const runtime = 'nodejs'
@@ -36,6 +36,8 @@ export async function GET() {
         instagram: meta.instagram ?? null,
         tiktok: meta.tiktok ?? null,
         marketingEmail: account.marketingEmail,
+        marketingSms: account.marketingSms,
+        marketingKnown: account.marketingKnown,
         hasSavedCustomer: account.hasSavedCustomer,
       },
     })
@@ -54,6 +56,7 @@ export async function PATCH(req: NextRequest) {
     instagram?: string | null
     tiktok?: string | null
     marketingEmail?: boolean
+    marketingSms?: boolean
   }
 
   const update: PrivateMeta = {}
@@ -88,32 +91,46 @@ export async function PATCH(req: NextRequest) {
     })
   }
 
-  if (typeof body.marketingEmail === 'boolean') {
+  const marketing: { marketingEmail?: boolean; marketingSms?: boolean } = {}
+  if (typeof body.marketingEmail === 'boolean') marketing.marketingEmail = body.marketingEmail
+  if (typeof body.marketingSms === 'boolean') marketing.marketingSms = body.marketingSms
+  if (marketing.marketingEmail !== undefined || marketing.marketingSms !== undefined) {
     try {
       const customerId = await upsertClerkUser(profile)
-      await setMarketingOptIn(customerId, body.marketingEmail)
+      await setMarketingPreferences(customerId, marketing)
     } catch (error) {
       console.error(JSON.stringify({
         level: 'error',
         msg: 'marketing_opt_in_failed',
         error: error instanceof Error ? error.message : 'marketing opt-in failed',
       }))
-      return NextResponse.json({ error: 'Could not save email preference.' }, { status: 503 })
+      return NextResponse.json({ error: 'Could not save marketing preferences.' }, { status: 503 })
     }
   }
 
   return NextResponse.json({ ok: true })
 }
 
-async function accountFlags(clerkUserId: string): Promise<{ marketingEmail: boolean; hasSavedCustomer: boolean }> {
+async function accountFlags(clerkUserId: string): Promise<{
+  marketingEmail: boolean
+  marketingSms: boolean
+  marketingKnown: boolean
+  hasSavedCustomer: boolean
+}> {
   try {
     const account = await getPrisma().customer.findUnique({
       where: { clerkUserId },
-      select: { marketingEmail: true, marketingConsentAt: true, stripeCustomerId: true, deletedAt: true },
+      select: { marketingEmail: true, marketingSms: true, stripeCustomerId: true, deletedAt: true },
     })
-    if (!account || account.deletedAt) return { marketingEmail: false, hasSavedCustomer: false }
+    if (account?.deletedAt) {
+      return { marketingEmail: false, marketingSms: false, marketingKnown: true, hasSavedCustomer: false }
+    }
+    // Account creation opts both channels in. Show that until a row exists so a profile save does not opt them out.
+    if (!account) return { marketingEmail: true, marketingSms: true, marketingKnown: true, hasSavedCustomer: false }
     return {
-      marketingEmail: account.marketingEmail && account.marketingConsentAt !== null,
+      marketingEmail: account.marketingEmail,
+      marketingSms: account.marketingSms,
+      marketingKnown: true,
       hasSavedCustomer: Boolean(account.stripeCustomerId),
     }
   } catch (error) {
@@ -122,6 +139,6 @@ async function accountFlags(clerkUserId: string): Promise<{ marketingEmail: bool
       msg: 'customer_account_unavailable',
       error: error instanceof Error ? error.message : 'account lookup failed',
     }))
-    return { marketingEmail: false, hasSavedCustomer: false }
+    return { marketingEmail: true, marketingSms: true, marketingKnown: false, hasSavedCustomer: false }
   }
 }

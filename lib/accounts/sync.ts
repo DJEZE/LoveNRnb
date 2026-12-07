@@ -138,13 +138,24 @@ export async function anonymizeClerkUser(clerkUserId: string): Promise<void> {
   })
 }
 
-export async function setMarketingOptIn(customerId: string, optIn: boolean): Promise<void> {
+export async function setMarketingPreferences(
+  customerId: string,
+  prefs: { marketingEmail?: boolean; marketingSms?: boolean },
+): Promise<void> {
+  const data: {
+    marketingEmail?: boolean
+    marketingSms?: boolean
+    marketingConsentAt?: Date | null
+  } = {}
+  if (typeof prefs.marketingEmail === 'boolean') {
+    data.marketingEmail = prefs.marketingEmail
+    data.marketingConsentAt = prefs.marketingEmail ? new Date() : null
+  }
+  if (typeof prefs.marketingSms === 'boolean') data.marketingSms = prefs.marketingSms
+  if (Object.keys(data).length === 0) return
   const customer = await getPrisma().customer.update({
     where: { id: customerId },
-    data: {
-      marketingEmail: optIn,
-      marketingConsentAt: optIn ? new Date() : null,
-    },
+    data,
   })
   if (!deliverableEmail(customer.email)) return
   await syncBrevoContact({
@@ -152,8 +163,12 @@ export async function setMarketingOptIn(customerId: string, optIn: boolean): Pro
     firstName: customer.name,
     lastName: '',
     phone: customer.phone,
-    marketingOptIn: optIn,
+    marketingOptIn: customer.marketingEmail,
   }, brevoEnv())
+}
+
+export async function setMarketingOptIn(customerId: string, optIn: boolean): Promise<void> {
+  await setMarketingPreferences(customerId, { marketingEmail: optIn })
 }
 
 export async function viewerForClerkUser(clerkUserId: string): Promise<

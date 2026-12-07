@@ -5,7 +5,7 @@ import { POST as postClerkWebhook } from '../../app/api/webhooks/clerk/route'
 import { orderAccessWhere } from '../../lib/accounts/access'
 import { confirmClaim, startClaim } from '../../lib/accounts/claim'
 import type { ClerkProfile } from '../../lib/accounts/clerk-event'
-import { anonymizeClerkUser, upsertClerkUser } from '../../lib/accounts/sync'
+import { anonymizeClerkUser, setMarketingPreferences, upsertClerkUser } from '../../lib/accounts/sync'
 import { getPrisma } from '../../lib/tickets/db'
 import { createTier, resetDb, serial } from './helpers'
 
@@ -62,6 +62,27 @@ serial('upsert is idempotent and links a verified email only', async () => {
   const saved = await getPrisma().customer.findUniqueOrThrow({ where: { id: again } })
   assert.equal(saved.referralCode, rows[0].referralCode)
   assert.equal(saved.name, 'Augusta Lovelace')
+})
+
+serial('new accounts stay opted in, and each marketing toggle can be turned off', async () => {
+  await resetDb()
+  const customerId = await upsertClerkUser(profile())
+  const created = await getPrisma().customer.findUniqueOrThrow({ where: { id: customerId } })
+  assert.equal(created.marketingEmail, true)
+  assert.equal(created.marketingSms, true)
+  assert.ok(created.marketingConsentAt)
+
+  await setMarketingPreferences(customerId, { marketingSms: false })
+  const smsOff = await getPrisma().customer.findUniqueOrThrow({ where: { id: customerId } })
+  assert.equal(smsOff.marketingEmail, true)
+  assert.equal(smsOff.marketingSms, false)
+  assert.ok(smsOff.marketingConsentAt)
+
+  await setMarketingPreferences(customerId, { marketingEmail: false })
+  const emailOff = await getPrisma().customer.findUniqueOrThrow({ where: { id: customerId } })
+  assert.equal(emailOff.marketingEmail, false)
+  assert.equal(emailOff.marketingSms, false)
+  assert.equal(emailOff.marketingConsentAt, null)
 })
 
 serial('user A cannot read user B orders through the account query', async () => {
