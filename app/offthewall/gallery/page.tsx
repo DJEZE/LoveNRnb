@@ -103,7 +103,7 @@ export default function OffTheWallGalleryPage() {
                   Event photos and videos will be added after each OffTheWall event.
                 </p>
                 <a
-                  href="https://www.instagram.com/lovenrnbfest"
+                  href="https://www.instagram.com/offthewallexperience/"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="font-body text-xs text-otw uppercase tracking-[0.15em] hover:text-otw-light transition-colors"

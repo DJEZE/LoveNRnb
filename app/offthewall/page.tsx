@@ -240,21 +240,23 @@ export default function OffTheWallPage() {
             </AnimatedSection>
 
             <div className="grid grid-cols-2 lg:grid-cols-3 gap-1">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="relative aspect-square overflow-hidden flex items-center justify-center"
-                  style={{
-                    background: `radial-gradient(ellipse at ${i % 2 ? '70%' : '30%'} 50%, rgba(217,70,239,0.08) 0%, #0a0a0a 70%)`,
-                  }}
-                >
-                  <span
-                    className="font-display font-black uppercase text-white/5 select-none"
-                    style={{ fontSize: 'clamp(3rem, 8vw, 6rem)', letterSpacing: '-0.04em' }}
-                  >
-                    OTW
-                  </span>
-                </div>
+              {[
+                '/images/offthewall/drake-vs-kanye/img-01.jpg',
+                '/images/offthewall/drake-vs-kanye/img-04.jpg',
+                '/images/offthewall/drake-vs-kanye/img-02.jpg',
+                '/images/offthewall/drake-vs-kanye/img-07.jpg',
+                '/images/offthewall/drake-vs-kanye/img-03.jpg',
+                '/images/offthewall/drake-vs-kanye/img-05.jpg',
+              ].map((src, i) => (
+                <a key={i} href="/offthewall/gallery" className="relative overflow-hidden group bg-zinc-900 block">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={src}
+                    alt={`OffTheWall gallery ${i + 1}`}
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    style={{ display: 'block', aspectRatio: '1/1' }}
+                  />
+                </a>
               ))}
             </div>
 
