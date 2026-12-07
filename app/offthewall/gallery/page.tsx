@@ -74,6 +74,31 @@ export default function OffTheWallGalleryPage() {
         {/* Gallery */}
         <section className="bg-black">
           <div className="container mx-auto px-6 py-16 lg:py-24 max-w-6xl">
+            {/* Video section */}
+            <AnimatedSection className="mb-20">
+              <div className="flex items-baseline gap-4 mb-8">
+                <h2
+                  className="font-display font-black uppercase text-white leading-none"
+                  style={{ fontSize: 'clamp(1.8rem, 5vw, 3.5rem)', letterSpacing: '-0.03em' }}
+                >
+                  Juneteenth
+                </h2>
+                <span className="font-body text-xs text-otw uppercase tracking-[0.2em] hidden sm:block">
+                  OffTheWall
+                </span>
+              </div>
+              <div className="relative w-full overflow-hidden bg-zinc-900" style={{ aspectRatio: '16/9' }}>
+                <iframe
+                  src="https://www.youtube.com/embed/EXEIXcc9CYk"
+                  title="OffTheWall Juneteenth"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  className="absolute inset-0 w-full h-full"
+                  style={{ border: 0 }}
+                />
+              </div>
+            </AnimatedSection>
+
             {EVENTS.map((event) => (
               <AnimatedSection key={event.id} className="mb-20">
                 {/* Event label */}
