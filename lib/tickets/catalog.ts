@@ -74,6 +74,7 @@ export type PublicEvent = {
   groups: PublicTicketGroup[]
   lineup: PublicPerformer[]
   spotifyTrackUrl: string | null
+  brand: 'lovenrnb' | 'offthewall' | 'collab'
 }
 
 type TierRow = {
@@ -179,6 +180,7 @@ function toPublicEvent(
     heroImageUrl: string | null
     flyerUrl: string | null
     isSample: boolean
+    brand: string
     spotifyTrackUrl: string | null
     salesMode: string
     startsAt: Date
@@ -250,6 +252,7 @@ function toPublicEvent(
     groups: publicGroups(event.ticketGroups ?? [], tiers),
     lineup: publicLineup(event.performers ?? []),
     spotifyTrackUrl: canonicalSpotifyTrackUrl(event.spotifyTrackUrl),
+    brand: (event.brand as 'lovenrnb' | 'offthewall' | 'collab') ?? 'lovenrnb',
   }
 }
 

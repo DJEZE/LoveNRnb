@@ -40,6 +40,12 @@ enum FeeMode {
   added_at_checkout
 }
 
+enum EventBrand {
+  lovenrnb
+  offthewall
+  collab
+}
+
 enum BuyerGender {
   FEMALE
   MALE
@@ -145,6 +151,7 @@ model Event {
   confirmation       EventConfirmation
   feeMode            FeeMode            @default(all_in) @map("fee_mode")
   isSample           Boolean            @default(false) @map("is_sample")
+  brand              EventBrand         @default(lovenrnb)
   createdAt          DateTime           @default(now()) @map("created_at")
   updatedAt          DateTime           @updatedAt @map("updated_at")
   publishedAt        DateTime?          @map("published_at")

@@ -81,6 +81,7 @@ export async function POST(req: NextRequest) {
       confirmation: 'unconfirmed',
       feeMode: body.feeMode as never,
       isSample: Boolean(body.isSample),
+      brand: ['lovenrnb', 'offthewall', 'collab'].includes(String(body.brand)) ? body.brand as never : 'lovenrnb',
     },
     include: { venue: true, ticketTypes: true },
   })

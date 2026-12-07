@@ -39,6 +39,7 @@ const FOOTER_LINKS: Record<string, FooterLink[]> = {
   Experiences: [
     { label: 'LoveNRnB Fest', href: '/fest' },
     { label: 'LoveNRnB Live', href: '/live' },
+    { label: 'OffTheWall', href: '/offthewall' },
     { label: 'Upcoming Events', href: '/events' },
     { label: 'Past Events & Recaps', href: '/recaps' },
   ],

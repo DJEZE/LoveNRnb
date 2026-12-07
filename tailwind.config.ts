@@ -24,6 +24,14 @@ const config: Config = {
           subtle: 'rgba(204, 0, 0, 0.15)',
           border: 'rgba(204, 0, 0, 0.35)',
         },
+        otw: {
+          DEFAULT: '#D946EF',
+          light: '#E879F9',
+          dark: '#A21CAF',
+          faint: 'rgba(217, 70, 239, 0.08)',
+          subtle: 'rgba(217, 70, 239, 0.15)',
+          border: 'rgba(217, 70, 239, 0.35)',
+        },
         white: '#FFFFFF',
         offwhite: '#F0EDE8',
         dim: '#555555',
@@ -83,6 +91,7 @@ const config: Config = {
       },
       backgroundImage: {
         'gold-gradient': 'linear-gradient(135deg, #A80000 0%, #E52020 45%, #CC0000 55%, #A80000 100%)',
+        'otw-gradient': 'linear-gradient(135deg, #A21CAF 0%, #E879F9 45%, #D946EF 55%, #A21CAF 100%)',
       },
     },
   },
