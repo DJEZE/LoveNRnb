@@ -101,7 +101,7 @@ export default function PhiladelphiaPage() {
                       timeless classics and fan favorites — all night long.
                     </p>
                     <a
-                      href="https://laylo.com/lovenrnb_/X16P9f"
+                      href="https://laylo.com/lovenrnb_/m/SqriFk"
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center justify-center h-12 px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
@@ -147,7 +147,7 @@ export default function PhiladelphiaPage() {
                 Be first to know when tickets drop for Drake vs. Kanye West in Philadelphia.
               </p>
               <a
-                href="https://laylo.com/lovenrnb_/X16P9f"
+                href="https://laylo.com/lovenrnb_/m/SqriFk"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center h-14 px-14 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
