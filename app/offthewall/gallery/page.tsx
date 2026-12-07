@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import Image from 'next/image'
 import { Navigation } from '@/components/Navigation'
 import { Footer } from '@/components/Footer'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
@@ -74,24 +73,17 @@ export default function OffTheWallGalleryPage() {
                   </span>
                 </div>
 
-                {/* Masonry-style grid */}
-                <div className="columns-2 lg:columns-3 gap-1 space-y-1">
+                {/* Photo grid */}
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-1">
                   {event.photos.map((src, i) => (
-                    <div
-                      key={i}
-                      className="relative overflow-hidden break-inside-avoid group"
-                      style={{ marginBottom: '4px' }}
-                    >
-                      <Image
+                    <div key={i} className="relative overflow-hidden group bg-zinc-900">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
                         src={src}
                         alt={`${event.title} — photo ${i + 1}`}
-                        width={800}
-                        height={1000}
-                        className="w-full h-auto object-cover transition-transform duration-500 group-hover:scale-105"
-                        sizes="(max-width: 768px) 50vw, 33vw"
+                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        style={{ display: 'block', aspectRatio: '3/4' }}
                       />
-                      {/* Hover overlay */}
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                     </div>
                   ))}
                 </div>

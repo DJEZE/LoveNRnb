@@ -120,8 +120,6 @@ export default function OffTheWallPage() {
                   {[
                     { label: 'Multi-Genre', value: 'Hip-hop · R&B · Afrobeats · Dancehall · House' },
                     { label: 'Format', value: 'Standalone events, collaborations, afterparties' },
-                    { label: 'Audience', value: '21–27 · Culture-forward · Nightlife community' },
-                    { label: 'Company', value: 'Fifty Hospitality · Sister brand of LoveNRnB' },
                   ].map(({ label, value }) => (
                     <div key={label} className="border-b border-white/10 py-5">
                       <p className="font-body text-2xs text-otw uppercase tracking-[0.2em] mb-1">{label}</p>
