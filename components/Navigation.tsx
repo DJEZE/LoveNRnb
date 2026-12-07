@@ -5,7 +5,6 @@ import { UserCircle } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { Menu, X, ChevronDown, ArrowUpRight } from 'lucide-react'
-import type { AppClerkProvider } from '@/components/AppClerkProvider'
 import type { ClerkAccountButtons } from '@/components/ClerkAccountButtons'
 import { cn } from '@/lib/utils'
 import { NAV_LINKS } from '@/lib/data'
@@ -54,7 +53,6 @@ function DropdownMenu({ link }: { link: NavLink }) {
 }
 
 type ClerkModules = {
-  Provider: typeof AppClerkProvider
   Buttons: typeof ClerkAccountButtons
 }
 
@@ -116,15 +114,9 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
     let cancelled = false
     let idleId = 0
     const load = () => {
-      void Promise.all([
-        import('@/components/AppClerkProvider'),
-        import('@/components/ClerkAccountButtons'),
-      ]).then(([provider, buttons]) => {
+      void import('@/components/ClerkAccountButtons').then((buttons) => {
         if (cancelled) return
-        setClerk({
-          Provider: provider.AppClerkProvider,
-          Buttons: buttons.ClerkAccountButtons,
-        })
+        setClerk({ Buttons: buttons.ClerkAccountButtons })
       })
     }
     // Signed-out visitors keep the plain /sign-in link. Clerk's script stays
@@ -320,7 +312,6 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
     </>
   )
 
-  const Provider = clerk?.Provider
-  return Provider ? <Provider>{tree}</Provider> : tree
+  return tree
 }
 
