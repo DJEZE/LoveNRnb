@@ -1,8 +1,5 @@
-'use client'
-
-import { motion } from 'framer-motion'
 import Image from 'next/image'
-import { AnimatedSection, StaggerContainer, staggerChild } from '@/components/ui/AnimatedSection'
+import { AnimatedSection } from '@/components/ui/AnimatedSection'
 
 export function Experiences() {
   return (
@@ -183,12 +180,9 @@ export function Experiences() {
           </h2>
         </AnimatedSection>
 
-        <StaggerContainer className="grid grid-cols-1 lg:grid-cols-2 gap-px bg-white/10 mb-12 lg:mb-16">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-px bg-white/10 mb-12 lg:mb-16">
           {/* LoveNRnB Live */}
-          <motion.div
-            variants={staggerChild}
-            className="bg-black p-10 lg:p-14 flex flex-col group"
-          >
+          <div className="bg-black p-10 lg:p-14 flex flex-col group">
             <div className="w-8 h-0.5 bg-gold mb-8 group-hover:w-16 transition-all duration-500" />
             <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-4">Touring Nationally</p>
             <h3
@@ -207,13 +201,10 @@ export function Experiences() {
             >
               Explore LoveNRnB Live
             </a>
-          </motion.div>
+          </div>
 
           {/* LoveNRnB Fest */}
-          <motion.div
-            variants={staggerChild}
-            className="bg-black p-10 lg:p-14 flex flex-col group border-t lg:border-t-0 border-white/10"
-          >
+          <div className="bg-black p-10 lg:p-14 flex flex-col group border-t lg:border-t-0 border-white/10">
             <div className="w-8 h-0.5 bg-gold mb-8 group-hover:w-16 transition-all duration-500" />
             <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-4">Houston, Texas</p>
             <h3
@@ -232,8 +223,8 @@ export function Experiences() {
             >
               Explore the Fest
             </a>
-          </motion.div>
-        </StaggerContainer>
+          </div>
+        </div>
 
         {/* SXSW Feature */}
         <AnimatedSection>
@@ -253,8 +244,9 @@ export function Experiences() {
                   <Image
                     src="/images/sxsw-logo.png"
                     alt="SXSW"
-                    width={2000}
-                    height={461}
+                    width={200}
+                    height={46}
+                    sizes="180px"
                     className="w-auto h-8 lg:h-10 object-contain"
                   />
                 </div>

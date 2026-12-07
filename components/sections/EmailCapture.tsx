@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { motion, AnimatePresence } from 'framer-motion'
 import { ArrowRight, CheckCircle2 } from 'lucide-react'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
 import { cn } from '@/lib/utils'
@@ -89,23 +88,16 @@ export function EmailCapture() {
           </p>
 
           {/* Form / Success */}
-          <AnimatePresence mode="wait">
-            {submitted ? (
-              <motion.div
-                key="success"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5 }}
-                className="flex items-center gap-4"
-              >
+          {submitted ? (
+            <div className="flex items-center gap-4">
                 <CheckCircle2 size={24} className="text-gold" />
                 <div>
                   <p className="font-display font-black text-2xl uppercase text-white">You&apos;re in.</p>
                   <p className="font-body text-sm text-white/40 mt-0.5">Welcome to the inner circle.</p>
                 </div>
-              </motion.div>
+              </div>
             ) : (
-              <motion.div key="form" exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
+              <div>
                 <form
                   onSubmit={handleSubmit(onSubmit)}
                   className="flex flex-col gap-0 max-w-lg"
@@ -179,9 +171,8 @@ export function EmailCapture() {
                     Something went wrong — please try again or email eze@lovenrnb.com.
                   </p>
                 )}
-              </motion.div>
+              </div>
             )}
-          </AnimatePresence>
 
           {/* SMS via Laylo */}
           <div className="mt-10 pt-8 border-t border-white/10">

@@ -2,7 +2,8 @@
 
 import { Check, AlertCircle } from 'lucide-react'
 import { motion } from 'framer-motion'
-import { AnimatedSection, StaggerContainer, staggerChild } from '@/components/ui/AnimatedSection'
+import { AnimatedSection } from '@/components/ui/AnimatedSection'
+import { StaggerContainer, staggerChild } from '@/components/ui/Stagger'
 import { getAvailabilityLabel, cn } from '@/lib/utils'
 import { FESTIVAL_TICKETS_HREF } from '@/lib/site-links'
 import type { TicketTier } from '@/lib/types'

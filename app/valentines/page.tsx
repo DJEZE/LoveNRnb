@@ -54,6 +54,7 @@ export default function ValentinesPage() {
               src="/images/hero-concert.jpg"
               alt="LoveNRnB: The Valentine's Experience"
               fill
+              sizes="100vw"
               className="object-cover object-center opacity-35"
               priority
             />
@@ -186,6 +187,7 @@ export default function ValentinesPage() {
                     src="/images/valentines-selfie.jpg"
                     alt="Guests at a LoveNRnB event"
                     fill
+                    sizes="(max-width: 768px) 100vw, 33vw"
                     className="object-cover object-center"
                   />
                 </div>
@@ -194,6 +196,7 @@ export default function ValentinesPage() {
                     src="/images/valentines-crowd.jpg"
                     alt="Guests at a LoveNRnB event"
                     fill
+                    sizes="(max-width: 768px) 100vw, 33vw"
                     className="object-cover object-center"
                   />
                 </div>
@@ -202,6 +205,7 @@ export default function ValentinesPage() {
                     src="/images/valentines-red-dress.jpg"
                     alt="Guest at a LoveNRnB event"
                     fill
+                    sizes="(max-width: 768px) 100vw, 33vw"
                     className="object-cover object-center"
                   />
                 </div>

@@ -21,6 +21,7 @@ import { buyOffer, publicFromCents } from '@/lib/tickets/offer'
 import { MetaViewContent } from '@/components/meta/MetaViewContent'
 import { CanceledNotice } from '@/components/event/CanceledNotice'
 import { Suspense } from 'react'
+import { LazyMap } from '@/components/event/LazyMap'
 
 const HOST_NAME = 'LoveNRnB'
 const HOST_EMAIL = 'eze@lovenrnb.com'
@@ -157,13 +158,7 @@ export function PublicEventPage({
             <section className="mt-8 border-t border-white/10 pt-8">
               <h2 className="mb-3 font-body text-xs uppercase tracking-[0.22em] text-white/50">Location</h2>
               {embedUrl ? (
-                <iframe
-                  title={`Map of ${event.venue.name}`}
-                  src={embedUrl}
-                  className="mb-3 h-44 w-full border border-white/10"
-                  loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
-                />
+                <LazyMap title={`Map of ${event.venue.name}`} src={embedUrl} />
               ) : null}
               {address ? (
                 <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="font-body text-sm text-white underline underline-offset-4">

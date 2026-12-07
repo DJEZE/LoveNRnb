@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import Image from 'next/image'
 
 export function ImageCarousel({
   images,
@@ -36,6 +37,22 @@ export function ImageCarousel({
     return () => observer.disconnect()
   }, [images.length])
 
+  function optimized(src: string) {
+    if (src.startsWith('/')) return true
+    try {
+      const url = new URL(src)
+      if (url.protocol !== 'https:') return false
+      return (
+        url.hostname.endsWith('.public.blob.vercel-storage.com') ||
+        url.hostname === 'files.stripe.com' ||
+        url.hostname.endsWith('.stripe.com') ||
+        url.hostname === 'stripe-camo.global.ssl.fastly.net'
+      )
+    } catch {
+      return false
+    }
+  }
+
   function scrollToIndex(index: number) {
     const el = ref.current
     if (!el) return
@@ -61,14 +78,22 @@ export function ImageCarousel({
           <div
             key={`${idx}-${url}`}
             data-idx={idx}
-            className={`shrink-0 w-full snap-center ${gallery ? 'h-64 sm:h-80' : ''} ${poster ? 'aspect-[4/5]' : ''}`}
+            className={`relative shrink-0 w-full snap-center ${gallery ? 'h-64 sm:h-80' : ''} ${poster ? 'aspect-[4/5]' : ''}`}
             style={gallery || poster ? undefined : { height: '62vmax', maxHeight: '72vh', minHeight: '300px' }}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <CarouselImage
               src={url}
               alt={alt ? `${alt} ${idx + 1} of ${images.length}` : ''}
-              className={`w-full h-full object-cover ${gallery ? 'object-center' : 'object-top'}`}
+              optimized={optimized(url)}
+              priority={idx === 0 && frame === 'hero'}
+              sizes={
+                gallery
+                  ? '(max-width: 640px) 100vw, 50vw'
+                  : poster
+                    ? '(min-width: 1024px) 340px, 100vw'
+                    : '100vw'
+              }
+              className={`object-cover ${gallery ? 'object-center' : 'object-top'}`}
             />
           </div>
         ))}
@@ -118,5 +143,46 @@ export function ImageCarousel({
         </div>
       ) : null}
     </div>
+  )
+}
+
+function CarouselImage({
+  src,
+  alt,
+  optimized,
+  priority,
+  sizes,
+  className,
+}: {
+  src: string
+  alt: string
+  optimized: boolean
+  priority: boolean
+  sizes: string
+  className: string
+}) {
+  if (optimized) {
+    return (
+      <Image
+        src={src}
+        alt={alt}
+        fill
+        sizes={sizes}
+        priority={priority}
+        className={className}
+      />
+    )
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={alt}
+      sizes={sizes}
+      loading={priority ? 'eager' : 'lazy'}
+      fetchPriority={priority ? 'high' : 'auto'}
+      decoding="async"
+      className={`absolute inset-0 h-full w-full ${className}`}
+    />
   )
 }

@@ -1,6 +1,7 @@
 'use client'
 
-import { AnimatedSection, StaggerContainer, staggerChild } from '@/components/ui/AnimatedSection'
+import { AnimatedSection } from '@/components/ui/AnimatedSection'
+import { StaggerContainer, staggerChild } from '@/components/ui/Stagger'
 import { motion } from 'framer-motion'
 
 const EXPERIENCES = [
