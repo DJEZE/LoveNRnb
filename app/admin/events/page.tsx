@@ -55,6 +55,9 @@ export default async function AdminEventsPage() {
                       <Link href={`/admin/events/${event.id}`} className="text-white hover:text-[#CC0000] font-medium">
                         {event.name}
                       </Link>
+                      <Link href={`/admin/events/${event.id}?tab=promos`} className="mt-1 block text-xs text-zinc-500 hover:text-white">
+                        Promo codes
+                      </Link>
                     </td>
                     <td className="py-3 pr-6 text-zinc-400">
                       {formatChicagoDate(new Date(event.startsAt))}

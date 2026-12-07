@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getPrisma } from '@/lib/tickets/db'
+import { promoDiscountCents } from '@/lib/tickets/promo'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -35,13 +36,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'That promo code has reached its usage limit.' }, { status: 409 })
     }
 
-    const faceCents = body.faceCents ?? 0
-    let discountCents = 0
-    if (promo.discountType === 'percent') {
-      discountCents = Math.floor(faceCents * promo.discountValue / 100)
-    } else {
-      discountCents = Math.min(promo.discountValue, faceCents)
-    }
+    const discountCents = promoDiscountCents(promo, body.faceCents ?? 0)
 
     return NextResponse.json({
       promoCodeId: promo.id,
