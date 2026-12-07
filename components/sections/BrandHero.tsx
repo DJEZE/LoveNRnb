@@ -12,6 +12,7 @@ export function BrandHero() {
           src="/images/hero-concert.jpg"
           alt="LoveNRnB"
           fill
+          sizes="100vw"
           className="object-cover object-center opacity-55"
           priority
         />
@@ -52,10 +53,10 @@ export function BrandHero() {
           <Image
             src="/images/lovenrnb-logo.png"
             alt="LoveNRnb"
-            width={900}
-            height={450}
+            width={360}
+            height={180}
+            sizes="(min-width: 1024px) 360px, (min-width: 640px) 260px, 180px"
             className="w-[180px] sm:w-[260px] lg:w-[360px] h-auto object-contain"
-            priority
           />
         </div>
 

@@ -1,12 +1,12 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { SignInButton, UserButton, useUser } from '@clerk/nextjs'
 import { UserCircle } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { usePathname } from 'next/navigation'
 import { Menu, X, ChevronDown, ArrowUpRight } from 'lucide-react'
+import type { AppClerkProvider } from '@/components/AppClerkProvider'
+import type { ClerkAccountButtons } from '@/components/ClerkAccountButtons'
 import { cn } from '@/lib/utils'
 import { NAV_LINKS } from '@/lib/data'
 import type { NavLink } from '@/lib/types'
@@ -53,10 +53,46 @@ function DropdownMenu({ link }: { link: NavLink }) {
   )
 }
 
+type ClerkModules = {
+  Provider: typeof AppClerkProvider
+  Buttons: typeof ClerkAccountButtons
+}
+
+function SignInLink({
+  variant,
+  onClick,
+}: {
+  variant: 'desktop' | 'mobile'
+  onClick?: () => void
+}) {
+  if (variant === 'desktop') {
+    return (
+      <a
+        href="/sign-in"
+        className="inline-flex items-center gap-1.5 h-9 px-3 font-body text-xs uppercase tracking-[0.12em] text-white/70 border border-white/20 hover:text-white hover:border-white/50 transition-colors"
+      >
+        <UserCircle size={14} />
+        Sign in
+      </a>
+    )
+  }
+  return (
+    <a
+      href="/sign-in"
+      onClick={onClick}
+      className="inline-flex items-center gap-2 h-12 px-6 font-body text-sm uppercase tracking-widest text-white/70 border border-white/20 hover:text-white hover:border-white/60 transition-colors"
+    >
+      <UserCircle size={16} />
+      Sign In
+    </a>
+  )
+}
+
 export function Navigation({ topClassName = 'top-0' }: { topClassName?: string } = {}) {
   const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [mobileExpanded, setMobileExpanded] = useState<string | null>(null)
+  const [clerk, setClerk] = useState<ClerkModules | null>(null)
 
   const handleScroll = useCallback(() => {
     setScrolled(window.scrollY > 40)
@@ -76,8 +112,41 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
     }
   }, [mobileOpen])
 
-  const { isSignedIn } = useUser()
-  const pathname = usePathname()
+  useEffect(() => {
+    let cancelled = false
+    let idleId = 0
+    const load = () => {
+      void Promise.all([
+        import('@/components/AppClerkProvider'),
+        import('@/components/ClerkAccountButtons'),
+      ]).then(([provider, buttons]) => {
+        if (cancelled) return
+        setClerk({
+          Provider: provider.AppClerkProvider,
+          Buttons: buttons.ClerkAccountButtons,
+        })
+      })
+    }
+    // Signed-out visitors keep the plain /sign-in link. Clerk's script stays
+    // off the first paint unless a session cookie is already present.
+    const uat = document.cookie.split('; ').find((part) => part.startsWith('__client_uat='))
+    const maybeSignedIn = !!uat && !uat.endsWith('=0')
+    if (maybeSignedIn) {
+      idleId = window.requestIdleCallback(load, { timeout: 4000 })
+      return () => {
+        cancelled = true
+        if (idleId) window.cancelIdleCallback(idleId)
+      }
+    }
+    const onIntent = () => load()
+    window.addEventListener('pointerdown', onIntent, { once: true })
+    window.addEventListener('keydown', onIntent, { once: true })
+    return () => {
+      cancelled = true
+      window.removeEventListener('pointerdown', onIntent)
+      window.removeEventListener('keydown', onIntent)
+    }
+  }, [])
 
   const scrollTo = (href: string) => {
     setMobileOpen(false)
@@ -86,7 +155,15 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
     }, 50)
   }
 
-  return (
+  const Buttons = clerk?.Buttons
+  const desktopAccount = Buttons
+    ? <Buttons variant="desktop" />
+    : <SignInLink variant="desktop" />
+  const mobileAccount = Buttons
+    ? <Buttons variant="mobile" onNavigate={() => setMobileOpen(false)} />
+    : <SignInLink variant="mobile" onClick={() => setMobileOpen(false)} />
+
+  const tree = (
     <>
       <header
         className={cn(
@@ -108,8 +185,8 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
                 alt="LoveNRnb"
                 width={240}
                 height={120}
+                sizes="(min-width: 1024px) 192px, 160px"
                 className="h-20 lg:h-24 w-auto object-contain hover:opacity-80 transition-opacity duration-200"
-                priority
               />
             </Link>
 
@@ -140,24 +217,7 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
 
             {/* Desktop CTA */}
             <div className="hidden md:flex items-center gap-3">
-              {isSignedIn ? (
-                <>
-                  <Link
-                    href="/account/tickets"
-                    className="font-body text-xs font-medium uppercase tracking-[0.15em] text-white/60 hover:text-white transition-colors duration-150"
-                  >
-                    My Tickets
-                  </Link>
-                  <UserButton userProfileUrl="/account" appearance={{ elements: { avatarBox: 'w-8 h-8' } }} />
-                </>
-              ) : (
-                <SignInButton mode="modal" forceRedirectUrl={pathname}>
-                  <button className="inline-flex items-center gap-1.5 h-9 px-3 font-body text-xs uppercase tracking-[0.12em] text-white/70 border border-white/20 hover:text-white hover:border-white/50 transition-colors">
-                    <UserCircle size={14} />
-                    Sign in
-                  </button>
-                </SignInButton>
-              )}
+              {desktopAccount}
               <a
                 href="https://laylo.com/lovenrnb_/X16P9f"
                 target="_blank"
@@ -254,31 +314,13 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
           >
             Join the Community
           </a>
-          {isSignedIn ? (
-            <div className="flex flex-col items-center gap-4">
-              <Link
-                href="/account/tickets"
-                onClick={() => setMobileOpen(false)}
-                className="font-display font-black text-2xl uppercase text-white hover:text-gold transition-colors"
-              >
-                My Tickets
-              </Link>
-              <UserButton userProfileUrl="/account" appearance={{ elements: { avatarBox: 'w-10 h-10' } }} />
-            </div>
-          ) : (
-            <SignInButton mode="modal" forceRedirectUrl={pathname}>
-              <button
-                onClick={() => setMobileOpen(false)}
-                className="inline-flex items-center gap-2 h-12 px-6 font-body text-sm uppercase tracking-widest text-white/70 border border-white/20 hover:text-white hover:border-white/60 transition-colors"
-              >
-                <UserCircle size={16} />
-                Sign In
-              </button>
-            </SignInButton>
-          )}
+          {mobileAccount}
         </div>
       </div>
     </>
   )
+
+  const Provider = clerk?.Provider
+  return Provider ? <Provider>{tree}</Provider> : tree
 }
 

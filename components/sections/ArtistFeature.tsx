@@ -36,6 +36,7 @@ export function ArtistFeature() {
                 src={artist.image}
                 alt={artist.name}
                 fill
+                sizes="(min-width: 1024px) 50vw, 100vw"
                 className={`object-cover ${artist.position} group-hover:scale-105 transition-transform duration-700`}
               />
               {/* Bottom gradient */}

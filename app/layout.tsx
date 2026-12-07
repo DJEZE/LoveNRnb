@@ -1,14 +1,12 @@
 import type { Metadata, Viewport } from 'next'
 import { Barlow_Condensed, Inter, DM_Mono } from 'next/font/google'
-import { ClerkProvider } from '@clerk/nextjs'
 import { ShopProviders } from '@/components/shop/ShopProviders'
 import { SiteAnalytics } from '@/components/SiteAnalytics'
 import './globals.css'
 
 const barlowCondensed = Barlow_Condensed({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800', '900'],
-  style: ['normal', 'italic'],
+  weight: ['700', '900'],
   variable: '--font-barlow-condensed',
   display: 'swap',
   preload: true,
@@ -16,15 +14,15 @@ const barlowCondensed = Barlow_Condensed({
 
 const inter = Inter({
   subsets: ['latin'],
-  weight: ['300', '400', '500', '600', '700'],
+  weight: ['400', '500', '600', '700'],
   variable: '--font-inter',
   display: 'swap',
-  preload: true,
+  preload: false,
 })
 
 const dmMono = DM_Mono({
   subsets: ['latin'],
-  weight: ['300', '400', '500'],
+  weight: ['400', '500'],
   variable: '--font-dm-mono',
   display: 'swap',
   preload: false,
@@ -116,20 +114,14 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <ClerkProvider
-      afterSignOutUrl="/"
-      signInFallbackRedirectUrl="/account"
-      signUpFallbackRedirectUrl="/account"
-    >
-      <html lang="en" className={`${barlowCondensed.variable} ${inter.variable} ${dmMono.variable}`}>
-        <body>
-          <ShopProviders>
-          {children}
-          </ShopProviders>
+    <html lang="en" className={`${barlowCondensed.variable} ${inter.variable} ${dmMono.variable}`}>
+      <body>
+        <ShopProviders>
+        {children}
+        </ShopProviders>
 
-          <SiteAnalytics />
-        </body>
-      </html>
-    </ClerkProvider>
+        <SiteAnalytics />
+      </body>
+    </html>
   )
 }

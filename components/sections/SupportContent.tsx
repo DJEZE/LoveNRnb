@@ -4,7 +4,8 @@ import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useForm } from 'react-hook-form'
 import { ArrowRight, CheckCircle2, ChevronDown } from 'lucide-react'
-import { AnimatedSection, StaggerContainer, staggerChild } from '@/components/ui/AnimatedSection'
+import { AnimatedSection } from '@/components/ui/AnimatedSection'
+import { StaggerContainer, staggerChild } from '@/components/ui/Stagger'
 import { cn } from '@/lib/utils'
 
 // ── Style tokens (match existing site patterns) ──────────────────────────────

@@ -30,8 +30,8 @@ export function SiteAnalytics() {
 
   return (
     <>
-      <Script src="https://cdn.amplitude.com/script/b62c1eec1c46d2963a218a94de0163ea.js" strategy="afterInteractive" />
-      <Script id="amplitude-init" strategy="afterInteractive">{`
+      <Script src="https://cdn.amplitude.com/script/b62c1eec1c46d2963a218a94de0163ea.js" strategy="lazyOnload" />
+      <Script id="amplitude-init" strategy="lazyOnload">{`
         window.amplitude && window.amplitude.init("b62c1eec1c46d2963a218a94de0163ea", undefined, {
           autocapture: {
             attribution: true,
@@ -46,15 +46,15 @@ export function SiteAnalytics() {
           }
         });
       `}</Script>
-      <Script id="clarity-init" strategy="afterInteractive">{`
+      <Script id="clarity-init" strategy="lazyOnload">{`
         (function(c,l,a,r,i,t,y){
           c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
           t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
           y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
         })(window, document, "clarity", "script", "ygwwg2nuso");
       `}</Script>
-      <Script src="https://www.googletagmanager.com/gtag/js?id=G-L914X2JP6G" strategy="afterInteractive" />
-      <Script id="gtag-init" strategy="afterInteractive">{`
+      <Script src="https://www.googletagmanager.com/gtag/js?id=G-L914X2JP6G" strategy="lazyOnload" />
+      <Script id="gtag-init" strategy="lazyOnload">{`
         window.dataLayer = window.dataLayer || [];
         function gtag(){dataLayer.push(arguments);}
         gtag('js', new Date());
@@ -62,7 +62,7 @@ export function SiteAnalytics() {
       `}</Script>
       {pid && (
         <>
-          <Script id="meta-pixel" strategy="afterInteractive">{`
+          <Script id="meta-pixel" strategy="lazyOnload">{`
             !function(f,b,e,v,n,t,s)
             {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
             n.callMethod.apply(n,arguments):n.queue.push(arguments)};
