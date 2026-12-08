@@ -12,42 +12,49 @@ const RELEASES = [
     label: 'Episode 10',
     name: 'DJ Indiana Jones',
     type: 'DJ Session',
+    instagram: undefined,
   },
   {
     img: '/images/closequarterz/upcoming/davestateofmind.png',
     label: 'Performing Live',
     name: 'DaveStateOfMind',
     type: 'Artist Session',
+    instagram: undefined,
   },
   {
     img: '/images/closequarterz/upcoming/ep11-early-morning-dj.png',
     label: 'Episode 11',
     name: 'The Early Morning DJ',
     type: 'DJ Session',
+    instagram: undefined,
   },
   {
     img: '/images/closequarterz/upcoming/ep12-dj-danny.jpg',
     label: 'Episode 12',
     name: 'DJ Danny',
     type: 'DJ Session',
+    instagram: 'https://www.instagram.com/idjdanny/',
   },
   {
     img: '/images/closequarterz/upcoming/sunnyside.jpg',
     label: 'Performing Live',
     name: 'Sunnyside',
     type: 'Artist Session',
+    instagram: undefined,
   },
   {
     img: '/images/closequarterz/upcoming/ep13-joel-andres.jpg',
     label: 'Episode 13',
     name: 'Joel Andres',
     type: 'DJ Session',
+    instagram: undefined,
   },
   {
     img: '/images/closequarterz/upcoming/ttbby.jpg',
     label: 'Performing Live',
     name: 'TTBBY',
     type: 'Artist Session',
+    instagram: undefined,
   },
 ]
 
@@ -79,7 +86,14 @@ export default function UpcomingPage() {
                 <div className="absolute bottom-0 left-0 right-0 p-3">
                   <p className="font-body text-2xs uppercase tracking-[0.15em] text-cq mb-0.5">{r.label}</p>
                   <p className="font-display text-sm font-black uppercase leading-tight text-white">{r.name}</p>
-                  <p className="font-body text-2xs text-white/40 mt-0.5">{r.type}</p>
+                  <div className="flex items-center justify-between mt-0.5">
+                    <p className="font-body text-2xs text-white/40">{r.type}</p>
+                    {r.instagram && (
+                      <a href={r.instagram} target="_blank" rel="noopener noreferrer" className="font-body text-2xs text-white/50 hover:text-white transition-colors">
+                        IG ↗
+                      </a>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
