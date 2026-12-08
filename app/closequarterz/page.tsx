@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Image from 'next/image'
 import Link from 'next/link'
 
 export const metadata: Metadata = {
@@ -58,12 +59,10 @@ export default function CloseQuarterzHome() {
           Live From Close Quarterz
         </p>
 
-        {/* Wordmark */}
-        <h1 className="font-display font-black uppercase leading-none mb-8" style={{ fontSize: 'clamp(3.5rem, 10vw, 10rem)', letterSpacing: '-0.02em' }}>
-          <span className="text-white">Close</span>
-          <span className="text-cq">Quarterz</span>
-          <span className="text-white">.</span>
-        </h1>
+        {/* Logo */}
+        <div className="mb-10">
+          <Image src="/images/cq-logo.png" alt="Close Quarterz" width={480} height={160} className="h-28 md:h-44 w-auto object-contain" />
+        </div>
 
         {/* Tagline */}
         <p className="font-body text-lg md:text-xl text-white/60 mb-4 max-w-md leading-relaxed">

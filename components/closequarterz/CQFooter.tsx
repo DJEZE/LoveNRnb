@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import Image from 'next/image'
 
 export function CQFooter() {
   return (
@@ -8,9 +9,7 @@ export function CQFooter() {
 
           {/* Brand */}
           <div>
-            <p className="font-display text-xs uppercase tracking-[0.3em] text-white mb-3">
-              Close<span className="text-cq">Quarterz</span>
-            </p>
+            <Image src="/images/cq-logo.png" alt="Close Quarterz" width={120} height={40} className="h-8 w-auto object-contain mb-4" />
             <p className="font-body text-sm text-white/40 leading-relaxed max-w-xs">
               Music up close. An intimate platform for independent artists, DJs and the culture.
             </p>
