@@ -18,7 +18,7 @@ export default function AboutPage() {
 
         <div className="space-y-8 max-w-2xl">
           <p className="font-body text-lg text-white/70 leading-relaxed">
-            Close Quarterz is an intimate digital music platform built for the artists, DJs and communities that don't always make the main stage — but deserve one.
+            Close Quarterz is an intimate digital music platform built for the artists, DJs and communities that don&apos;t always make the main stage — but deserve one.
           </p>
           <p className="font-body text-base text-white/50 leading-relaxed">
             We record live sessions, DJ sets and artist showcases in stripped-back settings that put the talent at the center. No crowd noise. No production smoke. Just music, up close.

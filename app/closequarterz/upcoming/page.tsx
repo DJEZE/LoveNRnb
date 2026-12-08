@@ -22,7 +22,7 @@ export default function UpcomingPage() {
       <section className="max-w-7xl mx-auto px-4 py-16">
         <div className="border border-white/[0.06] p-20 text-center">
           <p className="font-body text-sm text-white/30 uppercase tracking-[0.2em] mb-6">
-            Something's being recorded soon.
+            Something&apos;s being recorded soon.
           </p>
           <p className="font-body text-xs text-white/20 mb-10">
             Follow us for announcements before they go public.
