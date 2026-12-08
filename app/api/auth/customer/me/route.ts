@@ -3,7 +3,7 @@ import { auth, clerkClient, currentUser } from '@clerk/nextjs/server'
 import { parseBuyerGender } from '@/lib/tickets/buyer'
 import { profileFromClerkUser } from '@/lib/accounts/clerk-event'
 import { readClerkProfile } from '@/lib/accounts/session'
-import { setMarketingPreferences, upsertClerkUser } from '@/lib/accounts/sync'
+import { setMarketingPreferences, setShowOnGuestlist, upsertClerkUser } from '@/lib/accounts/sync'
 import { getPrisma } from '@/lib/tickets/db'
 
 export const runtime = 'nodejs'
@@ -39,6 +39,7 @@ export async function GET() {
         marketingSms: account.marketingSms,
         marketingKnown: account.marketingKnown,
         hasSavedCustomer: account.hasSavedCustomer,
+        showOnGuestlist: account.showOnGuestlist,
       },
     })
   } catch {
@@ -57,6 +58,7 @@ export async function PATCH(req: NextRequest) {
     tiktok?: string | null
     marketingEmail?: boolean
     marketingSms?: boolean
+    showOnGuestlist?: boolean
   }
 
   const update: PrivateMeta = {}
@@ -119,6 +121,23 @@ export async function PATCH(req: NextRequest) {
     }
   }
 
+  if ('showOnGuestlist' in body) {
+    if (typeof body.showOnGuestlist !== 'boolean') {
+      return NextResponse.json({ error: 'showOnGuestlist must be true or false.' }, { status: 400 })
+    }
+    try {
+      const customerId = await upsertClerkUser(profile)
+      await setShowOnGuestlist(customerId, body.showOnGuestlist)
+    } catch (error) {
+      console.error(JSON.stringify({
+        level: 'error',
+        msg: 'guestlist_opt_out_failed',
+        error: error instanceof Error ? error.message : 'guestlist preference failed',
+      }))
+      return NextResponse.json({ error: 'Could not save guestlist preference.' }, { status: 503 })
+    }
+  }
+
   return NextResponse.json({ ok: true })
 }
 
@@ -127,22 +146,24 @@ async function accountFlags(clerkUserId: string): Promise<{
   marketingSms: boolean
   marketingKnown: boolean
   hasSavedCustomer: boolean
+  showOnGuestlist: boolean
 }> {
   try {
     const account = await getPrisma().customer.findUnique({
       where: { clerkUserId },
-      select: { marketingEmail: true, marketingSms: true, stripeCustomerId: true, deletedAt: true },
+      select: { marketingEmail: true, marketingSms: true, stripeCustomerId: true, deletedAt: true, showOnGuestlist: true },
     })
     if (account?.deletedAt) {
-      return { marketingEmail: false, marketingSms: false, marketingKnown: true, hasSavedCustomer: false }
+      return { marketingEmail: false, marketingSms: false, marketingKnown: true, hasSavedCustomer: false, showOnGuestlist: false }
     }
     // Account creation opts both channels in. Show that until a row exists so a profile save does not opt them out.
-    if (!account) return { marketingEmail: true, marketingSms: true, marketingKnown: true, hasSavedCustomer: false }
+    if (!account) return { marketingEmail: true, marketingSms: true, marketingKnown: true, hasSavedCustomer: false, showOnGuestlist: true }
     return {
       marketingEmail: account.marketingEmail,
       marketingSms: account.marketingSms,
       marketingKnown: true,
       hasSavedCustomer: Boolean(account.stripeCustomerId),
+      showOnGuestlist: account.showOnGuestlist,
     }
   } catch (error) {
     console.error(JSON.stringify({
@@ -150,6 +171,6 @@ async function accountFlags(clerkUserId: string): Promise<{
       msg: 'customer_account_unavailable',
       error: error instanceof Error ? error.message : 'account lookup failed',
     }))
-    return { marketingEmail: true, marketingSms: true, marketingKnown: false, hasSavedCustomer: false }
+    return { marketingEmail: true, marketingSms: true, marketingKnown: false, hasSavedCustomer: false, showOnGuestlist: true }
   }
 }

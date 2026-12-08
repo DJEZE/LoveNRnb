@@ -5,6 +5,17 @@ export type ClerkProfile = {
   phone: string | null
   primaryEmail: string | null
   primaryEmailVerified: boolean
+  /** Set when Clerk says whether this fan has a photo. Undefined leaves the stored photo alone. */
+  imageUrl?: string | null
+}
+
+/** A real Clerk photo is https. The default avatar (hasImage false) is stored as no photo. */
+export function clerkImageUrl(user: { imageUrl?: string | null; hasImage?: boolean }): string | null | undefined {
+  if (user.hasImage === undefined && (user.imageUrl === undefined || user.imageUrl === null)) return undefined
+  if (user.hasImage === false) return null
+  const value = user.imageUrl?.trim() ?? ''
+  if (!value.startsWith('https://') || value.length > 500 || value.includes('@')) return null
+  return value
 }
 
 export type ClerkSyncEvent = {
@@ -52,6 +63,8 @@ export function profileFromClerkUser(user: {
   primaryEmailAddressId: string | null
   emailAddresses: { id: string; emailAddress: string; verification: { status: string | null } | null }[]
   phoneNumbers: { phoneNumber: string }[]
+  imageUrl?: string | null
+  hasImage?: boolean
 }): ClerkProfile {
   const primary = user.emailAddresses.find((email) => email.id === user.primaryEmailAddressId)
     ?? user.emailAddresses[0]
@@ -62,6 +75,7 @@ export function profileFromClerkUser(user: {
     phone: user.phoneNumbers[0]?.phoneNumber?.trim() || null,
     primaryEmail: primary?.emailAddress?.trim().toLowerCase() || null,
     primaryEmailVerified: primary?.verification?.status === 'verified',
+    imageUrl: clerkImageUrl(user),
   }
 }
 
@@ -90,6 +104,7 @@ function profileFromClerkData(record: Record<string, unknown>, clerkUserId: stri
     const value = (item as { phone_number?: unknown }).phone_number
     return typeof value === 'string' ? value.trim() : ''
   }).find(Boolean) ?? null
+  const imageUrl = clerkImageFromWebhook(record)
   return {
     clerkUserId,
     firstName: typeof record.first_name === 'string' ? record.first_name.trim() : '',
@@ -97,5 +112,14 @@ function profileFromClerkData(record: Record<string, unknown>, clerkUserId: stri
     phone,
     primaryEmail: primary?.address ?? null,
     primaryEmailVerified: primary?.verified ?? false,
+    ...(imageUrl !== undefined ? { imageUrl } : {}),
   }
+}
+
+function clerkImageFromWebhook(record: Record<string, unknown>): string | null | undefined {
+  if (!('has_image' in record) && !('image_url' in record)) return undefined
+  return clerkImageUrl({
+    hasImage: typeof record.has_image === 'boolean' ? record.has_image : undefined,
+    imageUrl: typeof record.image_url === 'string' ? record.image_url : null,
+  })
 }

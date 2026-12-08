@@ -43,6 +43,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       flyerUrl: source.flyerUrl,
       heroImageUrl: source.heroImageUrl,
       spotifyTrackUrl: source.spotifyTrackUrl,
+      showGuestlist: source.showGuestlist,
       status: 'draft',
       salesMode: 'off',
       confirmation: 'unconfirmed',
