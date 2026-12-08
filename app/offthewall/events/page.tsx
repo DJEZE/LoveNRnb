@@ -4,6 +4,8 @@ import { Footer } from '@/components/Footer'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
 import { listPublicEvents } from '@/lib/tickets/catalog'
 
+export const dynamic = 'force-dynamic'
+
 export const metadata: Metadata = {
   title: 'OffTheWall Events — Multi-Genre Nightlife Experiences',
   description: 'Upcoming OffTheWall events, collaborative experiences with LoveNRnB, and official concert afterparties.',
