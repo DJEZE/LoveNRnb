@@ -98,19 +98,19 @@ export default function AdminCloseQuarterzPage() {
   const GENRES = ['R&B', 'Hip-Hop', 'Afrobeats', 'Soul', 'Electronic', 'Jazz', 'Dancehall', 'Pop', 'Rock', 'Other']
 
   return (
-    <div className="p-6 max-w-7xl mx-auto">
+    <div className="p-6 max-w-7xl mx-auto text-white">
       {/* Header */}
       <div className="flex items-center justify-between mb-6 gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold">Close Quarterz</h1>
-          <p className="text-sm text-gray-500 mt-1">Manage videos from @closequarterz1</p>
+          <h1 className="text-2xl font-bold text-white">Close Quarterz</h1>
+          <p className="text-sm text-zinc-400 mt-1">Manage videos from @closequarterz1</p>
         </div>
         <div className="flex items-center gap-3">
-          {syncResult && <span className="text-sm text-gray-600">{syncResult}</span>}
+          {syncResult && <span className="text-sm text-zinc-300">{syncResult}</span>}
           <button
             onClick={handleSync}
             disabled={syncing}
-            className="px-4 py-2 bg-black text-white text-sm font-medium rounded hover:bg-gray-800 disabled:opacity-50"
+            className="px-4 py-2 bg-white text-black text-sm font-medium rounded hover:bg-zinc-200 disabled:opacity-50"
           >
             {syncing ? 'Syncing…' : '↻ Sync YouTube'}
           </button>
@@ -118,68 +118,65 @@ export default function AdminCloseQuarterzPage() {
       </div>
 
       {/* Filter tabs */}
-      <div className="flex gap-1 mb-6 border-b border-gray-200">
+      <div className="flex gap-1 mb-6 border-b border-zinc-800">
         {(['needs_review', 'published', 'all'] as const).map(f => (
           <button
             key={f}
             onClick={() => setFilter(f)}
             className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
-              filter === f ? 'border-black text-black' : 'border-transparent text-gray-500 hover:text-gray-800'
+              filter === f ? 'border-white text-white' : 'border-transparent text-zinc-500 hover:text-zinc-200'
             }`}
           >
             {f === 'needs_review' ? 'Needs Review' : f === 'published' ? 'Published' : 'All'}
           </button>
         ))}
-        <span className="ml-auto text-sm text-gray-400 py-2">{videos.length} videos</span>
+        <span className="ml-auto text-sm text-zinc-500 py-2">{videos.length} videos</span>
       </div>
 
       {/* Video table */}
       <div className="space-y-2">
         {videos.length === 0 && (
-          <p className="text-sm text-gray-400 py-8 text-center">
+          <p className="text-sm text-zinc-500 py-8 text-center">
             {filter === 'needs_review' ? 'No videos pending review. Run a sync to import from YouTube.' : 'No videos.'}
           </p>
         )}
         {videos.map(v => (
-          <div key={v.id} className="flex items-center gap-4 border border-gray-100 rounded-lg p-3 hover:bg-gray-50">
-            {/* Thumbnail */}
+          <div key={v.id} className="flex items-center gap-4 border border-zinc-800 rounded-lg p-3 hover:bg-zinc-900">
             {v.thumbnailUrl ? (
               <img src={v.thumbnailUrl} alt="" className="w-24 h-14 object-cover rounded flex-shrink-0" />
             ) : (
-              <div className="w-24 h-14 bg-gray-100 rounded flex-shrink-0" />
+              <div className="w-24 h-14 bg-zinc-800 rounded flex-shrink-0" />
             )}
 
-            {/* Info */}
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium truncate">{v.title}</p>
+              <p className="text-sm font-medium text-white truncate">{v.title}</p>
               <div className="flex items-center gap-3 mt-1 flex-wrap">
-                <span className="text-xs text-gray-400">{fmtViews(v.viewCount)} views</span>
-                <span className="text-xs text-gray-400">{fmtDuration(v.durationSecs)}</span>
-                {v.artistName && <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded">{v.artistName}</span>}
-                {v.category && <span className="text-xs bg-purple-50 text-purple-700 px-2 py-0.5 rounded">{v.category === 'artist_session' ? 'Artist Session' : 'DJ Session'}</span>}
-                {v.genre && <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded">{v.genre}</span>}
+                <span className="text-xs text-zinc-500">{fmtViews(v.viewCount)} views</span>
+                <span className="text-xs text-zinc-500">{fmtDuration(v.durationSecs)}</span>
+                {v.artistName && <span className="text-xs bg-blue-900/50 text-blue-300 px-2 py-0.5 rounded">{v.artistName}</span>}
+                {v.category && <span className="text-xs bg-purple-900/50 text-purple-300 px-2 py-0.5 rounded">{v.category === 'artist_session' ? 'Artist Session' : 'DJ Session'}</span>}
+                {v.genre && <span className="text-xs bg-zinc-800 text-zinc-300 px-2 py-0.5 rounded">{v.genre}</span>}
                 {!v.artistName && v.suggestedArtist && (
-                  <span className="text-xs text-orange-500">Suggested: {v.suggestedArtist}</span>
+                  <span className="text-xs text-amber-400">Suggested: {v.suggestedArtist}</span>
                 )}
-                {v.isShort && <span className="text-xs bg-yellow-50 text-yellow-700 px-2 py-0.5 rounded">Short</span>}
-                {v.isPublished && <span className="text-xs bg-green-50 text-green-700 px-2 py-0.5 rounded">Published</span>}
-                {v.isFeatured && <span className="text-xs bg-orange-50 text-orange-700 px-2 py-0.5 rounded">Featured</span>}
+                {v.isShort && <span className="text-xs bg-yellow-900/50 text-yellow-300 px-2 py-0.5 rounded">Short</span>}
+                {v.isPublished && <span className="text-xs bg-green-900/50 text-green-300 px-2 py-0.5 rounded">Published</span>}
+                {v.isFeatured && <span className="text-xs bg-orange-900/50 text-orange-300 px-2 py-0.5 rounded">Featured</span>}
               </div>
             </div>
 
-            {/* Actions */}
             <div className="flex items-center gap-2 flex-shrink-0">
               <a
                 href={`https://youtube.com/watch?v=${v.youtubeId}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-xs text-gray-400 hover:text-gray-700"
+                className="text-xs text-zinc-500 hover:text-zinc-200"
               >
                 ▶ YT
               </a>
               <button
                 onClick={() => setEditing({ ...v })}
-                className="px-3 py-1 text-xs border border-gray-200 rounded hover:border-gray-400"
+                className="px-3 py-1 text-xs border border-zinc-700 rounded hover:border-zinc-400 text-zinc-300 hover:text-white"
               >
                 Edit
               </button>
@@ -190,20 +187,20 @@ export default function AdminCloseQuarterzPage() {
 
       {/* Edit modal */}
       {editing && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setEditing(null)}>
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-lg p-6" onClick={e => e.stopPropagation()}>
-            <h2 className="font-semibold mb-1 text-sm truncate">{editing.title}</h2>
-            <p className="text-xs text-gray-400 mb-5">{fmtViews(editing.viewCount)} views · {fmtDuration(editing.durationSecs)}</p>
+        <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4" onClick={() => setEditing(null)}>
+          <div className="bg-zinc-900 border border-zinc-700 rounded-xl shadow-xl w-full max-w-lg p-6" onClick={e => e.stopPropagation()}>
+            <h2 className="font-semibold mb-1 text-sm text-white truncate">{editing.title}</h2>
+            <p className="text-xs text-zinc-500 mb-5">{fmtViews(editing.viewCount)} views · {fmtDuration(editing.durationSecs)}</p>
 
             <div className="space-y-4">
               {/* Artist name */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
+                <label className="block text-xs font-medium text-zinc-400 mb-1">
                   Artist / DJ Name
                   {editing.suggestedArtist && !editing.artistName && (
                     <button
                       onClick={() => setEditing(e => e ? { ...e, artistName: e.suggestedArtist } : e)}
-                      className="ml-2 text-blue-500 hover:underline"
+                      className="ml-2 text-amber-400 hover:underline"
                     >
                       Use suggested: {editing.suggestedArtist}
                     </button>
@@ -213,14 +210,14 @@ export default function AdminCloseQuarterzPage() {
                   type="text"
                   value={editing.artistName ?? ''}
                   onChange={e => setEditing(v => v ? { ...v, artistName: e.target.value } : v)}
-                  className="w-full border border-gray-200 rounded px-3 py-2 text-sm"
+                  className="w-full bg-zinc-800 border border-zinc-700 rounded px-3 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-500"
                   placeholder="Artist or DJ name"
                 />
               </div>
 
               {/* Category */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Category</label>
+                <label className="block text-xs font-medium text-zinc-400 mb-1">Category</label>
                 <div className="flex gap-2">
                   {(['artist_session', 'dj_session'] as CQCategory[]).map(c => (
                     <label key={c} className="flex-1 cursor-pointer">
@@ -232,7 +229,7 @@ export default function AdminCloseQuarterzPage() {
                         onChange={() => setEditing(v => v ? { ...v, category: c } : v)}
                         className="sr-only peer"
                       />
-                      <div className="border border-gray-200 peer-checked:border-black peer-checked:bg-black peer-checked:text-white rounded px-3 py-2 text-xs text-center transition-colors">
+                      <div className="border border-zinc-700 text-zinc-400 peer-checked:border-white peer-checked:bg-white peer-checked:text-black rounded px-3 py-2 text-xs text-center transition-colors">
                         {c === 'artist_session' ? 'Artist Session' : 'DJ Session'}
                       </div>
                     </label>
@@ -242,11 +239,11 @@ export default function AdminCloseQuarterzPage() {
 
               {/* Genre */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Primary Genre</label>
+                <label className="block text-xs font-medium text-zinc-400 mb-1">Primary Genre</label>
                 <select
                   value={editing.genre ?? ''}
                   onChange={e => setEditing(v => v ? { ...v, genre: e.target.value || null } : v)}
-                  className="w-full border border-gray-200 rounded px-3 py-2 text-sm"
+                  className="w-full bg-zinc-800 border border-zinc-700 rounded px-3 py-2 text-sm text-white focus:outline-none focus:border-zinc-500"
                 >
                   <option value="">Select genre</option>
                   {GENRES.map(g => <option key={g} value={g}>{g}</option>)}
@@ -255,12 +252,12 @@ export default function AdminCloseQuarterzPage() {
 
               {/* Instagram */}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Artist Instagram URL</label>
+                <label className="block text-xs font-medium text-zinc-400 mb-1">Artist Instagram URL</label>
                 <input
                   type="url"
                   value={editing.instagramUrl ?? ''}
                   onChange={e => setEditing(v => v ? { ...v, instagramUrl: e.target.value } : v)}
-                  className="w-full border border-gray-200 rounded px-3 py-2 text-sm"
+                  className="w-full bg-zinc-800 border border-zinc-700 rounded px-3 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-500"
                   placeholder="https://instagram.com/..."
                 />
               </div>
@@ -277,9 +274,9 @@ export default function AdminCloseQuarterzPage() {
                       type="checkbox"
                       checked={!!editing[key]}
                       onChange={e => setEditing(v => v ? { ...v, [key]: e.target.checked } : v)}
-                      className="rounded"
+                      className="rounded accent-white"
                     />
-                    <span className="text-sm text-gray-700">{label}</span>
+                    <span className="text-sm text-zinc-300">{label}</span>
                   </label>
                 ))}
               </div>
@@ -289,11 +286,11 @@ export default function AdminCloseQuarterzPage() {
               <button
                 onClick={handleSave}
                 disabled={saving}
-                className="flex-1 py-2 bg-black text-white text-sm font-medium rounded hover:bg-gray-800 disabled:opacity-50"
+                className="flex-1 py-2 bg-white text-black text-sm font-medium rounded hover:bg-zinc-200 disabled:opacity-50"
               >
                 {saving ? 'Saving…' : 'Save'}
               </button>
-              <button onClick={() => setEditing(null)} className="px-4 py-2 border border-gray-200 text-sm rounded hover:bg-gray-50">
+              <button onClick={() => setEditing(null)} className="px-4 py-2 border border-zinc-700 text-zinc-300 text-sm rounded hover:bg-zinc-800">
                 Cancel
               </button>
             </div>
