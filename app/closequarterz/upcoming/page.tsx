@@ -41,7 +41,7 @@ const RELEASES = [
     img: '/images/closequarterz/upcoming/ep13-joel-andres.jpg',
     label: 'Episode 13',
     name: 'Joel Andres',
-    type: 'Artist Session',
+    type: 'DJ Session',
   },
   {
     img: '/images/closequarterz/upcoming/ttbby.jpg',
