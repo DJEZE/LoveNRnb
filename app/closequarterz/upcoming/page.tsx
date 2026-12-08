@@ -27,12 +27,6 @@ export default function UpcomingPage() {
           <p className="font-body text-xs text-white/20 mb-10">
             Follow us for announcements before they go public.
           </p>
-          <Link
-            href="/closequarterz/submit"
-            className="inline-flex items-center justify-center h-11 px-8 font-body text-sm uppercase tracking-[0.15em] text-black bg-cq hover:bg-cq-light transition-colors"
-          >
-            Apply to Perform
-          </Link>
         </div>
       </section>
     </main>
