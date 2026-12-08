@@ -1,6 +1,4 @@
 import type { Metadata } from 'next'
-import { Navigation } from '@/components/Navigation'
-import { Footer } from '@/components/Footer'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
 
 export const metadata: Metadata = {
@@ -43,9 +41,7 @@ const EVENTS = [
 
 export default function OffTheWallGalleryPage() {
   return (
-    <>
-      <Navigation />
-      <main className="bg-black min-h-screen pt-20">
+    <main className="bg-black min-h-screen pt-28">
         {/* Header */}
         <section
           className="relative overflow-hidden"
@@ -160,8 +156,6 @@ export default function OffTheWallGalleryPage() {
             </AnimatedSection>
           </div>
         </section>
-      </main>
-      <Footer />
-    </>
+    </main>
   )
 }

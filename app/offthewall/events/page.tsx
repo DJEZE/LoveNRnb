@@ -1,6 +1,4 @@
 import type { Metadata } from 'next'
-import { Navigation } from '@/components/Navigation'
-import { Footer } from '@/components/Footer'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
 import { listPublicEvents } from '@/lib/tickets/catalog'
 
@@ -18,9 +16,7 @@ export default async function OffTheWallEventsPage() {
   const events = allEvents.filter((e) => e.brand === 'offthewall' || e.brand === 'collab')
 
   return (
-    <>
-      <Navigation />
-      <main className="bg-black min-h-screen pt-20">
+    <main className="bg-black min-h-screen pt-28">
         {/* Header */}
         <section
           className="relative overflow-hidden"
@@ -120,8 +116,6 @@ export default async function OffTheWallEventsPage() {
             </div>
           </div>
         </section>
-      </main>
-      <Footer />
-    </>
+    </main>
   )
 }

@@ -1,8 +1,5 @@
 import type { Metadata } from 'next'
 import Image from 'next/image'
-import { Navigation } from '@/components/Navigation'
-import { Footer } from '@/components/Footer'
-import { DeferredEmailCapture } from '@/components/sections/DeferredEmailCapture'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
 
 export const metadata: Metadata = {
@@ -19,9 +16,7 @@ const GENRES = ['Hip-Hop', 'R&B', 'Afrobeats', 'Dancehall', 'House']
 
 export default function OffTheWallPage() {
   return (
-    <>
-      <Navigation />
-      <main className="bg-black min-h-screen pt-20">
+    <main className="bg-black min-h-screen pt-28">
 
         {/* Hero */}
         <section
@@ -296,9 +291,6 @@ export default function OffTheWallPage() {
           </div>
         </section>
 
-        <DeferredEmailCapture />
-      </main>
-      <Footer />
-    </>
+    </main>
   )
 }
