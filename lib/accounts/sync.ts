@@ -54,6 +54,7 @@ export async function upsertClerkUser(profile: ClerkProfile): Promise<string> {
           marketingSms: true,
           marketingConsentAt: new Date(),
           referralCode: referralCode(),
+          ...imageWrite(profile),
         },
       })
       if (verified(profile, email)) await linkVerifiedOrders(created.id, profile.clerkUserId, email)
@@ -88,6 +89,7 @@ export async function upsertClerkUser(profile: ClerkProfile): Promise<string> {
               phone: cleanPhone(profile.phone),
               emailVerified: true,
               referralCode: other.referralCode ?? referralCode(),
+              ...imageWrite(profile),
             },
           })
           await linkVerifiedOrders(other.id, profile.clerkUserId, email)
@@ -141,6 +143,8 @@ export async function anonymizeClerkUser(clerkUserId: string): Promise<void> {
       marketingEmail: false,
       marketingSms: false,
       marketingConsentAt: null,
+      showOnGuestlist: false,
+      imageUrl: null,
       deletedAt: new Date(),
     },
   })
@@ -173,6 +177,13 @@ export async function setMarketingPreferences(
     phone: customer.phone,
     marketingOptIn: customer.marketingEmail,
   }, brevoEnv())
+}
+
+export async function setShowOnGuestlist(customerId: string, show: boolean): Promise<void> {
+  await getPrisma().customer.update({
+    where: { id: customerId },
+    data: { showOnGuestlist: show },
+  })
 }
 
 export async function setMarketingOptIn(customerId: string, optIn: boolean): Promise<void> {
@@ -230,6 +241,7 @@ async function updateLiveAccount(customerId: string, profile: ClerkProfile, emai
       phone: cleanPhone(profile.phone),
       emailVerified: verified(profile, nextEmail),
       referralCode: current.referralCode ?? referralCode(),
+      ...imageWrite(profile),
     },
   })
   if (verified(profile, nextEmail)) await linkVerifiedOrders(customerId, profile.clerkUserId, nextEmail)
@@ -295,6 +307,11 @@ function cleanPhone(phone: string | null): string | null {
   const value = phone?.trim() ?? ''
   if (!value) return null
   return value.slice(0, 40)
+}
+
+function imageWrite(profile: ClerkProfile): { imageUrl: string | null } | Record<string, never> {
+  if (profile.imageUrl === undefined) return {}
+  return { imageUrl: profile.imageUrl }
 }
 
 function uniqueFields(error: unknown): string[] {

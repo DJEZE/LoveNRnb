@@ -11,6 +11,7 @@ const inputClass = 'h-11 w-full border border-zinc-700 bg-zinc-900 px-3 font-bod
 export function ProfileForm() {
   const [profile, setProfile] = useState<Profile>({ birthday: '', instagram: '', tiktok: '' })
   const [marketing, setMarketing] = useState<Marketing | null>(null)
+  const [showOnGuestlist, setShowOnGuestlist] = useState(true)
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -19,13 +20,14 @@ export function ProfileForm() {
   useEffect(() => {
     fetch('/api/auth/customer/me', { credentials: 'include' })
       .then((r) => r.json())
-      .then((d: { customer: { birthday?: string | null; instagram?: string | null; tiktok?: string | null; marketingEmail?: boolean; marketingSms?: boolean; marketingKnown?: boolean } | null }) => {
+      .then((d: { customer: { birthday?: string | null; instagram?: string | null; tiktok?: string | null; marketingEmail?: boolean; marketingSms?: boolean; marketingKnown?: boolean; showOnGuestlist?: boolean } | null }) => {
         if (!d.customer) return
         setProfile({
           birthday: d.customer.birthday ?? '',
           instagram: d.customer.instagram ?? '',
           tiktok: d.customer.tiktok ?? '',
         })
+        if (typeof d.customer.showOnGuestlist === 'boolean') setShowOnGuestlist(d.customer.showOnGuestlist)
         if (d.customer.marketingKnown === false) return
         setMarketing({
           email: d.customer.marketingEmail === true,
@@ -51,6 +53,7 @@ export function ProfileForm() {
           instagram: profile.instagram || null,
           tiktok: profile.tiktok || null,
           ...(marketing ? { marketingEmail: marketing.email, marketingSms: marketing.sms } : {}),
+          showOnGuestlist,
         }),
       })
       if (!res.ok) {
@@ -126,6 +129,20 @@ export function ProfileForm() {
           onSms={(sms) => setMarketing((current) => current ? { ...current, sms } : current)}
         />
       ) : null}
+
+      <label className="flex items-start gap-2 font-body text-sm text-zinc-300" htmlFor="show-on-guestlist">
+        <input
+          id="show-on-guestlist"
+          type="checkbox"
+          className="mt-1"
+          checked={showOnGuestlist}
+          onChange={(event) => setShowOnGuestlist(event.target.checked)}
+        />
+        <span>
+          Show me on event guestlists
+          <span className="mt-1 block text-xs text-zinc-500">Your first name, last initial, and photo if you have one.</span>
+        </span>
+      </label>
 
       {error ? <p className="font-body text-sm text-[#CC0000]" role="alert">{error}</p> : null}
 

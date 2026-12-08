@@ -110,6 +110,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if ('doorsAt' in body && body.doorsAt) updateData.doorsAt = new Date(String(body.doorsAt))
   if ('admissionCap' in body) updateData.admissionCap = body.admissionCap ? Number(body.admissionCap) : null
   if ('isSample' in body) updateData.isSample = Boolean(body.isSample)
+  if ('showGuestlist' in body) {
+    if (typeof body.showGuestlist !== 'boolean') {
+      return NextResponse.json({ error: 'showGuestlist must be true or false.' }, { status: 400 })
+    }
+    updateData.showGuestlist = body.showGuestlist
+  }
   if ('slug' in body && updateData.slug) {
     updateData.slug = String(updateData.slug).toLowerCase().replace(/[^a-z0-9-]/g, '-')
   }

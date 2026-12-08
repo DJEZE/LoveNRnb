@@ -151,6 +151,8 @@ model Event {
   confirmation       EventConfirmation
   feeMode            FeeMode            @default(all_in) @map("fee_mode")
   isSample           Boolean            @default(false) @map("is_sample")
+  /// Public guestlist card. Off hides the card and the list.
+  showGuestlist      Boolean            @default(true) @map("show_guestlist")
   brand              EventBrand         @default(lovenrnb)
   createdAt          DateTime           @default(now()) @map("created_at")
   updatedAt          DateTime           @updatedAt @map("updated_at")
@@ -403,6 +405,10 @@ model Customer {
   marketingEmail       Boolean             @default(true) @map("marketing_email")
   marketingSms         Boolean             @default(true) @map("marketing_sms")
   marketingConsentAt   DateTime?           @map("marketing_consent_at")
+  /// When false, this fan is left off public event guestlists. They still count in the number.
+  showOnGuestlist      Boolean             @default(true) @map("show_on_guestlist")
+  /// Profile photo when the fan has one. Empty when they do not.
+  imageUrl             String?             @map("image_url")
   referralCode         String?             @unique @map("referral_code")
   referredByCustomerId String?             @map("referred_by_customer_id")
   referredBy           Customer?           @relation("CustomerReferrals", fields: [referredByCustomerId], references: [id])

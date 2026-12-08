@@ -89,6 +89,7 @@ type Event = {
   ticketGroups?: TicketGroupRow[]
   performers?: { id: string; name: string; role: string; photoUrl: string | null; linkUrl: string | null; sortOrder: number }[]
   spotifyTrackUrl?: string | null
+  showGuestlist?: boolean
 }
 
 type Tab = 'details' | 'tickets' | 'orders' | 'analytics' | 'checkin' | 'promos'
@@ -387,6 +388,7 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
     admissionCap: event.admissionCap?.toString() ?? '',
   })
   const [spotifyTrackUrl, setSpotifyTrackUrl] = useState(event.spotifyTrackUrl ?? '')
+  const [showGuestlist, setShowGuestlist] = useState(event.showGuestlist !== false)
   const [spotifyError, setSpotifyError] = useState<string | null>(null)
   const [age, setAge] = useState<AgeMinimum>(ageMinimumFromStored(event.ageMinimum ?? event.agePolicy))
   const zone = event.venue?.timezone ?? 'America/Chicago'
@@ -425,6 +427,7 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
         flyerUrl: extras.length > 0 ? JSON.stringify(extras) : null,
         spotifyTrackUrl: spotify.url,
         admissionCap: form.admissionCap ? Number(form.admissionCap) : null,
+        showGuestlist,
       }),
     })
     const body = await res.json().catch(() => ({})) as Event & { error?: string }
@@ -456,6 +459,16 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
       />
       <AgeChoice value={age} onChange={setAge} />
       <Field label="Admission cap" value={form.admissionCap} onChange={(v) => setForm({ ...form, admissionCap: v })} type="number" />
+      <label className="flex items-center justify-between gap-4 border border-zinc-800 px-3 py-3" htmlFor="show-guestlist">
+        <span className="text-sm text-white">Show guestlist on event page</span>
+        <input
+          id="show-guestlist"
+          type="checkbox"
+          checked={showGuestlist}
+          onChange={(e) => setShowGuestlist(e.target.checked)}
+          className="h-4 w-4"
+        />
+      </label>
       <div className="space-y-2 border border-zinc-800 p-3">
         <p className="text-xs uppercase tracking-wider text-zinc-400">Scanning window ({zone})</p>
         <label className="block text-xs text-zinc-400">

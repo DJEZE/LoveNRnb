@@ -20,6 +20,8 @@ import { buildEventIcs } from '@/lib/tickets/ics'
 import { buyOffer, publicFromCents } from '@/lib/tickets/offer'
 import { MetaViewContent } from '@/components/meta/MetaViewContent'
 import { CanceledNotice } from '@/components/event/CanceledNotice'
+import { GuestlistCard } from '@/components/event/GuestlistCard'
+import type { PublicGuestlist } from '@/lib/tickets/guestlist-view'
 import { Suspense } from 'react'
 import { LazyMap } from '@/components/event/LazyMap'
 
@@ -45,9 +47,11 @@ export function eventPageMetadata(view: EventView | null): Metadata {
 export function PublicEventPage({
   event,
   draftPreview,
+  guestlist = null,
 }: {
   event: PublicEvent
   draftPreview: boolean
+  guestlist?: PublicGuestlist | null
 }) {
   const tagline = eventTagline(event.description)
   const shortDescription = event.description.trim()
@@ -84,6 +88,7 @@ export function PublicEventPage({
   })
   const when = `${schedule.date} · ${schedule.time}`
   const aboutMeta = `${schedule.date} | ${event.venue.city || event.venue.name}`
+  const shownGuestlist = draftPreview || !guestlist || guestlist.count < 1 ? null : guestlist
 
   return (
     <div className="min-h-screen bg-black text-white">
@@ -128,6 +133,15 @@ export function PublicEventPage({
             <p className={`${event.doorsAt !== event.startsAt ? 'mt-1' : 'mt-4'} font-body text-xs uppercase tracking-[0.14em] text-white/40`}>{event.agePolicy}</p>
             <p className="mt-3 font-body text-sm text-white">{event.venue.name}</p>
             <p className="mt-1 font-body text-sm text-white/70 lg:hidden">{when}</p>
+            {shownGuestlist ? (
+              <GuestlistCard
+                slug={event.slug}
+                count={shownGuestlist.count}
+                displayCount={shownGuestlist.displayCount}
+                people={shownGuestlist.people}
+                more={shownGuestlist.more}
+              />
+            ) : null}
             {shortDescription ? (
               <div className="mt-4 rounded-2xl bg-zinc-900 px-4 py-3.5">
                 <p className="whitespace-pre-line break-words font-body text-sm leading-relaxed text-white/85">{shortDescription}</p>
