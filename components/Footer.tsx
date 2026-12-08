@@ -16,16 +16,7 @@ const TIKTOK_WEB = 'https://www.tiktok.com/@lovenrnbfest'
 
 function openTikTok(e: React.MouseEvent) {
   e.preventDefault()
-  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent)
-  const isAndroid = /android/i.test(navigator.userAgent)
-  if (isIOS) {
-    window.location.href = 'snssdk1233://user/profile/lovenrnbfest'
-    setTimeout(() => { window.location.href = TIKTOK_WEB }, 1000)
-  } else if (isAndroid) {
-    window.location.href = `intent://www.tiktok.com/@lovenrnbfest#Intent;package=com.zhiliaoapp.musically;scheme=https;end`
-  } else {
-    window.open(TIKTOK_WEB, '_blank', 'noopener,noreferrer')
-  }
+  window.open(TIKTOK_WEB, '_blank', 'noopener,noreferrer')
 }
 
 interface FooterLink {
