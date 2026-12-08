@@ -54,7 +54,7 @@ const RELEASES = [
     label: 'Performing Live',
     name: 'TTBBY',
     type: 'Artist Session',
-    instagram: undefined,
+    instagram: 'https://www.instagram.com/ttbbyttbby_/',
   },
 ]
 
