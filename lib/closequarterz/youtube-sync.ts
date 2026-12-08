@@ -5,8 +5,8 @@ const CHANNEL_HANDLE = 'closequarterz1'
 const YT_API_BASE = 'https://www.googleapis.com/youtube/v3'
 
 function getApiKey(): string {
-  const key = process.env.YOUTUBE_API_KEY
-  if (!key) throw new Error('Missing YOUTUBE_API_KEY')
+  const key = process.env.YOUTUBE_API_KEY ?? process.env.YOUTUBE_DATA_API
+  if (!key) throw new Error('Missing YOUTUBE_API_KEY or YOUTUBE_DATA_API')
   return key
 }
 
