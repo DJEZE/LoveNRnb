@@ -1,8 +1,10 @@
 import crypto from 'node:crypto'
 import type { ClerkProfile } from './clerk-event'
+import { discardStoredPhoto } from './profile-photo'
 import { syncBrevoContact } from './brevo-contact'
 import { syncBuyerToLaylo } from '@/lib/tickets/laylo'
 import { getPrisma, isUniqueConflict } from '@/lib/tickets/db'
+import { bustGuestlistCache, guestlistSlugsForCustomer } from '@/lib/tickets/guestlist'
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
@@ -54,7 +56,7 @@ export async function upsertClerkUser(profile: ClerkProfile): Promise<string> {
           marketingSms: true,
           marketingConsentAt: new Date(),
           referralCode: referralCode(),
-          ...imageWrite(profile),
+          ...imageWrite(profile, null),
         },
       })
       if (verified(profile, email)) await linkVerifiedOrders(created.id, profile.clerkUserId, email)
@@ -89,9 +91,9 @@ export async function upsertClerkUser(profile: ClerkProfile): Promise<string> {
               phone: cleanPhone(profile.phone),
               emailVerified: true,
               referralCode: other.referralCode ?? referralCode(),
-              ...imageWrite(profile),
             },
           })
+          await fillClerkImage(other.id, profile)
           await linkVerifiedOrders(other.id, profile.clerkUserId, email)
           return other.id
         }
@@ -148,6 +150,17 @@ export async function anonymizeClerkUser(clerkUserId: string): Promise<void> {
       deletedAt: new Date(),
     },
   })
+  try {
+    const slugs = await guestlistSlugsForCustomer(existing.id, existing.clerkUserId)
+    bustGuestlistCache(slugs)
+    await discardStoredPhoto(existing.imageUrl)
+  } catch (error) {
+    console.error(JSON.stringify({
+      level: 'error',
+      msg: 'profile_photo_cleanup_failed',
+      error: error instanceof Error ? error.message : 'photo cleanup failed',
+    }))
+  }
 }
 
 export async function setMarketingPreferences(
@@ -241,9 +254,9 @@ async function updateLiveAccount(customerId: string, profile: ClerkProfile, emai
       phone: cleanPhone(profile.phone),
       emailVerified: verified(profile, nextEmail),
       referralCode: current.referralCode ?? referralCode(),
-      ...imageWrite(profile),
     },
   })
+  await fillClerkImage(customerId, profile)
   if (verified(profile, nextEmail)) await linkVerifiedOrders(customerId, profile.clerkUserId, nextEmail)
   if (updated.marketingEmail && deliverableEmail(updated.email)) {
     await syncBrevoContact({
@@ -309,9 +322,28 @@ function cleanPhone(phone: string | null): string | null {
   return value.slice(0, 40)
 }
 
-function imageWrite(profile: ClerkProfile): { imageUrl: string | null } | Record<string, never> {
-  if (profile.imageUrl === undefined) return {}
+/**
+ * Clerk may fill a photo only when the account has none.
+ * A stored photo, including one the fan uploaded, is left alone.
+ */
+function imageWrite(profile: ClerkProfile, currentImageUrl: string | null): { imageUrl: string } | Record<string, never> {
+  if (!profile.imageUrl) return {}
+  if (currentImageUrl) return {}
   return { imageUrl: profile.imageUrl }
+}
+
+async function fillClerkImage(customerId: string, profile: ClerkProfile): Promise<void> {
+  if (!profile.imageUrl) return
+  const current = await getPrisma().customer.findUnique({
+    where: { id: customerId },
+    select: { imageUrl: true },
+  })
+  const data = imageWrite(profile, current?.imageUrl ?? null)
+  if (!('imageUrl' in data)) return
+  await getPrisma().customer.updateMany({
+    where: { id: customerId, imageUrl: null },
+    data,
+  })
 }
 
 function uniqueFields(error: unknown): string[] {
