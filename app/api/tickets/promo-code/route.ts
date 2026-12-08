@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { rateLimited } from '@/lib/security/limit'
 import { feeTicketCount, feeUnitsPerPurchase } from '@/lib/tickets/bundle'
 import { getPrisma } from '@/lib/tickets/db'
 import { cartIsFreeOnly, priceLines, type PricedLine } from '@/lib/tickets/order-pricing'
@@ -9,6 +10,8 @@ export const dynamic = 'force-dynamic'
 
 export async function POST(req: NextRequest) {
   try {
+    const limited = await rateLimited(req, 'POST /api/tickets/promo-code', 30, 60 * 1000)
+    if (limited) return limited
     const body = await req.json().catch(() => null) as {
       eventId?: string
       code?: string

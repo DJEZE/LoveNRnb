@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { rateLimited } from '@/lib/security/limit'
 import { syncBuyerToLaylo } from '@/lib/tickets/laylo'
 
 function toE164(phone: string | undefined): string {
@@ -10,6 +11,9 @@ function toE164(phone: string | undefined): string {
 }
 
 export async function POST(req: NextRequest) {
+  const limited = await rateLimited(req, 'POST /api/subscribe', 10, 60 * 60 * 1000)
+  if (limited) return limited
+
   const { email, name, phone } = await req.json()
 
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {

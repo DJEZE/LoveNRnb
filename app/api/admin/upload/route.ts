@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { del } from '@vercel/blob'
 import { handleUpload, type HandleUploadBody } from '@vercel/blob/client'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
+import { storedRasterIsAllowed } from '@/lib/uploads/raster'
 
 export const runtime = 'nodejs'
 
@@ -13,8 +15,12 @@ const STORAGE_ERROR = 'Image storage is not configured. Connect a Vercel Blob st
 function uploadError(error: unknown): { message: string; status: number } {
   const message = error instanceof Error ? error.message : 'Upload failed'
   if (message === 'Unauthorized') return { message: 'Sign in again to upload images.', status: 401 }
+  if (message === 'Only JPEG, PNG, WebP, or GIF images are accepted') return { message, status: 400 }
   if (message.includes('BLOB_READ_WRITE_TOKEN') || message.includes('No read-write token') || message.includes('No blob credentials')) {
     return { message: STORAGE_ERROR, status: 503 }
+  }
+  if (/token|secret|key|password|postgres|BLOB_/i.test(message) || message.length > 180) {
+    return { message: 'Upload failed', status: 400 }
   }
   return { message, status: 400 }
 }
@@ -49,6 +55,18 @@ export async function POST(req: NextRequest) {
           allowedContentTypes: ALLOWED_TYPES,
           maximumSizeInBytes: MAX_BYTES,
           addRandomSuffix: true,
+        }
+      },
+      onUploadCompleted: async ({ blob }) => {
+        let allowed = false
+        try {
+          allowed = await storedRasterIsAllowed(blob.url, MAX_BYTES)
+        } catch {
+          allowed = false
+        }
+        if (!allowed) {
+          await del(blob.url).catch(() => {})
+          throw new Error('Only JPEG, PNG, WebP, or GIF images are accepted')
         }
       },
     })

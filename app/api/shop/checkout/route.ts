@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
+import { rateLimited } from '@/lib/security/limit'
 import { getStripe, validateCartItems } from '@/lib/shop'
+import { CHECKOUT_RATE_LIMIT, CHECKOUT_RATE_WINDOW_MS } from '@/lib/tickets/config'
 
 interface CartItemPayload {
   priceId: string
@@ -11,6 +13,9 @@ interface CartItemPayload {
 }
 
 export async function POST(req: NextRequest) {
+  const limited = await rateLimited(req, 'POST /api/shop/checkout', CHECKOUT_RATE_LIMIT, CHECKOUT_RATE_WINDOW_MS)
+  if (limited) return limited
+
   if (!process.env.STRIPE_SECRET_KEY) {
     return NextResponse.json({ error: 'Server misconfiguration' }, { status: 500 })
   }

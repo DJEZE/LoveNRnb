@@ -113,6 +113,12 @@ export async function getShopProduct(productId: string): Promise<ShopProduct | n
   }
 }
 
+function shopProduct(product: Stripe.Price['product']): Stripe.Product | null {
+  if (!product || typeof product === 'string' || product.deleted) return null
+  if (!product.active || product.metadata?.shop !== 'true') return null
+  return product
+}
+
 export async function validateCartItems(
   items: { priceId: string; quantity: number }[]
 ): Promise<{ priceId: string; quantity: number; unitAmount: number }[]> {
@@ -120,9 +126,9 @@ export async function validateCartItems(
 
   const validated = await Promise.all(
     items.map(async (item) => {
-      const price = await stripe.prices.retrieve(item.priceId)
-      if (!price.active || !price.unit_amount) {
-        throw new Error(`Price ${item.priceId} is not available`)
+      const price = await stripe.prices.retrieve(item.priceId, { expand: ['product'] })
+      if (!price.active || !price.unit_amount || !shopProduct(price.product)) {
+        throw new Error('That item is not available')
       }
       return {
         priceId: price.id,

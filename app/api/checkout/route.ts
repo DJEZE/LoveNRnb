@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
-import { getStripe } from '@/lib/shop'
+import { rateLimited } from '@/lib/security/limit'
+import { getStripe, validateCartItems } from '@/lib/shop'
+import { CHECKOUT_RATE_LIMIT, CHECKOUT_RATE_WINDOW_MS } from '@/lib/tickets/config'
 
 // ---------------------------------------------------------------------------
 // POST /api/checkout
@@ -10,10 +12,14 @@ import { getStripe } from '@/lib/shop'
 //   STRIPE_SECRET_KEY          — Stripe dashboard → Developers → API Keys
 //   NEXT_PUBLIC_SITE_URL       — your production URL, e.g. https://lovenrnb.com
 //
-// Body: { priceId: string }   — the Stripe Price ID for the selected tier
+// Body: { priceId: string } — a Stripe Price whose product is tagged shop=true.
+// Ticket checkout does not use this route.
 // ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest) {
+  const limited = await rateLimited(req, 'POST /api/checkout', CHECKOUT_RATE_LIMIT, CHECKOUT_RATE_WINDOW_MS)
+  if (limited) return limited
+
   const { priceId } = await req.json()
 
   if (!priceId || typeof priceId !== 'string') {
@@ -23,6 +29,12 @@ export async function POST(req: NextRequest) {
   if (!process.env.STRIPE_SECRET_KEY) {
     console.error('Missing STRIPE_SECRET_KEY env var')
     return NextResponse.json({ error: 'Server misconfiguration' }, { status: 500 })
+  }
+
+  try {
+    await validateCartItems([{ priceId, quantity: 1 }])
+  } catch {
+    return NextResponse.json({ error: 'Checkout failed' }, { status: 400 })
   }
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://lovenrnb.com'

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { rateLimited } from '@/lib/security/limit'
 import { buyerFeeQuote } from '@/lib/tickets/buyer-fee'
 import { feeTicketCount, feeUnitsPerPurchase } from '@/lib/tickets/bundle'
 import { publicVisible } from '@/lib/tickets/visibility'
@@ -10,6 +11,8 @@ export const dynamic = 'force-dynamic'
 
 export async function POST(req: NextRequest) {
   try {
+    const limited = await rateLimited(req, 'POST /api/tickets/quote', 60, 60 * 1000)
+    if (limited) return limited
     const body = await req.json().catch(() => null) as {
       items?: { ticketTypeId?: unknown; quantity?: unknown }[]
     } | null

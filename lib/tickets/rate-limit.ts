@@ -34,7 +34,14 @@ export async function consumeRateLimit(input: {
   return { allowed: count <= limit, retryAt }
 }
 
+function firstIp(value: string | null): string {
+  return value?.split(',')[0]?.trim().slice(0, 80) ?? ''
+}
+
+/**
+ * Prefer the platform's real client IP. The left-most X-Forwarded-For value
+ * can be supplied by the caller, so it is only a fallback.
+ */
 export function clientIp(forwardedFor: string | null, realIp: string | null): string {
-  const forwarded = forwardedFor?.split(',')[0]?.trim()
-  return forwarded || realIp?.trim() || 'unknown'
+  return firstIp(realIp) || firstIp(forwardedFor) || 'unknown'
 }
