@@ -23,12 +23,12 @@ import { getPrisma } from '../../lib/tickets/db'
 import { newPublicNumber } from '../../lib/tickets/public-number'
 import { createTier, resetDb, serial } from './helpers'
 
-test('guestlist counts floor at ten and a table is six guests', () => {
+test('guestlist counts are exact and a table is six guests', () => {
   assert.equal(guestlistDisplayCount(0), '0')
   assert.equal(guestlistDisplayCount(9), '9')
   assert.equal(guestlistDisplayCount(10), '10+')
-  assert.equal(guestlistDisplayCount(19), '10+')
-  assert.equal(guestlistDisplayCount(589), '580+')
+  assert.equal(guestlistDisplayCount(19), '19+')
+  assert.equal(guestlistDisplayCount(589), '589+')
   assert.equal(guestlistDisplayCount(100), '100+')
   assert.equal(guestsOnTicket(false), 1)
   assert.equal(guestsOnTicket(true), TABLE_GUESTS)
@@ -95,7 +95,7 @@ test('opted-out fans and guests without a linked account stay out of the built l
     0,
   )
   assert.equal(list.count, 1 + 1 + 1 + 1 + TABLE_GUESTS + 1)
-  assert.equal(list.displayCount, '10+')
+  assert.equal(list.displayCount, '11+')
   assert.deepEqual(list.people.map((person) => person.name), ['Ada L.', 'Dee E.'])
   assert.equal(list.people[0].imageUrl, 'https://cdn.example.com/ada.jpg')
   assert.equal(list.people[1].imageUrl, null)
@@ -270,7 +270,7 @@ serial('count skips refunded, void, and cancelled tickets, and the public payloa
   const list = await loadPublicGuestlist(event.slug)
   assert.ok(list)
   assert.equal(list.count, 14)
-  assert.equal(list.displayCount, '10+')
+  assert.equal(list.displayCount, '14+')
   assert.deepEqual(list.people.map((person) => person.name), ['Ada L.', 'Dee E.', 'Hal H.', 'Ivy I.', 'Jo J.'])
   assert.equal(list.people.find((person) => person.name === 'Ada L.')?.imageUrl, 'https://cdn.example.com/ada.jpg')
   assert.equal(list.people.find((person) => person.name === 'Dee E.')?.imageUrl, null)
@@ -287,7 +287,7 @@ serial('count skips refunded, void, and cancelled tickets, and the public payloa
   const payload = await response.json() as { count: number; displayCount: string; people: { name: string; imageUrl: string | null }[] }
   assert.deepEqual(Object.keys(payload).sort(), ['count', 'displayCount', 'people'])
   assert.equal(payload.count, 14)
-  assert.equal(payload.displayCount, '10+')
+  assert.equal(payload.displayCount, '14+')
   assertNoSecrets(payload, secrets)
 
   await setShowOnGuestlist(ada.id, false)

@@ -13,13 +13,13 @@ const GOING_TICKETS = ['issued', 'checked_in'] as const
 const GOING_ORDERS = ['paid', 'partially_refunded'] as const
 
 /**
- * Under 10 is the exact number. 10 and up floors to the nearest 10 and adds '+'.
- * 589 becomes '580+'.
+ * Under 10 is the exact number. 10 and up is the exact number plus '+'.
+ * 589 becomes '589+'. Invalid or negative input becomes '0'.
  */
 export function guestlistDisplayCount(count: number): string {
   if (!Number.isInteger(count) || count < 0) return '0'
   if (count < 10) return String(count)
-  return `${Math.floor(count / 10) * 10}+`
+  return `${count}+`
 }
 
 /** One issued ticket is one guest. A VIP table ticket is six guests, same as the buyer fee. */
