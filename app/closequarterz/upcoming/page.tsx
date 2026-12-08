@@ -12,7 +12,7 @@ const RELEASES = [
     label: 'Episode 10',
     name: 'DJ Indiana Jones',
     type: 'DJ Session',
-    instagram: undefined,
+    instagram: 'https://www.instagram.com/onlyindianajones/',
   },
   {
     img: '/images/closequarterz/upcoming/davestateofmind.png',
