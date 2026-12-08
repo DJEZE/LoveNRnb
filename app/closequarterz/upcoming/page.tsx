@@ -40,14 +40,14 @@ const RELEASES = [
     label: 'Performing Live',
     name: 'Sunnyside',
     type: 'Artist Session',
-    instagram: undefined,
+    instagram: 'https://www.instagram.com/sunnyside.offcl/',
   },
   {
     img: '/images/closequarterz/upcoming/ep13-joel-andres.jpg',
     label: 'Episode 13',
     name: 'Joel Andres',
     type: 'DJ Session',
-    instagram: undefined,
+    instagram: 'https://www.instagram.com/joelandresss/',
   },
   {
     img: '/images/closequarterz/upcoming/ttbby.jpg',
