@@ -19,11 +19,11 @@ export function CQNav() {
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 border-b border-white/[0.06] bg-[#070707]/90 backdrop-blur-md">
-      <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-8">
+      <div className="max-w-7xl mx-auto px-4 h-20 flex items-center justify-between gap-8">
 
         {/* Logo */}
         <Link href="/closequarterz" className="flex-shrink-0">
-          <Image src="/images/cq-logo.png" alt="Close Quarterz" width={120} height={40} className="h-8 w-auto object-contain" />
+          <Image src="/images/cq-logo.png" alt="Close Quarterz" width={200} height={60} className="h-12 w-auto object-contain" />
         </Link>
 
         {/* Desktop nav */}
