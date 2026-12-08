@@ -672,6 +672,47 @@ model OpsCounter {
   @@map("ops_counters")
 }
 
+// ─── Close Quarterz ──────────────────────────────────────────────────────────
+
+enum CQCategory {
+  artist_session
+  dj_session
+}
+
+model CQVideo {
+  id              String      @id @default(cuid())
+  youtubeId       String      @unique @map("youtube_id")
+  title           String
+  description     String?     @db.Text
+  thumbnailUrl    String?     @map("thumbnail_url")
+  viewCount       Int?        @map("view_count")
+  likeCount       Int?        @map("like_count")
+  durationSecs    Int?        @map("duration_secs")
+  publishedAt     DateTime?   @map("published_at")
+  isShort         Boolean     @default(false) @map("is_short")
+
+  // Editorial — set by admin, never overwritten by sync
+  artistName      String?     @map("artist_name")
+  genre           String?
+  secondaryGenres String[]    @map("secondary_genres")
+  category        CQCategory?
+  instagramUrl    String?     @map("instagram_url")
+  isFeatured      Boolean     @default(false) @map("is_featured")
+  isPublished     Boolean     @default(false) @map("is_published")
+
+  // Auto-suggested from title/description
+  suggestedArtist   String?   @map("suggested_artist")
+  suggestedCategory CQCategory? @map("suggested_category")
+
+  lastSyncedAt    DateTime?   @map("last_synced_at")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  @@index([isPublished, category])
+  @@index([viewCount])
+  @@map("cq_videos")
+}
+
 model ScannerToken {
   id                   String     @id @default(cuid())
   token                String     @unique

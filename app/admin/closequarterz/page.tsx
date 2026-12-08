@@ -1,0 +1,305 @@
+'use client'
+
+import { useEffect, useState, useCallback } from 'react'
+import type { CQCategory } from '@prisma/client'
+
+type Video = {
+  id: string
+  youtubeId: string
+  title: string
+  thumbnailUrl: string | null
+  viewCount: number | null
+  durationSecs: number | null
+  publishedAt: string | null
+  isPublished: boolean
+  isFeatured: boolean
+  isShort: boolean
+  category: CQCategory | null
+  artistName: string | null
+  genre: string | null
+  secondaryGenres: string[]
+  instagramUrl: string | null
+  suggestedArtist: string | null
+  suggestedCategory: CQCategory | null
+  lastSyncedAt: string | null
+}
+
+function fmtViews(n: number | null) {
+  if (!n) return '—'
+  if (n >= 1000) return `${(n / 1000).toFixed(1)}k`
+  return String(n)
+}
+
+function fmtDuration(secs: number | null) {
+  if (!secs) return '—'
+  const m = Math.floor(secs / 60)
+  const s = secs % 60
+  return `${m}:${String(s).padStart(2, '0')}`
+}
+
+export default function AdminCloseQuarterzPage() {
+  const [videos, setVideos] = useState<Video[]>([])
+  const [filter, setFilter] = useState<'all' | 'needs_review' | 'published'>('needs_review')
+  const [syncing, setSyncing] = useState(false)
+  const [syncResult, setSyncResult] = useState<string | null>(null)
+  const [editing, setEditing] = useState<Video | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  const load = useCallback(async () => {
+    const res = await fetch(`/api/admin/closequarterz/videos?filter=${filter}`)
+    const data = await res.json()
+    setVideos(data.videos ?? [])
+  }, [filter])
+
+  useEffect(() => { load() }, [load])
+
+  async function handleSync() {
+    setSyncing(true)
+    setSyncResult(null)
+    try {
+      const res = await fetch('/api/admin/closequarterz/sync', { method: 'POST' })
+      const data = await res.json()
+      if (data.ok) {
+        setSyncResult(`✓ Imported ${data.imported} new · Updated ${data.updated} · ${data.errors?.length ?? 0} errors`)
+        await load()
+      } else {
+        setSyncResult(`Error: ${data.error}`)
+      }
+    } finally {
+      setSyncing(false)
+    }
+  }
+
+  async function handleSave() {
+    if (!editing) return
+    setSaving(true)
+    try {
+      await fetch(`/api/admin/closequarterz/videos/${editing.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          artistName: editing.artistName || null,
+          genre: editing.genre || null,
+          secondaryGenres: editing.secondaryGenres,
+          category: editing.category,
+          instagramUrl: editing.instagramUrl || null,
+          isFeatured: editing.isFeatured,
+          isPublished: editing.isPublished,
+          isShort: editing.isShort,
+        }),
+      })
+      setEditing(null)
+      await load()
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const GENRES = ['R&B', 'Hip-Hop', 'Afrobeats', 'Soul', 'Electronic', 'Jazz', 'Dancehall', 'Pop', 'Rock', 'Other']
+
+  return (
+    <div className="p-6 max-w-7xl mx-auto">
+      {/* Header */}
+      <div className="flex items-center justify-between mb-6 gap-4 flex-wrap">
+        <div>
+          <h1 className="text-2xl font-bold">Close Quarterz</h1>
+          <p className="text-sm text-gray-500 mt-1">Manage videos from @closequarterz1</p>
+        </div>
+        <div className="flex items-center gap-3">
+          {syncResult && <span className="text-sm text-gray-600">{syncResult}</span>}
+          <button
+            onClick={handleSync}
+            disabled={syncing}
+            className="px-4 py-2 bg-black text-white text-sm font-medium rounded hover:bg-gray-800 disabled:opacity-50"
+          >
+            {syncing ? 'Syncing…' : '↻ Sync YouTube'}
+          </button>
+        </div>
+      </div>
+
+      {/* Filter tabs */}
+      <div className="flex gap-1 mb-6 border-b border-gray-200">
+        {(['needs_review', 'published', 'all'] as const).map(f => (
+          <button
+            key={f}
+            onClick={() => setFilter(f)}
+            className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
+              filter === f ? 'border-black text-black' : 'border-transparent text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            {f === 'needs_review' ? 'Needs Review' : f === 'published' ? 'Published' : 'All'}
+          </button>
+        ))}
+        <span className="ml-auto text-sm text-gray-400 py-2">{videos.length} videos</span>
+      </div>
+
+      {/* Video table */}
+      <div className="space-y-2">
+        {videos.length === 0 && (
+          <p className="text-sm text-gray-400 py-8 text-center">
+            {filter === 'needs_review' ? 'No videos pending review. Run a sync to import from YouTube.' : 'No videos.'}
+          </p>
+        )}
+        {videos.map(v => (
+          <div key={v.id} className="flex items-center gap-4 border border-gray-100 rounded-lg p-3 hover:bg-gray-50">
+            {/* Thumbnail */}
+            {v.thumbnailUrl ? (
+              <img src={v.thumbnailUrl} alt="" className="w-24 h-14 object-cover rounded flex-shrink-0" />
+            ) : (
+              <div className="w-24 h-14 bg-gray-100 rounded flex-shrink-0" />
+            )}
+
+            {/* Info */}
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium truncate">{v.title}</p>
+              <div className="flex items-center gap-3 mt-1 flex-wrap">
+                <span className="text-xs text-gray-400">{fmtViews(v.viewCount)} views</span>
+                <span className="text-xs text-gray-400">{fmtDuration(v.durationSecs)}</span>
+                {v.artistName && <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded">{v.artistName}</span>}
+                {v.category && <span className="text-xs bg-purple-50 text-purple-700 px-2 py-0.5 rounded">{v.category === 'artist_session' ? 'Artist Session' : 'DJ Session'}</span>}
+                {v.genre && <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded">{v.genre}</span>}
+                {!v.artistName && v.suggestedArtist && (
+                  <span className="text-xs text-orange-500">Suggested: {v.suggestedArtist}</span>
+                )}
+                {v.isShort && <span className="text-xs bg-yellow-50 text-yellow-700 px-2 py-0.5 rounded">Short</span>}
+                {v.isPublished && <span className="text-xs bg-green-50 text-green-700 px-2 py-0.5 rounded">Published</span>}
+                {v.isFeatured && <span className="text-xs bg-orange-50 text-orange-700 px-2 py-0.5 rounded">Featured</span>}
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <a
+                href={`https://youtube.com/watch?v=${v.youtubeId}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-gray-400 hover:text-gray-700"
+              >
+                ▶ YT
+              </a>
+              <button
+                onClick={() => setEditing({ ...v })}
+                className="px-3 py-1 text-xs border border-gray-200 rounded hover:border-gray-400"
+              >
+                Edit
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Edit modal */}
+      {editing && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={() => setEditing(null)}>
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-lg p-6" onClick={e => e.stopPropagation()}>
+            <h2 className="font-semibold mb-1 text-sm truncate">{editing.title}</h2>
+            <p className="text-xs text-gray-400 mb-5">{fmtViews(editing.viewCount)} views · {fmtDuration(editing.durationSecs)}</p>
+
+            <div className="space-y-4">
+              {/* Artist name */}
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">
+                  Artist / DJ Name
+                  {editing.suggestedArtist && !editing.artistName && (
+                    <button
+                      onClick={() => setEditing(e => e ? { ...e, artistName: e.suggestedArtist } : e)}
+                      className="ml-2 text-blue-500 hover:underline"
+                    >
+                      Use suggested: {editing.suggestedArtist}
+                    </button>
+                  )}
+                </label>
+                <input
+                  type="text"
+                  value={editing.artistName ?? ''}
+                  onChange={e => setEditing(v => v ? { ...v, artistName: e.target.value } : v)}
+                  className="w-full border border-gray-200 rounded px-3 py-2 text-sm"
+                  placeholder="Artist or DJ name"
+                />
+              </div>
+
+              {/* Category */}
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Category</label>
+                <div className="flex gap-2">
+                  {(['artist_session', 'dj_session'] as CQCategory[]).map(c => (
+                    <label key={c} className="flex-1 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="category"
+                        value={c}
+                        checked={editing.category === c}
+                        onChange={() => setEditing(v => v ? { ...v, category: c } : v)}
+                        className="sr-only peer"
+                      />
+                      <div className="border border-gray-200 peer-checked:border-black peer-checked:bg-black peer-checked:text-white rounded px-3 py-2 text-xs text-center transition-colors">
+                        {c === 'artist_session' ? 'Artist Session' : 'DJ Session'}
+                      </div>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Genre */}
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Primary Genre</label>
+                <select
+                  value={editing.genre ?? ''}
+                  onChange={e => setEditing(v => v ? { ...v, genre: e.target.value || null } : v)}
+                  className="w-full border border-gray-200 rounded px-3 py-2 text-sm"
+                >
+                  <option value="">Select genre</option>
+                  {GENRES.map(g => <option key={g} value={g}>{g}</option>)}
+                </select>
+              </div>
+
+              {/* Instagram */}
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Artist Instagram URL</label>
+                <input
+                  type="url"
+                  value={editing.instagramUrl ?? ''}
+                  onChange={e => setEditing(v => v ? { ...v, instagramUrl: e.target.value } : v)}
+                  className="w-full border border-gray-200 rounded px-3 py-2 text-sm"
+                  placeholder="https://instagram.com/..."
+                />
+              </div>
+
+              {/* Toggles */}
+              <div className="flex gap-6">
+                {([
+                  { key: 'isPublished', label: 'Published' },
+                  { key: 'isFeatured', label: 'Featured' },
+                  { key: 'isShort', label: 'Mark as Short (hide)' },
+                ] as { key: keyof Video; label: string }[]).map(({ key, label }) => (
+                  <label key={key} className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={!!editing[key]}
+                      onChange={e => setEditing(v => v ? { ...v, [key]: e.target.checked } : v)}
+                      className="rounded"
+                    />
+                    <span className="text-sm text-gray-700">{label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex gap-3 mt-6">
+              <button
+                onClick={handleSave}
+                disabled={saving}
+                className="flex-1 py-2 bg-black text-white text-sm font-medium rounded hover:bg-gray-800 disabled:opacity-50"
+              >
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+              <button onClick={() => setEditing(null)} className="px-4 py-2 border border-gray-200 text-sm rounded hover:bg-gray-50">
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
