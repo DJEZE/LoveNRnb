@@ -69,7 +69,7 @@ export default async function CloseQuarterzHome() {
     <main className="pt-16">
 
       {/* Hero */}
-      <section className="relative min-h-[60vh] flex flex-col items-center justify-center text-center px-4"
+      <section className="relative min-h-[40vh] flex flex-col items-center justify-center text-center px-4"
         style={{ background: 'radial-gradient(ellipse 70% 50% at 50% 60%, rgba(200,168,75,0.07) 0%, transparent 70%)' }}
       >
         <p className="font-body text-2xs uppercase tracking-[0.4em] text-cq mb-8">Houston, TX</p>
