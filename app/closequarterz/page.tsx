@@ -5,6 +5,14 @@ import { getTopVideos } from '@/lib/closequarterz/videos'
 
 export const dynamic = 'force-dynamic'
 
+// Static fallback until DB sync runs
+const STATIC_VIDEOS = [
+  { id: 's1', youtubeId: '_z1RATDQTcQ', title: null, thumbnailUrl: 'https://i.ytimg.com/vi/_z1RATDQTcQ/hqdefault.jpg', viewCount: null, artistName: null, genre: null, category: null },
+  { id: 's2', youtubeId: 'C4YvwDt94v4', title: null, thumbnailUrl: 'https://i.ytimg.com/vi/C4YvwDt94v4/hqdefault.jpg', viewCount: null, artistName: null, genre: null, category: null },
+  { id: 's3', youtubeId: 'oWMkukXqyug', title: null, thumbnailUrl: 'https://i.ytimg.com/vi/oWMkukXqyug/hqdefault.jpg', viewCount: null, artistName: null, genre: null, category: null },
+  { id: 's4', youtubeId: 'gDYLjnbiB4A', title: null, thumbnailUrl: 'https://i.ytimg.com/vi/gDYLjnbiB4A/hqdefault.jpg', viewCount: null, artistName: null, genre: null, category: null },
+]
+
 export const metadata: Metadata = {
   title: 'Close Quarterz — Up Close. Unfiltered. Unforgettable.',
   description: 'An in-person music experience blending live artists and DJs in Houston. Only a few will witness in person. A LoveNRnB property.',
@@ -16,13 +24,13 @@ function fmtViews(n: number | null) {
   return `${n} views`
 }
 
-function VideoCard({ video }: { video: { youtubeId: string; title: string; thumbnailUrl: string | null; viewCount: number | null; artistName: string | null; genre: string | null; category: string | null } }) {
+function VideoCard({ video }: { video: { youtubeId: string; title: string | null; thumbnailUrl: string | null; viewCount: number | null; artistName: string | null; genre: string | null; category: string | null } }) {
   const categoryLabel = video.category === 'dj_session' ? 'DJ Session' : 'Artist Session'
   return (
     <a href={`https://youtube.com/watch?v=${video.youtubeId}`} target="_blank" rel="noopener noreferrer" className="group block">
       <div className="aspect-video relative overflow-hidden mb-4 bg-white/[0.03]">
         {video.thumbnailUrl ? (
-          <img src={video.thumbnailUrl} alt={video.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+          <img src={video.thumbnailUrl} alt={video.title ?? 'Close Quarterz session'} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
         ) : (
           <div className="w-full h-full flex items-center justify-center">
             <div className="w-12 h-12 rounded-full border border-cq/30 flex items-center justify-center group-hover:border-cq transition-colors">
@@ -30,7 +38,6 @@ function VideoCard({ video }: { video: { youtubeId: string; title: string; thumb
             </div>
           </div>
         )}
-        {/* Overlay on hover */}
         <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
           <div className="w-12 h-12 rounded-full bg-cq/90 flex items-center justify-center">
             <svg className="w-4 h-4 text-black ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
@@ -41,18 +48,22 @@ function VideoCard({ video }: { video: { youtubeId: string; title: string; thumb
         </div>
       </div>
       {video.genre && <p className="font-body text-2xs uppercase tracking-[0.2em] text-cq mb-1">{video.genre}</p>}
-      <h3 className="font-display text-xl font-black uppercase leading-tight group-hover:text-cq transition-colors mb-1 line-clamp-2">
-        {video.artistName ?? video.title}
-      </h3>
-      {video.artistName && <p className="font-body text-xs text-white/30 truncate">{video.title}</p>}
+      {(video.artistName ?? video.title) && (
+        <h3 className="font-display text-xl font-black uppercase leading-tight group-hover:text-cq transition-colors mb-1 line-clamp-2">
+          {video.artistName ?? video.title}
+        </h3>
+      )}
+      {video.artistName && video.title && <p className="font-body text-xs text-white/30 truncate">{video.title}</p>}
       {fmtViews(video.viewCount) && <p className="font-body text-xs text-white/25 mt-1">{fmtViews(video.viewCount)}</p>}
     </a>
   )
 }
 
 export default async function CloseQuarterzHome() {
-  const topVideos = await getTopVideos(3)
-  const hasVideos = topVideos.length > 0
+  let dbVideos: Awaited<ReturnType<typeof getTopVideos>> = []
+  try { dbVideos = await getTopVideos(3) } catch { /* DB not yet migrated */ }
+  const topVideos = dbVideos.length > 0 ? dbVideos : STATIC_VIDEOS.slice(0, 3)
+  const hasVideos = true
 
   return (
     <main className="pt-16">
