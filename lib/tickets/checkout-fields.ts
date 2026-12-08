@@ -4,6 +4,7 @@ import {
   requireCheckoutGender,
   type CheckoutBuyer,
 } from './buyer'
+import { blockedEmailTldMessage } from './email-typo'
 
 /** Top to bottom on the live checkout step. Pay stays pinned under Total due. */
 export const CHECKOUT_SECTION_ORDER = [
@@ -49,6 +50,12 @@ export function isCheckoutPhone(value: string): boolean {
   return digits.length >= 10 && digits.length <= 15
 }
 
+function emailFieldError(email: string, required: boolean): string | undefined {
+  if (!email) return required ? 'Enter a valid email address.' : undefined
+  if (email.length > 200 || !EMAIL.test(email)) return 'Enter a valid email address.'
+  return blockedEmailTldMessage(email) ?? undefined
+}
+
 function nameErrors(firstName: string, lastName: string, errors: CheckoutFieldErrors) {
   if (!firstName || firstName.length > 60) errors.firstName = 'Enter a first name.'
   if (!lastName || lastName.length > 60) errors.lastName = 'Enter a last name.'
@@ -69,7 +76,8 @@ function contactFormatErrors(
 
   if (requireContact) {
     nameErrors(firstName, lastName, errors)
-    if (!email || email.length > 200 || !EMAIL.test(email)) errors.email = 'Enter a valid email address.'
+    const emailProblem = emailFieldError(email, true)
+    if (emailProblem) errors.email = emailProblem
     if (!phone) errors.phone = 'Enter a phone number.'
     else if (!isCheckoutPhone(phone)) errors.phone = 'Enter a valid phone number.'
   } else {
@@ -78,7 +86,8 @@ function contactFormatErrors(
     if (!errors.firstName && !errors.lastName && firstName && lastName && `${firstName} ${lastName}`.length > 120) {
       errors.firstName = 'That name is too long.'
     }
-    if (email && (email.length > 200 || !EMAIL.test(email))) errors.email = 'Enter a valid email address.'
+    const emailProblem = emailFieldError(email, false)
+    if (emailProblem) errors.email = emailProblem
     if (phone && !isCheckoutPhone(phone)) errors.phone = 'Enter a valid phone number.'
   }
   if (!requireCheckoutGender(input.gender).ok) errors.gender = GENDER_REQUIRED_ERROR

@@ -1,3 +1,5 @@
+import { blockedEmailTldMessage } from './email-typo'
+
 export const BUYER_GENDERS = ['FEMALE', 'MALE', 'NON_BINARY', 'PREFER_NOT_TO_SAY'] as const
 
 export type BuyerGender = (typeof BUYER_GENDERS)[number]
@@ -72,6 +74,8 @@ export function parsePublicCheckout(body: {
   if (!email || email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { ok: false, error: 'Enter a valid email address.' }
   }
+  const blockedEmail = blockedEmailTldMessage(email)
+  if (blockedEmail) return { ok: false, error: blockedEmail }
   if (!phone || phone.length > 40) return { ok: false, error: 'Enter a phone number.' }
   if (!gender.ok) return gender
   const name = `${firstName} ${lastName}`
