@@ -126,9 +126,8 @@ export function paymentAttemptKind(
 export const REDIRECT_PAYMENT_METHOD_IDS = ['cashapp', 'klarna', 'afterpay_clearpay', 'amazon_pay'] as const
 
 /**
- * Wallet sheets may collect a blank name, email, and phone. A value the buyer
- * already typed still has to be valid, and it wins over the sheet. Gender is
- * always required. confirmPayment and redirect methods require every field.
+ * Apple Pay, Google Pay, card, and redirect methods all need a name, email,
+ * phone, and gender from the form. The wallet sheet is not asked for contact.
  */
 export function paymentContactGate(
   input: CheckoutContactInput,
@@ -136,15 +135,12 @@ export function paymentContactGate(
 ):
   | { ok: true; buyer: CheckoutBuyer | null }
   | { ok: false; errors: CheckoutFieldErrors; field: CheckoutField } {
-  const errors = contactFormatErrors(input, attempt === 'confirm')
+  const errors = contactFormatErrors(input, attempt === 'wallet' || attempt === 'confirm')
   const field = firstCheckoutField(errors)
   if (field) return { ok: false, errors, field }
   const parsed = parsePublicCheckout(input)
-  if (attempt === 'confirm') {
-    if (!parsed.ok) return { ok: false, errors: { firstName: parsed.error }, field: 'firstName' }
-    return { ok: true, buyer: parsed.buyer }
-  }
-  return { ok: true, buyer: parsed.ok ? parsed.buyer : null }
+  if (!parsed.ok) return { ok: false, errors: { firstName: parsed.error }, field: 'firstName' }
+  return { ok: true, buyer: parsed.buyer }
 }
 
 /** Sent with confirmPayment so a redirect still carries the buyer we already checked. */
