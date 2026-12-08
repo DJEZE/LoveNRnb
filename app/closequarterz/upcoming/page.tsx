@@ -19,7 +19,7 @@ const RELEASES = [
     label: 'Performing Live',
     name: 'DaveStateOfMind',
     type: 'Artist Session',
-    instagram: undefined,
+    instagram: 'https://www.instagram.com/davestateofmind/',
   },
   {
     img: '/images/closequarterz/upcoming/ep11-early-morning-dj.png',
