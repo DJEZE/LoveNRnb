@@ -7,18 +7,19 @@
 
 /**
  * The Payment Request sheet is what Apple Pay and Google Pay open today.
- * requestPayerName is the name flag. Express Checkout has no separate name
- * flag; billingAddressRequired stays off so the sheet does not ask for an address.
+ * Tickets are digital. Name, email, and phone come from the checkout form.
+ * Asking the sheet for an email or phone makes Apple Pay require a shipping contact.
+ * Shipping and billing address stay off.
  */
 export const WALLET_PAYER_REQUEST = {
-  requestPayerName: true,
-  requestPayerEmail: true,
-  requestPayerPhone: true,
+  requestPayerName: false,
+  requestPayerEmail: false,
+  requestPayerPhone: false,
 } as const
 
 const EXPRESS_BASE = {
-  emailRequired: true,
-  phoneNumberRequired: true,
+  emailRequired: false,
+  phoneNumberRequired: false,
   buttonHeight: 48,
   buttonTheme: { applePay: 'white' as const, googlePay: 'white' as const },
   buttonType: { applePay: 'buy' as const, googlePay: 'buy' as const },

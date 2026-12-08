@@ -201,15 +201,35 @@ test('webhook billing details fill a buyer when metadata does not, and metadata 
 
   const metadata = checkoutBuyerMetadata(fromMetadata)
   assert.equal(metadata.buyer_email, 'ada@example.com')
-  assert.equal(WALLET_PAYER_REQUEST.requestPayerName, true)
-  assert.equal(WALLET_PAYER_REQUEST.requestPayerEmail, true)
-  assert.equal(WALLET_PAYER_REQUEST.requestPayerPhone, true)
+  assert.equal(WALLET_PAYER_REQUEST.requestPayerName, false)
+  assert.equal(WALLET_PAYER_REQUEST.requestPayerEmail, false)
+  assert.equal(WALLET_PAYER_REQUEST.requestPayerPhone, false)
+  assert.equal('requestShipping' in WALLET_PAYER_REQUEST, false)
 })
 
-test('Apple Pay is asked for an email and a phone number', () => {
+test('the wallet sheet is not asked for a contact, and the form supplies the buyer', () => {
   const options = expressCheckoutOptions(IPHONE)
-  assert.equal(options.emailRequired, true)
-  assert.equal(options.phoneNumberRequired, true)
+  assert.equal(options.emailRequired, false)
+  assert.equal(options.phoneNumberRequired, false)
+  assert.equal('shippingAddressRequired' in options, false)
+  assert.equal('billingAddressRequired' in options, false)
+
+  const checkout = readFileSync(new URL('../../components/event/EmbeddedCheckout.tsx', import.meta.url), 'utf8')
+  assert.equal(checkout.includes('payerEmail'), false)
+  assert.equal(checkout.includes('payerPhone'), false)
+  assert.equal(checkout.includes('payerName'), false)
+  const pay = checkout.slice(checkout.indexOf('function onPay'))
+  const gateAt = pay.indexOf('paymentContactGate')
+  const showAt = pay.indexOf('walletRequest.current.show()')
+  assert.ok(gateAt >= 0 && showAt > gateAt)
+
+  const fulfill = readFileSync(new URL('../../lib/tickets/fulfill.ts', import.meta.url), 'utf8')
+  const events = readFileSync(new URL('../../lib/tickets/stripe-events.ts', import.meta.url), 'utf8')
+  assert.equal(fulfill.includes('payerEmail'), false)
+  assert.equal(fulfill.includes('payerPhone'), false)
+  assert.equal(events.includes('payerEmail'), false)
+  assert.equal(events.includes('payerPhone'), false)
+  assert.match(fulfill, /session\.metadata/)
 })
 
 test('confirmPayment and redirect methods wait for name, email, phone, and gender', () => {
@@ -299,18 +319,28 @@ test('confirmPayment and redirect methods wait for name, email, phone, and gende
   assert.equal(checkout.includes("payMode !== 'wallet'"), false)
 })
 
-test('a wallet can collect blank contact fields, and a typed field still has to be valid', () => {
+test('a wallet uses the form for name, email, and phone, and a typed field still has to be valid', () => {
   const blank = paymentContactGate(
     { firstName: '', lastName: '', email: '', phone: '', gender: 'MALE' },
     'wallet',
   )
-  assert.equal(blank.ok, true)
-  if (blank.ok) assert.equal(blank.buyer, null)
+  assert.equal(blank.ok, false)
+  if (!blank.ok) {
+    assert.equal(blank.field, 'firstName')
+    assert.equal(blank.errors.firstName, 'Enter a first name.')
+    assert.equal(blank.errors.lastName, 'Enter a last name.')
+    assert.equal(blank.errors.email, 'Enter a valid email address.')
+    assert.equal(blank.errors.phone, 'Enter a phone number.')
+    assert.equal(blank.errors.gender, undefined)
+  }
 
-  const missingGender = paymentContactGate(
-    { firstName: '', lastName: '', email: '', phone: '', gender: '' },
-    'wallet',
-  )
+  const missingGender = paymentContactGate({
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    email: 'ada@example.com',
+    phone: '7135550100',
+    gender: '',
+  }, 'wallet')
   assert.equal(missingGender.ok, false)
   if (!missingGender.ok) {
     assert.equal(missingGender.field, 'gender')
@@ -320,13 +350,16 @@ test('a wallet can collect blank contact fields, and a typed field still has to 
 
   const typedEmail = paymentContactGate({
     firstName: 'Ada',
-    lastName: '',
+    lastName: 'Lovelace',
     email: 'ada@',
-    phone: '',
+    phone: '7135550100',
     gender: 'FEMALE',
   }, 'wallet')
   assert.equal(typedEmail.ok, false)
-  if (!typedEmail.ok) assert.equal(typedEmail.field, 'email')
+  if (!typedEmail.ok) {
+    assert.equal(typedEmail.field, 'email')
+    assert.equal(typedEmail.errors.email, 'Enter a valid email address.')
+  }
 
   const typed = paymentContactGate({
     firstName: 'Ada',
