@@ -26,7 +26,7 @@ const RELEASES = [
     label: 'Episode 11',
     name: 'The Early Morning DJ',
     type: 'DJ Session',
-    instagram: undefined,
+    instagram: 'https://www.instagram.com/adrianmarxis/',
   },
   {
     img: '/images/closequarterz/upcoming/ep12-dj-danny.jpg',
