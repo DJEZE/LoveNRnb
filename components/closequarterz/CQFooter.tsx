@@ -40,7 +40,7 @@ export function CQFooter() {
             <p className="font-body text-2xs uppercase tracking-[0.2em] text-white/30 mb-5">Connect</p>
             <ul className="space-y-3">
               {[
-                { href: '/closequarterz/submit', label: 'Submit Your Music' },
+
                 { href: '/closequarterz/partnerships', label: 'Partnerships' },
                 { href: '/closequarterz/about', label: 'About' },
                 { href: '/', label: 'LoveNRnB' },

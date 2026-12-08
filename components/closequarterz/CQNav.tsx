@@ -11,7 +11,6 @@ const LINKS = [
   { href: '/closequarterz/artists', label: 'Artists' },
   { href: '/closequarterz/discover', label: 'Discover' },
   { href: '/closequarterz/upcoming', label: 'Upcoming' },
-  { href: '/closequarterz/submit', label: 'Submit' },
 ]
 
 export function CQNav() {

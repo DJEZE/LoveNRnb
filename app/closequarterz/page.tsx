@@ -128,12 +128,6 @@ export default function CloseQuarterzHome() {
             >
               Discover Artists
             </Link>
-            <Link
-              href="/closequarterz/submit"
-              className="inline-flex items-center justify-center h-12 px-8 font-body text-sm uppercase tracking-[0.15em] text-white border border-white/20 hover:border-cq/40 hover:text-cq transition-colors"
-            >
-              Submit Your Music
-            </Link>
           </div>
         </div>
 
