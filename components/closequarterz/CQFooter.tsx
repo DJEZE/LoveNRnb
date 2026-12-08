@@ -20,7 +20,7 @@ export function CQFooter() {
             <p className="font-body text-2xs uppercase tracking-[0.2em] text-white/30 mb-5">Navigate</p>
             <ul className="space-y-3">
               {[
-                { href: '/closequarterz/sessions', label: 'Live Sessions' },
+                { href: '/closequarterz/sessions', label: 'Artist Sessions' },
                 { href: '/closequarterz/dj-sets', label: 'DJ Sets' },
                 { href: '/closequarterz/artists', label: 'Artists' },
                 { href: '/closequarterz/discover', label: 'Discover' },

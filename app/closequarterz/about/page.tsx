@@ -36,7 +36,7 @@ export default function AboutPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
             {[
               { label: 'Location', value: 'Houston, TX' },
-              { label: 'Format', value: 'Live artists + DJs' },
+              { label: 'Format', value: 'Artist + DJ sessions' },
               { label: 'Parent', value: 'LoveNRnB' },
             ].map(({ label, value }) => (
               <div key={label}>

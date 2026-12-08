@@ -2,8 +2,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 
 export const metadata: Metadata = {
-  title: 'DJ Sets',
-  description: 'Full-length DJ mixes from Close Quarterz. R&B, Hip-Hop, Afrobeats, and more.',
+  title: 'DJ Sessions',
+  description: 'DJ sessions from Close Quarterz in Houston. R&B, Hip-Hop, Afrobeats, and more.',
 }
 
 const DJ_SETS = [
@@ -16,10 +16,10 @@ export default function DJSetsPage() {
       <section className="max-w-7xl mx-auto px-4 pt-20 pb-8">
         <p className="font-body text-2xs uppercase tracking-[0.3em] text-cq mb-4">Close Quarterz</p>
         <h1 className="font-display text-5xl md:text-7xl font-black uppercase leading-none mb-4">
-          DJ Sets
+          DJ Sessions
         </h1>
         <p className="font-body text-base text-white/40 max-w-lg">
-          Full-length mixes from the DJs shaping the culture.
+          DJs in the room. Up close, unfiltered, unforgettable.
         </p>
       </section>
 

@@ -6,8 +6,8 @@ import { usePathname } from 'next/navigation'
 import { useState } from 'react'
 
 const LINKS = [
-  { href: '/closequarterz/sessions', label: 'Live Sessions' },
-  { href: '/closequarterz/dj-sets', label: 'DJ Sets' },
+  { href: '/closequarterz/sessions', label: 'Artist Sessions' },
+  { href: '/closequarterz/dj-sets', label: 'DJ Sessions' },
   { href: '/closequarterz/artists', label: 'Artists' },
   { href: '/closequarterz/discover', label: 'Discover' },
   { href: '/closequarterz/upcoming', label: 'Upcoming' },

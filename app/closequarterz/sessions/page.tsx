@@ -2,8 +2,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 
 export const metadata: Metadata = {
-  title: 'Live Sessions',
-  description: 'Recorded artist performances from Close Quarterz. Intimate live sessions with independent artists.',
+  title: 'Artist Sessions',
+  description: 'Artist sessions from Close Quarterz. Intimate performances in Houston.',
 }
 
 const SESSIONS = [
@@ -18,10 +18,10 @@ export default function SessionsPage() {
       <section className="max-w-7xl mx-auto px-4 pt-20 pb-8">
         <p className="font-body text-2xs uppercase tracking-[0.3em] text-cq mb-4">Close Quarterz</p>
         <h1 className="font-display text-5xl md:text-7xl font-black uppercase leading-none mb-4">
-          Live Sessions
+          Artist Sessions
         </h1>
         <p className="font-body text-base text-white/40 max-w-lg">
-          Recorded artist performances. Up close, uncut, intimate.
+          In-person artist performances. Up close, unfiltered, unforgettable.
         </p>
       </section>
 

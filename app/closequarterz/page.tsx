@@ -8,9 +8,9 @@ export const metadata: Metadata = {
 }
 
 const FEATURED_SESSIONS = [
-  { slug: 'drips-live-session', artist: 'DRIPS', genres: 'Rock / R&B', type: 'Live Session', thumb: null },
-  { slug: 'carro-live-session', artist: 'CARRO', genres: 'Afrobeats', type: 'Live Session', thumb: null },
-  { slug: 'dj-foto-set', artist: 'DJ FOTO', genres: 'R&B / Hip-Hop', type: 'DJ Set', thumb: null },
+  { slug: 'drips-live-session', artist: 'DRIPS', genres: 'Rock / R&B', type: 'Artist Session', thumb: null },
+  { slug: 'carro-live-session', artist: 'CARRO', genres: 'Afrobeats', type: 'Artist Session', thumb: null },
+  { slug: 'dj-foto-set', artist: 'DJ FOTO', genres: 'R&B / Hip-Hop', type: 'DJ Session', thumb: null },
   { slug: 'aaron-page-session', artist: 'AARON PAGE', genres: 'R&B', type: 'Artist Session', thumb: null },
 ]
 
@@ -95,7 +95,7 @@ export default function CloseQuarterzHome() {
         <div className="flex items-end justify-between mb-12">
           <div>
             <p className="font-body text-2xs uppercase tracking-[0.3em] text-cq mb-3">Latest</p>
-            <h2 className="font-display text-4xl md:text-5xl font-black uppercase">Sessions</h2>
+            <h2 className="font-display text-4xl md:text-5xl font-black uppercase">Artist Sessions</h2>
           </div>
           <Link href="/closequarterz/sessions" className="font-body text-xs uppercase tracking-[0.15em] text-white/40 hover:text-cq transition-colors">
             View all →
