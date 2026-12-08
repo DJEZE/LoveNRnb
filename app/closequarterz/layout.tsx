@@ -4,7 +4,7 @@ import { CQFooter } from '@/components/closequarterz/CQFooter'
 
 export const metadata: Metadata = {
   title: { default: 'Close Quarterz', template: '%s — Close Quarterz' },
-  description: 'An intimate platform for artists, DJs and the culture. Live sessions, DJ sets, and artist discovery by LoveNRnB.',
+  description: 'Up close. Unfiltered. Unforgettable. An in-person music experience blending live artists and DJs in Houston. A LoveNRnB property.',
   openGraph: {
     siteName: 'Close Quarterz',
     images: [{ url: '/images/cq-og.jpg', width: 1200, height: 630 }],

@@ -3,7 +3,7 @@ import Link from 'next/link'
 
 export const metadata: Metadata = {
   title: 'About',
-  description: 'The Close Quarterz mission — an intimate music platform for artists, DJs and the culture.',
+  description: 'Up close. Unfiltered. Unforgettable. An in-person music experience blending live artists and DJs in Houston.',
 }
 
 export default function AboutPage() {
@@ -12,30 +12,31 @@ export default function AboutPage() {
       <section className="max-w-4xl mx-auto px-4 pt-20 pb-32">
         <p className="font-body text-2xs uppercase tracking-[0.3em] text-cq mb-8">The Mission</p>
 
-        <h1 className="font-display text-5xl md:text-7xl font-black uppercase leading-none mb-16">
-          Music.<br />Up Close.
+        <h1 className="font-display text-5xl md:text-7xl font-black uppercase leading-none mb-6">
+          Up Close.<br />Unfiltered.<br />Unforgettable.
         </h1>
+
+        <p className="font-body text-base text-white/40 italic mb-16">
+          Only a few will witness in person.
+        </p>
 
         <div className="space-y-8 max-w-2xl">
           <p className="font-body text-lg text-white/70 leading-relaxed">
-            Close Quarterz is an intimate digital music platform built for the artists, DJs and communities that don&apos;t always make the main stage — but deserve one.
+            Close Quarterz is an intimate, in-person music experience in Houston that blends live artists and DJs in the same room — up close, unfiltered, and unlike anything else.
           </p>
           <p className="font-body text-base text-white/50 leading-relaxed">
-            We record live sessions, DJ sets and artist showcases in stripped-back settings that put the talent at the center. No crowd noise. No production smoke. Just music, up close.
+            No festival crowds. No massive venues. Just a carefully curated room of people who actually care about the music, witnessing something they won&apos;t be able to fully explain to the people who weren&apos;t there.
           </p>
           <p className="font-body text-base text-white/50 leading-relaxed">
-            Our content lives on YouTube and here on the platform, available to everyone. We believe the best music discovery happens when you remove the barriers and let the art speak.
-          </p>
-          <p className="font-body text-base text-white/50 leading-relaxed">
-            Close Quarterz is also an artist pipeline. The talent we feature here becomes the talent on stage at LoveNRnB Live, SXSW, and the festival. If your music is built for the culture, we want to know about it.
+            Close Quarterz is also how we discover and develop the next generation of talent before they hit the main stage at LoveNRnB Live, SXSW, or the festival.
           </p>
         </div>
 
         <div className="mt-16 pt-12 border-t border-white/[0.06]">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
             {[
-              { label: 'Platform', value: 'Digital-first' },
-              { label: 'Format', value: 'Live sessions + DJ sets' },
+              { label: 'Location', value: 'Houston, TX' },
+              { label: 'Format', value: 'Live artists + DJs' },
               { label: 'Parent', value: 'LoveNRnB' },
             ].map(({ label, value }) => (
               <div key={label}>

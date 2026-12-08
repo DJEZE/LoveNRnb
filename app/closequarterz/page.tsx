@@ -3,8 +3,8 @@ import Image from 'next/image'
 import Link from 'next/link'
 
 export const metadata: Metadata = {
-  title: 'Close Quarterz — Music. Up Close.',
-  description: 'An intimate platform for artists, DJs and the culture. Live sessions, DJ sets, and music discovery by LoveNRnB.',
+  title: 'Close Quarterz — Up Close. Unfiltered. Unforgettable.',
+  description: 'An in-person music experience blending live artists and DJs in Houston. Only a few will witness in person. A LoveNRnB property.',
 }
 
 const FEATURED_SESSIONS = [
@@ -65,11 +65,12 @@ export default function CloseQuarterzHome() {
         </div>
 
         {/* Tagline */}
-        <p className="font-body text-lg md:text-xl text-white/60 mb-4 max-w-md leading-relaxed">
-          Music. Up Close.
+        <p className="font-body text-lg md:text-xl text-white/70 mb-4 max-w-lg leading-relaxed italic">
+          Up close. Unfiltered. Unforgettable.
         </p>
-        <p className="font-body text-sm text-white/35 mb-12 max-w-sm leading-relaxed">
-          An intimate platform for artists, DJs and the culture.
+        <p className="font-body text-sm text-white/40 mb-12 max-w-sm leading-relaxed text-center">
+          An in-person music experience blending live artists and DJs in Houston.<br />
+          Only a few will witness in person.
         </p>
 
         {/* CTA */}

@@ -11,7 +11,7 @@ export function CQFooter() {
           <div>
             <Image src="/images/cq-logo.png" alt="Close Quarterz" width={120} height={40} className="h-8 w-auto object-contain mb-4" />
             <p className="font-body text-sm text-white/40 leading-relaxed max-w-xs">
-              Music up close. An intimate platform for independent artists, DJs and the culture.
+              Up close. Unfiltered. Unforgettable. An in-person music experience in Houston.
             </p>
           </div>
 
