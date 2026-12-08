@@ -145,7 +145,7 @@ export default async function CloseQuarterzHome() {
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          {['R&B', 'Hip-Hop', 'Afrobeats', 'Soul', 'Electronic', 'Jazz'].map(genre => (
+          {['R&B', 'Hip-Hop', 'Afrobeats', 'Soul', 'Jazz'].map(genre => (
             <Link
               key={genre}
               href={`/closequarterz/discover?genre=${encodeURIComponent(genre)}`}

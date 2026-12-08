@@ -12,7 +12,6 @@ const GENRES = [
   { label: 'Afrobeats', count: 1 },
   { label: 'Rock', count: 1 },
   { label: 'Soul', count: 0 },
-  { label: 'Electronic', count: 0 },
   { label: 'Jazz', count: 0 },
   { label: 'Dancehall', count: 0 },
 ]
