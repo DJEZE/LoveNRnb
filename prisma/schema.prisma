@@ -672,6 +672,96 @@ model OpsCounter {
   @@map("ops_counters")
 }
 
+// ─── Close Quarterz ──────────────────────────────────────────────────────────
+
+enum CQSessionType {
+  live_session
+  dj_set
+  artist_session
+  interview
+}
+
+enum CQSessionStatus {
+  draft
+  published
+  upcoming
+  archived
+}
+
+enum CQSubmissionStatus {
+  pending
+  reviewing
+  accepted
+  rejected
+}
+
+model CQArtist {
+  id           String      @id @default(cuid())
+  slug         String      @unique
+  name         String
+  genres       String[]
+  bio          String?     @db.Text
+  photoUrl     String?     @map("photo_url")
+  instagramUrl String?     @map("instagram_url")
+  spotifyUrl   String?     @map("spotify_url")
+  appleUrl     String?     @map("apple_url")
+  youtubeUrl   String?     @map("youtube_url")
+  city         String?
+  isActive     Boolean     @default(true) @map("is_active")
+  isFeatured   Boolean     @default(false) @map("is_featured")
+  sortOrder    Int         @default(0) @map("sort_order")
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+  sessions     CQSession[]
+
+  @@map("cq_artists")
+}
+
+model CQSession {
+  id           String          @id @default(cuid())
+  slug         String          @unique
+  title        String
+  type         CQSessionType
+  status       CQSessionStatus @default(draft)
+  artistId     String?         @map("artist_id")
+  artist       CQArtist?       @relation(fields: [artistId], references: [id])
+  genres       String[]
+  youtubeId    String?         @map("youtube_id")
+  thumbnailUrl String?         @map("thumbnail_url")
+  description  String?         @db.Text
+  durationSecs Int?            @map("duration_secs")
+  recordedAt   DateTime?       @map("recorded_at")
+  isFeatured   Boolean         @default(false) @map("is_featured")
+  sortOrder    Int             @default(0) @map("sort_order")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+
+  @@index([status, type])
+  @@index([artistId])
+  @@map("cq_sessions")
+}
+
+model CQSubmission {
+  id           String              @id @default(cuid())
+  name         String
+  email        String
+  type         String
+  genres       String[]
+  city         String?
+  instagramUrl String?             @map("instagram_url")
+  youtubeUrl   String?             @map("youtube_url")
+  spotifyUrl   String?             @map("spotify_url")
+  bio          String?             @db.Text
+  message      String?             @db.Text
+  status       CQSubmissionStatus  @default(pending)
+  reviewedAt   DateTime?           @map("reviewed_at")
+  reviewedBy   String?             @map("reviewed_by")
+  createdAt    DateTime            @default(now()) @map("created_at")
+
+  @@index([status, createdAt])
+  @@map("cq_submissions")
+}
+
 model ScannerToken {
   id                   String     @id @default(cuid())
   token                String     @unique
