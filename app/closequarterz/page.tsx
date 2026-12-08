@@ -157,12 +157,7 @@ export default async function CloseQuarterzHome() {
         </div>
       </section>
 
-      {/* Property badge */}
-      <section className="border-t border-white/[0.06] py-12 text-center">
-        <p className="font-body text-xs uppercase tracking-[0.3em] text-white/20">
-          A{' '}<Link href="/" className="text-white/30 hover:text-white/50 transition-colors">LoveNRnB</Link>{' '}property
-        </p>
-      </section>
+      {/* Gallery placeholder — photos drop here */}
 
     </main>
   )
