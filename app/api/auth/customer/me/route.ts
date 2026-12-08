@@ -40,6 +40,7 @@ export async function GET() {
         marketingKnown: account.marketingKnown,
         hasSavedCustomer: account.hasSavedCustomer,
         showOnGuestlist: account.showOnGuestlist,
+        imageUrl: account.imageUrl,
       },
     })
   } catch {
@@ -147,23 +148,32 @@ async function accountFlags(clerkUserId: string): Promise<{
   marketingKnown: boolean
   hasSavedCustomer: boolean
   showOnGuestlist: boolean
+  imageUrl: string | null
 }> {
   try {
     const account = await getPrisma().customer.findUnique({
       where: { clerkUserId },
-      select: { marketingEmail: true, marketingSms: true, stripeCustomerId: true, deletedAt: true, showOnGuestlist: true },
+      select: {
+        marketingEmail: true,
+        marketingSms: true,
+        stripeCustomerId: true,
+        deletedAt: true,
+        showOnGuestlist: true,
+        imageUrl: true,
+      },
     })
     if (account?.deletedAt) {
-      return { marketingEmail: false, marketingSms: false, marketingKnown: true, hasSavedCustomer: false, showOnGuestlist: false }
+      return { marketingEmail: false, marketingSms: false, marketingKnown: true, hasSavedCustomer: false, showOnGuestlist: false, imageUrl: null }
     }
     // Account creation opts both channels in. Show that until a row exists so a profile save does not opt them out.
-    if (!account) return { marketingEmail: true, marketingSms: true, marketingKnown: true, hasSavedCustomer: false, showOnGuestlist: true }
+    if (!account) return { marketingEmail: true, marketingSms: true, marketingKnown: true, hasSavedCustomer: false, showOnGuestlist: true, imageUrl: null }
     return {
       marketingEmail: account.marketingEmail,
       marketingSms: account.marketingSms,
       marketingKnown: true,
       hasSavedCustomer: Boolean(account.stripeCustomerId),
       showOnGuestlist: account.showOnGuestlist,
+      imageUrl: account.imageUrl,
     }
   } catch (error) {
     console.error(JSON.stringify({
@@ -171,6 +181,6 @@ async function accountFlags(clerkUserId: string): Promise<{
       msg: 'customer_account_unavailable',
       error: error instanceof Error ? error.message : 'account lookup failed',
     }))
-    return { marketingEmail: true, marketingSms: true, marketingKnown: false, hasSavedCustomer: false, showOnGuestlist: true }
+    return { marketingEmail: true, marketingSms: true, marketingKnown: false, hasSavedCustomer: false, showOnGuestlist: true, imageUrl: null }
   }
 }

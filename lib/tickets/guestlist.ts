@@ -1,4 +1,4 @@
-import { unstable_cache } from 'next/cache'
+import { revalidatePath, revalidateTag, unstable_cache } from 'next/cache'
 import { TABLE_GUESTS } from './bundle'
 import { GUESTLIST_PAGE, type GuestlistPerson, type PublicGuestlist } from './guestlist-view'
 import { usableExternalUrl } from './posh'
@@ -166,16 +166,64 @@ export async function loadPublicGuestlist(slug: string, offset = 0): Promise<Pub
   return buildGuestlist(tickets, fans, offset)
 }
 
+const GUESTLIST_CACHE_TAG = 'event-guestlist'
+
 const cachedFirstPage = unstable_cache(
   (slug: string) => loadPublicGuestlist(slug, 0),
-  ['event-guestlist'],
-  { revalidate: 30 },
+  [GUESTLIST_CACHE_TAG],
+  { revalidate: 30, tags: [GUESTLIST_CACHE_TAG] },
 )
 
 /** First page, cached with the public event page. Later pages are read fresh. */
 export function getPublicGuestlist(slug: string, offset = 0): Promise<PublicGuestlist | null> {
   if (offset > 0) return loadPublicGuestlist(slug, offset)
   return cachedFirstPage(slug)
+}
+
+/** Events where this fan still holds a going ticket, so a photo change can refresh those pages. */
+export async function guestlistSlugsForCustomer(customerId: string, clerkUserId: string | null): Promise<string[]> {
+  const tickets = await getPrisma().ticket.findMany({
+    where: {
+      status: { in: [...GOING_TICKETS] },
+      order: {
+        status: { in: [...GOING_ORDERS] },
+        OR: [
+          { customerId },
+          ...(clerkUserId ? [{ clerkUserId }] : []),
+        ],
+      },
+    },
+    select: { event: { select: { slug: true } } },
+  })
+  return [...new Set(tickets.map((ticket) => ticket.event.slug))]
+}
+
+/** Drop the short guestlist cache and the pages for these events. Safe to call outside a request. */
+export function bustGuestlistCache(slugs: readonly string[]): void {
+  const paths = [...new Set(slugs.filter(Boolean))]
+  if (paths.length === 0) return
+  try {
+    revalidateTag(GUESTLIST_CACHE_TAG)
+  } catch (error) {
+    logCacheBust(error)
+  }
+  for (const slug of paths) {
+    try {
+      revalidatePath(`/e/${slug}`)
+      revalidatePath(`/api/events/${slug}/guestlist`)
+    } catch (error) {
+      logCacheBust(error)
+    }
+  }
+}
+
+function logCacheBust(error: unknown) {
+  if (!process.env.NEXT_RUNTIME) return
+  console.error(JSON.stringify({
+    level: 'error',
+    msg: 'guestlist_cache_bust_failed',
+    error: error instanceof Error ? error.message : 'cache bust failed',
+  }))
 }
 
 /** The public JSON. No ids, emails, or phone numbers. */

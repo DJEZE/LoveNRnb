@@ -1,10 +1,13 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { User } from 'lucide-react'
 import { MarketingPreferenceFields } from '@/components/account/MarketingPreferenceFields'
 
 type Profile = { birthday: string; instagram: string; tiktok: string }
 type Marketing = { email: boolean; sms: boolean }
+
+const PHOTO_MAX_BYTES = 5 * 1024 * 1024
 
 const inputClass = 'h-11 w-full border border-zinc-700 bg-zinc-900 px-3 font-body text-sm text-white placeholder:text-zinc-600 focus:border-zinc-400 focus:outline-none'
 
@@ -12,6 +15,7 @@ export function ProfileForm() {
   const [profile, setProfile] = useState<Profile>({ birthday: '', instagram: '', tiktok: '' })
   const [marketing, setMarketing] = useState<Marketing | null>(null)
   const [showOnGuestlist, setShowOnGuestlist] = useState(true)
+  const [imageUrl, setImageUrl] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -20,13 +24,14 @@ export function ProfileForm() {
   useEffect(() => {
     fetch('/api/auth/customer/me', { credentials: 'include' })
       .then((r) => r.json())
-      .then((d: { customer: { birthday?: string | null; instagram?: string | null; tiktok?: string | null; marketingEmail?: boolean; marketingSms?: boolean; marketingKnown?: boolean; showOnGuestlist?: boolean } | null }) => {
+      .then((d: { customer: { birthday?: string | null; instagram?: string | null; tiktok?: string | null; marketingEmail?: boolean; marketingSms?: boolean; marketingKnown?: boolean; showOnGuestlist?: boolean; imageUrl?: string | null } | null }) => {
         if (!d.customer) return
         setProfile({
           birthday: d.customer.birthday ?? '',
           instagram: d.customer.instagram ?? '',
           tiktok: d.customer.tiktok ?? '',
         })
+        setImageUrl(typeof d.customer.imageUrl === 'string' && d.customer.imageUrl ? d.customer.imageUrl : null)
         if (typeof d.customer.showOnGuestlist === 'boolean') setShowOnGuestlist(d.customer.showOnGuestlist)
         if (d.customer.marketingKnown === false) return
         setMarketing({
@@ -72,6 +77,8 @@ export function ProfileForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      <ProfilePhoto imageUrl={imageUrl} onChange={setImageUrl} />
+
       <div className="space-y-1">
         <label className="block font-body text-xs text-zinc-400" htmlFor="birthday">Date of birth</label>
         <input
@@ -154,5 +161,100 @@ export function ProfileForm() {
         {saving ? 'Saving…' : saved ? 'Saved ✓' : 'Save'}
       </button>
     </form>
+  )
+}
+
+function ProfilePhoto({ imageUrl, onChange }: { imageUrl: string | null; onChange: (url: string | null) => void }) {
+  const inputId = useId()
+  const [busy, setBusy] = useState<'upload' | 'remove' | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  async function onPick(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || busy) return
+    if (file.size > PHOTO_MAX_BYTES) {
+      setError('That photo is over 5 MB. Choose a smaller one.')
+      return
+    }
+    setBusy('upload')
+    setError(null)
+    try {
+      const body = new FormData()
+      body.set('file', file)
+      const res = await fetch('/api/customer/photo', { method: 'POST', body, credentials: 'include' })
+      const data = await res.json().catch(() => ({})) as { imageUrl?: string | null; error?: string }
+      if (!res.ok || typeof data.imageUrl !== 'string' || !data.imageUrl) {
+        setError(data.error ?? 'Could not upload that photo.')
+        return
+      }
+      onChange(data.imageUrl)
+    } catch {
+      setError('Could not upload that photo.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function remove() {
+    if (busy) return
+    setBusy('remove')
+    setError(null)
+    try {
+      const res = await fetch('/api/customer/photo', { method: 'DELETE', credentials: 'include' })
+      const data = await res.json().catch(() => ({})) as { imageUrl?: string | null; error?: string }
+      if (!res.ok) {
+        setError(data.error ?? 'Could not remove that photo.')
+        return
+      }
+      onChange(null)
+    } catch {
+      setError('Could not remove that photo.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-4">
+      <span className="inline-flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-zinc-700 bg-zinc-800 text-zinc-500">
+        {imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={imageUrl} alt="Profile photo" className="h-full w-full object-cover" />
+        ) : (
+          <User size={32} strokeWidth={1.5} aria-hidden />
+        )}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="font-body text-xs text-zinc-400">Profile photo</p>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <label
+            htmlFor={inputId}
+            className={`inline-flex h-11 cursor-pointer items-center justify-center border border-zinc-700 bg-zinc-900 px-4 font-body text-sm text-white ${busy ? 'pointer-events-none opacity-50' : ''}`}
+          >
+            {busy === 'upload' ? 'Uploading…' : imageUrl ? 'Change photo' : 'Add photo'}
+          </label>
+          {imageUrl ? (
+            <button
+              type="button"
+              onClick={remove}
+              disabled={busy !== null}
+              className="inline-flex h-11 items-center justify-center border border-zinc-700 px-4 font-body text-sm text-zinc-300 disabled:opacity-50"
+            >
+              {busy === 'remove' ? 'Removing…' : 'Remove'}
+            </button>
+          ) : null}
+        </div>
+        <input
+          id={inputId}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif"
+          className="sr-only"
+          onChange={onPick}
+          disabled={busy !== null}
+        />
+        {error ? <p className="mt-2 font-body text-sm text-[#CC0000]" role="alert">{error}</p> : null}
+      </div>
+    </div>
   )
 }
