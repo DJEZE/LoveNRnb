@@ -9,6 +9,8 @@ import {
   SESSION_COOKIE,
   ADMIN_JWT_COOKIE,
 } from '@/lib/admin/auth'
+import { rateLimited } from '@/lib/security/limit'
+import { clientIp } from '@/lib/tickets/rate-limit'
 import { getPrisma } from '@/lib/tickets/db'
 
 export const runtime = 'nodejs'
@@ -37,8 +39,13 @@ export async function POST(req: NextRequest) {
       if (!body.email || !body.password) {
         return NextResponse.json({ error: 'Email and password required' }, { status: 400 })
       }
+      const email = body.email.toLowerCase().trim().slice(0, 200)
+      const ip = clientIp(req.headers.get('x-forwarded-for'), req.headers.get('x-real-ip'))
+      const limited = await rateLimited(req, 'POST /api/admin/auth', 10, 15 * 60 * 1000, `ip:${ip}`)
+        ?? await rateLimited(req, 'POST /api/admin/auth', 10, 15 * 60 * 1000, `email:${email}`)
+      if (limited) return limited
       const user = await getPrisma().adminUser.findUnique({
-        where: { email: body.email.toLowerCase().trim() },
+        where: { email },
       })
       if (!user || !user.isActive) {
         // Timing-safe: always do the work

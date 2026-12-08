@@ -1,7 +1,5 @@
-import { cookies } from 'next/headers'
-import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
+import { requireAdminPage } from '@/lib/admin/page-guard'
 import { displayNameFromEmail } from '@/lib/admin/display-name'
 import { getPrisma } from '@/lib/tickets/db'
 import { formatCents } from '@/lib/tickets/money'
@@ -10,9 +8,7 @@ import { formatChicagoDate } from '@/lib/tickets/zoned-time'
 export const dynamic = 'force-dynamic'
 
 export default async function AdminHomePage() {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value ?? ''
-  const adminUser = await verifySession(token)
-  if (!adminUser) redirect('/admin/login')
+  const adminUser = await requireAdminPage()
 
   const displayName = displayNameFromEmail(adminUser.email)
 

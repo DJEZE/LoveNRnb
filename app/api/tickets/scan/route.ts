@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, verifyScannerToken, SESSION_COOKIE, SCANNER_COOKIE } from '@/lib/admin/auth'
-import { decideEntry } from '@/lib/tickets/entry'
+import { decideEntry, markCheckedIn } from '@/lib/tickets/entry'
 import { getPrisma } from '@/lib/tickets/db'
 import { scanWindowStatus } from '@/lib/tickets/scan-window'
 
@@ -47,6 +47,15 @@ export async function POST(req: NextRequest) {
   if (!window.open && !adminOverride) {
     return NextResponse.json({ ok: false, reason: 'scan_closed', message: window.message }, { status: 200 })
   }
+
+  const claimed = await markCheckedIn({
+    ticketId: decision.ticketId,
+    tokenVersion: decision.tokenVersion,
+    checkedInBy: 'adminEmail' in who ? who.adminEmail : null,
+  })
+  if (!claimed) {
+    return NextResponse.json({ ok: false, reason: 'checked_in' }, { status: 200 })
+  }
   if (!window.open && adminOverride) {
     await prisma.scanOverride.create({
       data: {
@@ -56,15 +65,6 @@ export async function POST(req: NextRequest) {
       },
     })
   }
-
-  await prisma.ticket.update({
-    where: { id: decision.ticketId },
-    data: {
-      status: 'checked_in',
-      checkedInAt: new Date(),
-      checkedInBy: 'adminEmail' in who ? who.adminEmail : null,
-    },
-  })
 
   const ticket = await getPrisma().ticket.findUnique({
     where: { id: decision.ticketId },

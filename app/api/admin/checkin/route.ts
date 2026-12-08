@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
 import { getPrisma } from '@/lib/tickets/db'
-import { decideEntry } from '@/lib/tickets/entry'
+import { decideEntry, markCheckedIn } from '@/lib/tickets/entry'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -32,20 +32,22 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, reason: decision.reason }, { status: 422 })
   }
 
-  // Perform the check-in
-  const ticket = await getPrisma().ticket.update({
+  const claimed = await markCheckedIn({
+    ticketId: decision.ticketId,
+    tokenVersion: decision.tokenVersion,
+    checkedInBy: admin.email,
+  })
+  const ticket = await getPrisma().ticket.findUnique({
     where: { id: decision.ticketId },
-    data: {
-      status: 'checked_in',
-      checkedInAt: new Date(),
-      checkedInBy: admin.email,
-    },
     include: {
       event: { include: { venue: true } },
       ticketType: true,
       order: true,
     },
   })
+  if (!claimed) {
+    return NextResponse.json({ ok: false, reason: 'already_checked_in', ticket }, { status: 409 })
+  }
 
   return NextResponse.json({ ok: true, ticket })
 }

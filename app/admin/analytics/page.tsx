@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { requireAdminPage } from '@/lib/admin/page-guard'
 import { getPrisma } from '@/lib/tickets/db'
 import { formatCents } from '@/lib/tickets/money'
 import { formatChicagoDate } from '@/lib/tickets/zoned-time'
@@ -6,6 +7,7 @@ import { formatChicagoDate } from '@/lib/tickets/zoned-time'
 export const dynamic = 'force-dynamic'
 
 export default async function AdminAnalyticsPage() {
+  await requireAdminPage()
   const prisma = getPrisma()
 
   const events = await prisma.event.findMany({

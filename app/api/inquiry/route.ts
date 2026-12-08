@@ -1,4 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { rateLimited } from '@/lib/security/limit'
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+function cell(value: unknown): string {
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return escapeHtml(String(value)).slice(0, 2000)
+  }
+  return '—'
+}
 
 // POST /api/inquiry
 // Handles sponsorship and investor inquiry form submissions.
@@ -11,23 +27,34 @@ import { NextRequest, NextResponse } from 'next/server'
 // Without those vars the submission is still logged to Vercel's function logs.
 
 export async function POST(req: NextRequest) {
-  const body = await req.json()
-  const { type, email, name, ...fields } = body
+  const limited = await rateLimited(req, 'POST /api/inquiry', 8, 60 * 60 * 1000)
+  if (limited) return limited
 
-  if (!type || !email || !name) {
+  const body = await req.json().catch(() => null) as {
+    type?: unknown
+    email?: unknown
+    name?: unknown
+    [key: string]: unknown
+  } | null
+  if (!body || typeof body.email !== 'string' || typeof body.name !== 'string' || typeof body.type !== 'string') {
+    return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
+  }
+  const { type, email, name, ...fields } = body
+  if (!type || !email || !name || email.length > 200 || name.length > 200) {
     return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
   }
 
   const label = type === 'investor' ? 'Investor Inquiry' : 'Sponsorship Inquiry'
-  console.log(`[${label}] from ${name} <${email}>`, fields)
+  const safeName = name.replace(/[\r\n]/g, ' ').slice(0, 200)
+  console.log(`[${label}] from ${safeName} <${email}>`)
 
   const apiKey = process.env.BREVO_API_KEY
   const notifyEmail = process.env.BREVO_NOTIFY_EMAIL
   const senderEmail = process.env.BREVO_SENDER_EMAIL
 
   if (apiKey && notifyEmail && senderEmail) {
-    const rows = Object.entries({ name, email, ...fields })
-      .map(([k, v]) => `<tr><td style="padding:6px 12px;color:#999;font-size:13px;white-space:nowrap">${k}</td><td style="padding:6px 12px;color:#fff;font-size:13px">${v ?? '—'}</td></tr>`)
+    const rows = Object.entries({ name, email, ...fields }).slice(0, 20)
+      .map(([k, v]) => `<tr><td style="padding:6px 12px;color:#999;font-size:13px;white-space:nowrap">${escapeHtml(k).slice(0, 80)}</td><td style="padding:6px 12px;color:#fff;font-size:13px">${cell(v)}</td></tr>`)
       .join('')
 
     const htmlContent = `
@@ -49,7 +76,7 @@ export async function POST(req: NextRequest) {
       body: JSON.stringify({
         sender: { name: 'LoveNRnB Website', email: senderEmail },
         to: [{ email: notifyEmail }],
-        subject: `${label} — ${name}`,
+        subject: `${label} — ${safeName}`,
         htmlContent,
       }),
     }).catch((err) => console.error('Brevo send error:', err))

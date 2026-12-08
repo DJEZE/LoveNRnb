@@ -35,3 +35,24 @@ export async function decideEntry(token: string): Promise<EntryDecision> {
     tokenVersion: ticket.tokenVersion,
   }
 }
+
+/** One check-in wins. A second scan of the same issued ticket updates zero rows. */
+export async function markCheckedIn(input: {
+  ticketId: string
+  tokenVersion: number
+  checkedInBy: string | null
+}): Promise<boolean> {
+  const updated = await getPrisma().ticket.updateMany({
+    where: {
+      id: input.ticketId,
+      tokenVersion: input.tokenVersion,
+      status: 'issued',
+    },
+    data: {
+      status: 'checked_in',
+      checkedInAt: new Date(),
+      checkedInBy: input.checkedInBy,
+    },
+  })
+  return updated.count === 1
+}

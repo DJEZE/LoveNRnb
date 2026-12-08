@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { hashPassword } from '@/lib/admin/auth'
+import { secretsMatch } from '@/lib/security/compare'
+import { rateLimited } from '@/lib/security/limit'
 import { getPrisma } from '@/lib/tickets/db'
 
 export const runtime = 'nodejs'
@@ -11,6 +13,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Setup is disabled. Set ADMIN_SETUP_TOKEN to enable.' }, { status: 403 })
   }
 
+  const limited = await rateLimited(req, 'POST /api/admin/setup', 8, 60 * 60 * 1000)
+  if (limited) return limited
+
   const body = await req.json().catch(() => null) as {
     token?: string
     email?: string
@@ -21,7 +26,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'token, email, and password are required' }, { status: 400 })
   }
 
-  if (body.token !== setupToken) {
+  if (!secretsMatch(body.token, setupToken)) {
     return NextResponse.json({ error: 'Invalid setup token' }, { status: 403 })
   }
 

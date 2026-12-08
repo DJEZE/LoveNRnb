@@ -79,3 +79,18 @@ serial('scanning after the cutoff does not check the ticket in, and an admin ove
   const log = await prisma.scanOverride.findFirstOrThrow({ where: { ticketId: ticket.id } })
   assert.equal(log.adminEmail, 'door@lovenrnb.test')
 })
+
+serial('two scans of one ticket check it in once', async () => {
+  await resetDb()
+  const { ticket, token } = await issuedToken()
+  const prisma = getPrisma()
+  const admin = await prisma.adminUser.create({
+    data: { email: 'door-race@lovenrnb.test', passwordHash: await hashPassword('local-test-password'), role: 'admin' },
+  })
+  const cookie = await createSession(admin.id)
+  const [first, second] = await Promise.all([scan(token, cookie), scan(token, cookie)])
+  const bodies = await Promise.all([first.json(), second.json()]) as { ok: boolean; reason?: string }[]
+  assert.equal(bodies.filter((body) => body.ok).length, 1)
+  assert.equal(bodies.filter((body) => body.reason === 'checked_in').length, 1)
+  assert.equal((await prisma.ticket.findUniqueOrThrow({ where: { id: ticket.id } })).status, 'checked_in')
+})

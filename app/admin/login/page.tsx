@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { Suspense } from 'react'
+import { safeAdminNext } from '@/lib/admin/next-path'
 
 function LoginForm() {
   const [email, setEmail] = useState('')
@@ -11,7 +12,7 @@ function LoginForm() {
   const [pending, setPending] = useState(false)
   const searchParams = useSearchParams()
   const router = useRouter()
-  const next = searchParams.get('next') ?? '/admin/events'
+  const next = safeAdminNext(searchParams.get('next'))
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()

@@ -11,7 +11,11 @@ export async function POST(req: NextRequest) {
     const result = await syncCQChannel()
     return NextResponse.json({ ok: true, ...result })
   } catch (err) {
-    console.error('CQ sync error:', err)
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    console.error(JSON.stringify({
+      level: 'error',
+      msg: 'cq_sync_failed',
+      error: err instanceof Error ? err.message : 'sync failed',
+    }))
+    return NextResponse.json({ error: 'Sync failed' }, { status: 500 })
   }
 }

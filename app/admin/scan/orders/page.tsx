@@ -1,10 +1,12 @@
 import Link from 'next/link'
+import { requireAdminPage } from '@/lib/admin/page-guard'
 import { getPrisma } from '@/lib/tickets/db'
 import { formatChicagoDate } from '@/lib/tickets/zoned-time'
 
 export const dynamic = 'force-dynamic'
 
 export default async function ScanOrdersPickerPage() {
+  await requireAdminPage()
   const events = await getPrisma().event.findMany({
     where: { status: { not: 'cancelled' } },
     orderBy: { startsAt: 'desc' },
