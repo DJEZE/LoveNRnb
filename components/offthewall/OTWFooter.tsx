@@ -22,7 +22,7 @@ export function OTWFooter() {
               {[
                 { href: '/offthewall', label: 'Home' },
                 { href: '/offthewall/events', label: 'Events' },
-                { href: '/offthewall/gallery', label: 'Gallery' },
+                { href: '/offthewall/recap', label: 'Recap' },
               ].map(({ href, label }) => (
                 <li key={href}>
                   <Link href={href} className="font-body text-sm text-white/50 hover:text-white transition-colors">

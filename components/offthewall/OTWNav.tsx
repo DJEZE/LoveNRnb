@@ -7,7 +7,7 @@ import { useState } from 'react'
 
 const LINKS = [
   { href: '/offthewall/events', label: 'Events' },
-  { href: '/offthewall/gallery', label: 'Gallery' },
+  { href: '/offthewall/recap', label: 'Recap' },
 ]
 
 export function OTWNav() {

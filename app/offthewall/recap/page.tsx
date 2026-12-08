@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
 
 export const metadata: Metadata = {
-  title: 'OffTheWall Gallery — Nightlife Moments',
+  title: 'OffTheWall Recap — Nightlife Moments',
   description: 'Photos and videos from OffTheWall events, nightlife experiences, and collaborations.',
 }
 
@@ -39,7 +39,7 @@ const EVENTS = [
   },
 ]
 
-export default function OffTheWallGalleryPage() {
+export default function OffTheWallRecapPage() {
   return (
     <main className="bg-black min-h-screen pt-28">
         {/* Header */}
@@ -67,7 +67,7 @@ export default function OffTheWallGalleryPage() {
           <div className="w-full h-px bg-white/10" />
         </section>
 
-        {/* Gallery */}
+        {/* Recap */}
         <section className="bg-black">
           <div className="container mx-auto px-6 py-16 lg:py-24 max-w-6xl">
             {EVENTS.map((event) => (

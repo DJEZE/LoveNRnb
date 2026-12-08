@@ -209,12 +209,12 @@ export default function OffTheWallPage() {
           <div className="w-full h-px bg-white/10" />
         </section>
 
-        {/* Gallery teaser */}
+        {/* Recap teaser */}
         <section className="bg-black">
           <div className="container mx-auto px-6 py-16 lg:py-24">
             <AnimatedSection className="flex items-end justify-between mb-10">
               <div>
-                <p className="font-body text-2xs text-otw uppercase tracking-[0.3em] mb-4">Gallery</p>
+                <p className="font-body text-2xs text-otw uppercase tracking-[0.3em] mb-4">Recap</p>
                 <h2
                   className="font-display font-black uppercase text-white leading-none"
                   style={{ fontSize: 'clamp(2.5rem, 6vw, 6rem)', letterSpacing: '-0.03em' }}
@@ -224,7 +224,7 @@ export default function OffTheWallPage() {
                 </h2>
               </div>
               <a
-                href="/offthewall/gallery"
+                href="/offthewall/recap"
                 className="hidden sm:inline-flex items-center font-body text-xs text-otw uppercase tracking-[0.15em] hover:text-otw-light transition-colors"
               >
                 View All →
@@ -240,11 +240,11 @@ export default function OffTheWallPage() {
                 '/images/offthewall/drake-vs-kanye/img-03.jpg',
                 '/images/offthewall/drake-vs-kanye/img-05.jpg',
               ].map((src, i) => (
-                <a key={i} href="/offthewall/gallery" className="relative overflow-hidden group bg-zinc-900 block">
+                <a key={i} href="/offthewall/recap" className="relative overflow-hidden group bg-zinc-900 block">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={src}
-                    alt={`OffTheWall gallery ${i + 1}`}
+                    alt={`OffTheWall recap ${i + 1}`}
                     className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                     style={{ display: 'block', aspectRatio: '1/1' }}
                   />
@@ -254,7 +254,7 @@ export default function OffTheWallPage() {
 
             <div className="mt-8 sm:hidden text-center">
               <a
-                href="/offthewall/gallery"
+                href="/offthewall/recap"
                 className="font-body text-xs text-otw uppercase tracking-[0.15em] hover:text-otw-light transition-colors"
               >
                 View All →
