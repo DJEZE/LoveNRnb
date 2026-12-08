@@ -9,7 +9,7 @@ export function CQFooter() {
 
           {/* Brand */}
           <div>
-            <Image src="/images/cq-logo.png" alt="Close Quarterz" width={200} height={60} className="h-14 w-auto object-contain mb-4" />
+            <Image src="/images/cq-logo.png" alt="Close Quarterz" width={320} height={100} className="h-20 w-auto object-contain mb-4" />
             <p className="font-body text-sm text-white/40 leading-relaxed max-w-xs">
               Up close. Unfiltered. Unforgettable. An in-person music experience in Houston.
             </p>
