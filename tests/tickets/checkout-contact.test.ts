@@ -16,6 +16,7 @@ import {
   paymentContactGate,
   REDIRECT_PAYMENT_METHOD_IDS,
 } from '../../lib/tickets/checkout-fields'
+import { blockedEmailTldMessage } from '../../lib/tickets/email-typo'
 import { expressCheckoutOptions, WALLET_PAYER_REQUEST } from '../../lib/tickets/wallet-ui'
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'
@@ -373,4 +374,32 @@ test('a wallet uses the form for name, email, and phone, and a typed field still
   assert.equal(typed.buyer.firstName, 'Ada')
   assert.equal(typed.buyer.phone, '7135550100')
   assert.equal(typed.buyer.gender, 'FEMALE')
+})
+
+test('an impossible email ending blocks wallet and card pay on the email field', () => {
+  const message = blockedEmailTldMessage('name@gmail.con')
+  assert.equal(message, "Check the email address. .con isn't a real ending, so the tickets would never arrive.")
+  for (const attempt of ['confirm', 'wallet'] as const) {
+    const gate = paymentContactGate({
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      email: 'name@gmail.con',
+      phone: '7135550100',
+      gender: 'FEMALE',
+    }, attempt)
+    assert.equal(gate.ok, false)
+    if (!gate.ok) {
+      assert.equal(gate.field, 'email')
+      assert.equal(gate.errors.email, message)
+    }
+  }
+
+  const suggestedOnly = paymentContactGate({
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    email: 'name@gmail.co',
+    phone: '7135550100',
+    gender: 'FEMALE',
+  }, 'confirm')
+  assert.equal(suggestedOnly.ok, true)
 })

@@ -8,6 +8,7 @@ import { consumeRateLimit } from './rate-limit'
 import { stripePayments, type TicketPayments } from './payments'
 import { clerkUserMetadata } from '@/lib/accounts/clerk-id'
 import { checkoutBuyerMetadata } from './buyer'
+import { blockedEmailTldMessage } from './email-typo'
 import { usableExternalUrl } from './posh'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -69,6 +70,8 @@ export async function createTicketCheckout(
   }
   if (!name || name.length > 120) return { ok: false, status: 400, error: 'Enter the name for the tickets.' }
   if (!EMAIL.test(email) || email.length > 200) return { ok: false, status: 400, error: 'Enter a valid email address.' }
+  const blockedEmail = blockedEmailTldMessage(email)
+  if (blockedEmail) return { ok: false, status: 400, error: blockedEmail }
   if (phone && phone.length > 40) return { ok: false, status: 400, error: 'Phone number is too long.' }
   if (!Number.isInteger(input.quantity) || input.quantity < 1) {
     return { ok: false, status: 400, error: 'Choose how many tickets you want.' }

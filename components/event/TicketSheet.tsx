@@ -8,6 +8,7 @@ import type { PublicTier } from '@/lib/tickets/catalog'
 import { buyerFeeQuote } from '@/lib/tickets/buyer-fee'
 import { parsePublicCheckout, requireCheckoutGender } from '@/lib/tickets/buyer'
 import { paymentContactGate, type CheckoutField, type CheckoutFieldErrors } from '@/lib/tickets/checkout-fields'
+import { blockedEmailTldMessage, suggestEmail } from '@/lib/tickets/email-typo'
 import { feeUnitsPerPurchase, ticketsInBundle } from '@/lib/tickets/bundle'
 import { groupFromLabel, initialCollapsedGroups, publicSheetSections } from '@/lib/tickets/sheet-groups'
 import { continueBlockReason, quoteMatchesIssuedTickets, selectionLines, selectionTotals, stepBundleTickets, ticketButtonLabel } from '@/lib/tickets/sheet-quantity'
@@ -197,24 +198,51 @@ function TierGroups({
 function BuyerField({
   field,
   error,
+  hint,
+  suggestion,
+  onUseSuggestion,
   className,
   ...props
 }: {
   field: CheckoutField
   error?: string
+  hint?: string
+  suggestion?: string | null
+  onUseSuggestion?: (value: string) => void
   className?: string
 } & InputHTMLAttributes<HTMLInputElement>) {
+  const inputRef = useRef<HTMLInputElement>(null)
   const errorId = `${field}-error`
+  const hintId = `${field}-hint`
+  const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(' ')
   return (
     <div className={className ? `min-w-0 ${className}` : 'min-w-0'}>
       <input
         {...props}
+        ref={inputRef}
+        id={`${field}-input`}
         required
         data-checkout-field={field}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
+        aria-describedby={describedBy || undefined}
         className={buyerInputClass(Boolean(error))}
       />
+      {hint ? (
+        <p id={hintId} data-testid={`${field}-hint`} className="mt-1 font-body text-xs text-white/45">{hint}</p>
+      ) : null}
+      {suggestion && onUseSuggestion ? (
+        <button
+          type="button"
+          data-testid={`${field}-suggestion`}
+          onClick={() => {
+            onUseSuggestion(suggestion)
+            inputRef.current?.focus()
+          }}
+          className="mt-0.5 block text-left font-body text-xs text-white/80 underline decoration-white/40 underline-offset-2"
+        >
+          did you mean {suggestion}?
+        </button>
+      ) : null}
       {error ? <p id={errorId} className="mt-1 font-body text-xs text-gold" role="alert">{error}</p> : null}
     </div>
   )
@@ -241,11 +269,13 @@ function BuyerFields({
   onEmail: (value: string) => void
   onPhone: (value: string) => void
 }) {
+  const suggestion = suggestEmail(email)
+  const emailError = errors.email ?? blockedEmailTldMessage(email) ?? undefined
   return (
     <div className="mt-3 grid grid-cols-2 gap-1.5" data-testid="buyer-fields">
       <BuyerField field="firstName" error={errors.firstName} autoComplete="given-name" placeholder="First name" aria-label="First name" value={firstName} onChange={(event) => onFirstName(event.target.value)} />
       <BuyerField field="lastName" error={errors.lastName} autoComplete="family-name" placeholder="Last name" aria-label="Last name" value={lastName} onChange={(event) => onLastName(event.target.value)} />
-      <BuyerField field="email" error={errors.email} className="col-span-2" type="email" inputMode="email" autoComplete="email" placeholder="Email" aria-label="Email" value={email} onChange={(event) => onEmail(event.target.value)} />
+      <BuyerField field="email" error={emailError} hint="your tickets are sent here" suggestion={suggestion} onUseSuggestion={onEmail} className="col-span-2" type="email" inputMode="email" autoComplete="email" placeholder="Email" aria-label="Email" value={email} onChange={(event) => onEmail(event.target.value)} />
       <BuyerField field="phone" error={errors.phone} className="col-span-2" type="tel" inputMode="tel" autoComplete="tel" placeholder="Phone" aria-label="Phone" value={phone} onChange={(event) => onPhone(event.target.value)} />
     </div>
   )
