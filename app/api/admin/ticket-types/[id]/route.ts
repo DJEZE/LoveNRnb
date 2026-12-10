@@ -1,3 +1,4 @@
+import { revalidatePath, revalidateTag } from 'next/cache'
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
 import { isTicketKind, optionalText, parseInventoryCap } from '@/lib/admin/tickets'
@@ -62,7 +63,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const ticketType = await getPrisma().ticketType.update({
     where: { id },
     data: updateData as never,
+    include: { event: { select: { slug: true } } },
   })
+
+  revalidatePath(`/e/${ticketType.event.slug}`)
+  revalidateTag('public-events')
+  revalidateTag('public-event-by-slug')
 
   return NextResponse.json(ticketType)
 }

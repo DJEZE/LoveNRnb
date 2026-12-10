@@ -1,3 +1,4 @@
+import { revalidatePath, revalidateTag } from 'next/cache'
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
 import { isTicketKind, optionalText, parseInventoryCap } from '@/lib/admin/tickets'
@@ -32,6 +33,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Capacity must be a whole number of at least 1.' }, { status: 400 })
   }
 
+  const event = await getPrisma().event.findUnique({ where: { id: String(body.eventId) }, select: { slug: true } })
   const ticketType = await getPrisma().ticketType.create({
     data: {
       eventId: String(body.eventId),
@@ -59,6 +61,12 @@ export async function POST(req: NextRequest) {
       promoCodeEligible: body.promoCodeEligible !== false,
     },
   })
+
+  if (event) {
+    revalidatePath(`/e/${event.slug}`)
+    revalidateTag('public-events')
+    revalidateTag('public-event-by-slug')
+  }
 
   return NextResponse.json(ticketType, { status: 201 })
 }

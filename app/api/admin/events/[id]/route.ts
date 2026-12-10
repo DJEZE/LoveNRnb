@@ -1,3 +1,4 @@
+import { revalidatePath, revalidateTag } from 'next/cache'
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
 import { longDescriptionError, optionalText, shortDescriptionError } from '@/lib/admin/tickets'
@@ -125,6 +126,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     data: updateData as never,
     include: { venue: true, ticketTypes: true },
   })
+
+  revalidatePath(`/e/${event.slug}`)
+  revalidateTag('public-events')
+  revalidateTag('public-event-by-slug')
 
   return NextResponse.json(event)
 }
