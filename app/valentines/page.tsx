@@ -143,6 +143,25 @@ export default function ValentinesPage() {
           <div className="w-full h-px bg-white/10" />
         </section>
 
+        {/* ── Special Guest ── */}
+        <section className="bg-black">
+          <div className="container mx-auto px-6 py-16 lg:py-20">
+            <AnimatedSection className="max-w-4xl mx-auto text-center">
+              <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-6">Performing Live</p>
+              <h2
+                className="font-display font-black uppercase text-white leading-none mb-6"
+                style={{ fontSize: 'clamp(2rem, 5vw, 5rem)', letterSpacing: '-0.03em' }}
+              >
+                Special Guest<br /><span className="text-gold">To Be Announced</span>
+              </h2>
+              <p className="font-body text-base text-white/40 max-w-xl mx-auto leading-relaxed">
+                A live performance announcement is coming. Stay tuned.
+              </p>
+            </AnimatedSection>
+          </div>
+          <div className="w-full h-px bg-white/10" />
+        </section>
+
         {/* ── The Sounds ── */}
         <section className="bg-black">
           <div
