@@ -121,7 +121,7 @@ export async function googleWalletSaveUrl(order: WalletOrder, tickets = order.ti
         {
           id: classId,
           issuerName: 'LoveNRnB',
-          reviewStatus: 'UNDER_REVIEW',
+          reviewStatus: 'APPROVED',
           eventName: {
             defaultValue: { language: 'en-US', value: order.event.name },
           },
