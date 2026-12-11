@@ -5,8 +5,8 @@ import { listPublicEvents } from '@/lib/tickets/catalog'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'OffTheWall Events — Multi-Genre Nightlife Experiences',
-  description: 'Upcoming OffTheWall events, collaborative experiences with LoveNRnB, and official concert afterparties.',
+  title: 'OffTheWall Events — Come Outside.',
+  description: 'Upcoming OffTheWall parties, collaborative experiences and official afterparties. Bring your swag. Leave your ego. 21+.',
 }
 
 export const revalidate = 60
@@ -32,11 +32,11 @@ export default async function OffTheWallEventsPage() {
               className="font-display font-black uppercase text-white leading-none mb-6"
               style={{ fontSize: 'clamp(3.5rem, 10vw, 9rem)', letterSpacing: '-0.03em' }}
             >
-              Upcoming<br />
-              <span className="text-otw">Events.</span>
+              Come<br />
+              <span className="text-otw">Outside.</span>
             </h1>
             <p className="font-body text-base lg:text-lg text-white/50 max-w-xl leading-relaxed">
-              Standalone nightlife experiences, collaborative events, and official afterparties.
+              Signature parties, collaborative experiences and official afterparties. Find your next reason to hit the dance floor.
             </p>
           </AnimatedSection>
           <div className="w-full h-px bg-white/10" />
@@ -55,7 +55,7 @@ export default async function OffTheWallEventsPage() {
                     Coming<br />Soon.
                   </p>
                   <p className="font-body text-base text-white/40 mb-10">
-                    OffTheWall events are on the way. Join the community to get first access.
+                    The next function is coming. Don&apos;t miss it — get first access when you join the community.
                   </p>
                   <a
                     href="https://laylo.com/lovenrnb_/X16P9f"
@@ -63,7 +63,7 @@ export default async function OffTheWallEventsPage() {
                     rel="noopener noreferrer"
                     className="inline-flex items-center justify-center h-12 px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-otw hover:bg-otw-light transition-colors duration-200"
                   >
-                    Join the Community
+                    Get First Access
                   </a>
                 </AnimatedSection>
               ) : (
