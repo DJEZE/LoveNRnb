@@ -13,7 +13,7 @@ export function OTWFooter() {
             <p className="font-body text-sm text-white/40 leading-relaxed max-w-xs">
               Bring your swag. Leave your ego. Never be too cool to dance.
             </p>
-            <p className="font-body text-xs text-white/25 mt-2">A Fifty Hospitality brand.</p>
+            <p className="font-body text-xs text-white/25 mt-2">A sister company to LoveNRnB.</p>
           </div>
 
           {/* Navigate */}

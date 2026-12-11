@@ -105,7 +105,7 @@ export default function OffTheWallPage() {
                     No standing around trying to look cool. No egos. No boundaries between genres. Just good energy, good people and undeniable swag.
                   </p>
                   <p className="font-body text-base text-white/60 leading-relaxed">
-                    We don&apos;t do ordinary nights. We get OffTheWall. A Fifty Hospitality brand.
+                    We don&apos;t do ordinary nights. We get OffTheWall. A sister company to LoveNRnB.
                   </p>
                 </div>
               </AnimatedSection>
