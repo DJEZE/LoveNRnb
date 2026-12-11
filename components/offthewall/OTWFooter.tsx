@@ -11,8 +11,9 @@ export function OTWFooter() {
           <div>
             <Image src="/images/offthewall-logo.png" alt="OffTheWall" width={200} height={80} className="h-14 w-auto object-contain mb-4" />
             <p className="font-body text-sm text-white/40 leading-relaxed max-w-xs">
-              Multi-genre nightlife & cultural experiences. Hip-hop. R&B. Afrobeats. Dancehall. House.
+              Bring your swag. Leave your ego. Never be too cool to dance.
             </p>
+            <p className="font-body text-xs text-white/25 mt-2">A Fifty Hospitality brand.</p>
           </div>
 
           {/* Navigate */}

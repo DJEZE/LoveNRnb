@@ -3,16 +3,16 @@ import Image from 'next/image'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
 
 export const metadata: Metadata = {
-  title: 'OffTheWall — Multi-Genre Nightlife & Cultural Experiences',
-  description: 'OffTheWall is a multi-genre nightlife brand by Fifty Hospitality featuring Hip-hop, R&B, Afrobeats, Dancehall, and House. Standalone events, collaborative experiences, and official concert afterparties.',
+  title: 'OffTheWall — Bring Your Swag. Leave Your Ego.',
+  description: 'OffTheWall is bringing the party back. Hip-Hop, R&B, Bounce, Afrobeats, Dancehall, House and everything in between. Come as you are, bring your energy and get OffTheWall. 21+.',
   openGraph: {
-    title: 'OffTheWall',
-    description: 'Multi-genre nightlife & cultural experiences. Hip-hop. R&B. Afrobeats. Dancehall. House.',
+    title: 'OffTheWall — Bring Your Swag. Leave Your Ego.',
+    description: 'Real music. Real people. Real parties. Hip-Hop • R&B • Bounce • Afrobeats • Dancehall • House. 21+.',
     images: [{ url: '/images/offthewall-logo.png', width: 1200, height: 630 }],
   },
 }
 
-const GENRES = ['Hip-Hop', 'R&B', 'Afrobeats', 'Dancehall', 'House']
+const GENRES = ['Hip-Hop', 'R&B', 'Bounce', 'Afrobeats', 'Dancehall', 'House', 'Dance Music']
 
 export default function OffTheWallPage() {
   return (
@@ -42,11 +42,14 @@ export default function OffTheWallPage() {
                 className="font-display font-black uppercase text-white leading-none mb-6"
                 style={{ fontSize: 'clamp(3.5rem, 10vw, 9rem)', letterSpacing: '-0.03em' }}
               >
-                Culture<br />
-                <span className="text-otw">Lives Here.</span>
+                Too Much Swag.<br />
+                <span className="text-otw">Never Too Cool To Dance.</span>
               </h1>
+              <p className="font-body text-base lg:text-lg text-white/50 max-w-xl leading-relaxed mb-4">
+                Real music. Real people. Real parties.
+              </p>
               <p className="font-body text-base lg:text-lg text-white/50 max-w-xl leading-relaxed mb-10">
-                Multi-genre nightlife and cultural experiences for a new generation. Hip-hop, R&amp;B, Afrobeats, Dancehall, and House — all under one roof.
+                From Hip-Hop and R&amp;B to Bounce, Afrobeats, Dancehall, House and everything in between. Come as you are, bring your energy and get OffTheWall. Everyone is welcome. 21+.
               </p>
 
               <div className="flex flex-wrap gap-2 mb-10">
@@ -86,23 +89,23 @@ export default function OffTheWallPage() {
           <div className="container mx-auto px-6 py-16 lg:py-24">
             <div className="grid lg:grid-cols-2 gap-12 lg:gap-20 items-center max-w-5xl mx-auto">
               <AnimatedSection>
-                <p className="font-body text-2xs text-otw uppercase tracking-[0.3em] mb-5">About</p>
+                <p className="font-body text-2xs text-otw uppercase tracking-[0.3em] mb-5">About OffTheWall</p>
                 <h2
                   className="font-display font-black uppercase text-white leading-none mb-6"
                   style={{ fontSize: 'clamp(3rem, 7vw, 6rem)', letterSpacing: '-0.03em' }}
                 >
-                  Off The<br />
-                  <span className="text-otw">Wall.</span>
+                  We&apos;re Bringing<br />
+                  <span className="text-otw">The Party Back.</span>
                 </h2>
                 <div className="space-y-4">
                   <p className="font-body text-base text-white/60 leading-relaxed">
-                    OffTheWall is a multi-genre nightlife brand built for the culture. We create standalone nightlife experiences, collaborative events with LoveNRnB, and official concert and festival afterparties.
+                    OffTheWall is for the people who love good music, aren&apos;t afraid to dance and know how to have a good time. We&apos;re bringing different cultures, communities and sounds together on one dance floor.
                   </p>
                   <p className="font-body text-base text-white/60 leading-relaxed">
-                    From Hip-hop to Afrobeats, R&amp;B to House — we move across genres because great music doesn&apos;t stay in one lane.
+                    No standing around trying to look cool. No egos. No boundaries between genres. Just good energy, good people and undeniable swag.
                   </p>
                   <p className="font-body text-base text-white/60 leading-relaxed">
-                    A Fifty Hospitality brand. Sister company to LoveNRnB.
+                    We don&apos;t do ordinary nights. We get OffTheWall. A Fifty Hospitality brand.
                   </p>
                 </div>
               </AnimatedSection>
@@ -110,8 +113,8 @@ export default function OffTheWallPage() {
               <AnimatedSection>
                 <div className="space-y-0 border-t border-white/10">
                   {[
-                    { label: 'Multi-Genre', value: 'Hip-hop · R&B · Afrobeats · Dancehall · House' },
-                    { label: 'Format', value: 'Standalone events, collaborations, afterparties' },
+                    { label: 'The Music', value: 'Hip-Hop · R&B · Bounce · Afrobeats · Dancehall · House' },
+                    { label: 'The Vibe', value: 'Swag. Movement. No egos. All genres. All people.' },
                   ].map(({ label, value }) => (
                     <div key={label} className="border-b border-white/10 py-5">
                       <p className="font-body text-2xs text-otw uppercase tracking-[0.2em] mb-1">{label}</p>
@@ -129,16 +132,16 @@ export default function OffTheWallPage() {
         <section className="bg-black">
           <div className="container mx-auto px-6 py-16 lg:py-24">
             <AnimatedSection className="text-center max-w-2xl mx-auto">
-              <p className="font-body text-2xs text-otw uppercase tracking-[0.3em] mb-5">Events</p>
+              <p className="font-body text-2xs text-otw uppercase tracking-[0.3em] mb-5">What&apos;s Next</p>
               <h2
                 className="font-display font-black uppercase text-white leading-none mb-6"
                 style={{ fontSize: 'clamp(3rem, 7vw, 6rem)', letterSpacing: '-0.03em' }}
               >
-                What&apos;s<br />
-                <span className="text-otw">Next.</span>
+                Come<br />
+                <span className="text-otw">Outside.</span>
               </h2>
               <p className="font-body text-base text-white/50 leading-relaxed mb-10">
-                Upcoming OffTheWall events, collaborative experiences, and official afterparties.
+                Find your next reason to hit the dance floor. From our signature parties to collaborative experiences and official afterparties, we&apos;re keeping the energy going.
               </p>
               <a
                 href="/offthewall/events"
@@ -155,13 +158,13 @@ export default function OffTheWallPage() {
         <section className="bg-black">
           <div className="container mx-auto px-6 py-16 lg:py-24">
             <AnimatedSection className="mb-12">
-              <p className="font-body text-2xs text-otw uppercase tracking-[0.3em] mb-4">Collaborations</p>
+              <p className="font-body text-2xs text-otw uppercase tracking-[0.3em] mb-4">OffTheWall × LoveNRnB</p>
               <h2
                 className="font-display font-black uppercase text-white leading-none"
                 style={{ fontSize: 'clamp(2.5rem, 6vw, 6rem)', letterSpacing: '-0.03em' }}
               >
-                OffTheWall<br />
-                <span className="text-otw">× LoveNRnB.</span>
+                Different Sounds.<br />
+                <span className="text-otw">Same Energy.</span>
               </h2>
             </AnimatedSection>
 
@@ -170,19 +173,19 @@ export default function OffTheWallPage() {
                 {
                   title: 'Drake vs. Kanye West',
                   subtitle: 'OffTheWall × LoveNRnB',
-                  desc: 'Two of the greatest catalogs in Hip-hop. One night.',
+                  desc: 'Two of the greatest catalogs in Hip-Hop. One dance floor. One undeniable night.',
                   badge: 'Collab Experience',
                 },
                 {
                   title: 'LoveNRnB Fest Official Afterparty',
                   subtitle: 'OffTheWall × LoveNRnB',
-                  desc: 'The official afterparty experience for LoveNRnB Fest.',
+                  desc: 'Two brands bringing people together through music, culture and unforgettable nights.',
                   badge: 'Festival Afterparty',
                 },
                 {
                   title: 'Concert Afterparties',
                   subtitle: 'OffTheWall',
-                  desc: 'Official afterparties for major tours and concerts coming to your city.',
+                  desc: 'The energy doesn\'t stop when the show ends. Official afterparties for major tours and concerts.',
                   badge: 'Afterparty',
                 },
               ].map(({ title, subtitle, desc, badge }) => (
@@ -219,8 +222,8 @@ export default function OffTheWallPage() {
                   className="font-display font-black uppercase text-white leading-none"
                   style={{ fontSize: 'clamp(2.5rem, 6vw, 6rem)', letterSpacing: '-0.03em' }}
                 >
-                  The Culture<br />
-                  <span className="text-otw">In Motion.</span>
+                  This Is What A<br />
+                  <span className="text-otw">Real Party Looks Like.</span>
                 </h2>
               </div>
               <a
@@ -273,11 +276,11 @@ export default function OffTheWallPage() {
                 className="font-display font-black uppercase text-white leading-none mb-8"
                 style={{ fontSize: 'clamp(3rem, 7vw, 7rem)', letterSpacing: '-0.03em' }}
               >
-                Get In<br />
-                <span className="text-otw">The Loop.</span>
+                Don&apos;t Miss<br />
+                <span className="text-otw">The Next Function.</span>
               </h2>
               <p className="font-body text-base text-white/50 leading-relaxed mb-10 max-w-lg mx-auto">
-                Be first to know about OffTheWall events, early access tickets, and exclusive experiences.
+                Get first access to upcoming parties, exclusive drops and everything OffTheWall.
               </p>
               <a
                 href="https://laylo.com/lovenrnb_/X16P9f"
