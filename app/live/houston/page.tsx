@@ -7,7 +7,7 @@ import { AnimatedSection } from '@/components/ui/AnimatedSection'
 export const metadata: Metadata = {
   title: 'LoveNRnB Live: Houston, TX — 2027',
   description:
-    'LoveNRnB Live comes to Houston twice in 2027. Feb 12: The Valentine\'s Experience. Apr 3: Road to LoveNRnB Fest at NOTO Houston.',
+    'LoveNRnB Live comes to Houston twice in 2027. Feb 12: The Valentine\'s Experience. Apr 3: Road to LoveNRnB Fest — 2000s vs. 2010s R&B at NOTO Houston.',
   openGraph: {
     title: 'LoveNRnB Live: Houston, TX — 2027',
     description: 'Two nights in Houston. Feb 12: The Valentine\'s Experience. Apr 3: Road to LoveNRnB Fest.',
@@ -155,8 +155,8 @@ export default function HoustonPage() {
                       The road to LoveNRnB Fest begins right here in Houston.
                     </p>
                     <p className="font-body text-base text-white/50 leading-relaxed mb-8">
-                      Experience an unforgettable night of R&amp;B, curated DJ sets, live entertainment
-                      and a special guest to be announced. This is your first look at what&apos;s coming.
+                      2000s vs. 2010s R&amp;B — the hits that defined two generations on one dance floor.
+                      Curated DJ sets, live entertainment and a special guest to be announced.
                     </p>
                     <a
                       href="https://laylo.com/lovenrnb_/m/sIogWr"
