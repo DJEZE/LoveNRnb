@@ -298,10 +298,10 @@ export default function EventsPage() {
                       Road to<br /><span className="text-gold">LoveNRnB Fest.</span>
                     </h2>
                     <p className="font-body text-base text-white/50 leading-relaxed mb-3 max-w-md">
-                      Saturday, April 3, 2027. The road to LoveNRnB Fest begins in Houston — 2000s vs. 2010s R&amp;B, curated DJ sets, live entertainment and a special guest TBA.
+                      Saturday, April 3, 2027. The road to LoveNRnB Fest begins in Houston — 2000s vs. 2010s, curated DJ sets, live entertainment and a special guest TBA.
                     </p>
                     <p className="font-body text-xs text-white/30 uppercase tracking-[0.15em] mb-8">
-                      2000s vs. 2010s · Special Guest To Be Announced
+                      Road to LoveNRnB Fest · 2000s vs. 2010s · Special Guest To Be Announced
                     </p>
                     <a
                       href="/live/houston"
