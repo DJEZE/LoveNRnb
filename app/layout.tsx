@@ -3,6 +3,7 @@ import { Barlow_Condensed, Inter, DM_Mono } from 'next/font/google'
 import { ShopProviders } from '@/components/shop/ShopProviders'
 import { SiteAnalytics } from '@/components/SiteAnalytics'
 import { AppClerkProvider } from '@/components/AppClerkProvider'
+import { Analytics } from '@vercel/analytics/next'
 import './globals.css'
 
 const barlowCondensed = Barlow_Condensed({
@@ -124,6 +125,7 @@ export default function RootLayout({
         </AppClerkProvider>
 
         <SiteAnalytics />
+        <Analytics />
       </body>
     </html>
   )
