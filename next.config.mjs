@@ -20,7 +20,9 @@ const nextConfig = {
       "object-src 'none'",
       "frame-ancestors 'none'",
       "form-action 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://*.js.stripe.com https://m.stripe.network https://*.clerk.com https://*.clerk.accounts.dev https://challenges.cloudflare.com https://cdn.amplitude.com https://*.amplitude.com https://www.clarity.ms https://*.clarity.ms https://www.googletagmanager.com https://www.google-analytics.com https://connect.facebook.net",
+      // 'self' allows the same-origin script at /_vercel/insights/script.js.
+      // va.vercel-scripts.com is the development script (script.debug.js).
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://*.js.stripe.com https://m.stripe.network https://*.clerk.com https://*.clerk.accounts.dev https://challenges.cloudflare.com https://cdn.amplitude.com https://*.amplitude.com https://www.clarity.ms https://*.clarity.ms https://www.googletagmanager.com https://www.google-analytics.com https://connect.facebook.net https://va.vercel-scripts.com",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "img-src 'self' data: blob: https://*.stripe.com https://files.stripe.com https://stripe-camo.global.ssl.fastly.net https://*.blob.vercel-storage.com https://*.public.blob.vercel-storage.com https://i.ytimg.com https://i.scdn.co https://*.scdn.co https://*.spotifycdn.com https://images.unsplash.com https://cdn.sanity.io https://www.facebook.com https://*.clerk.com https://img.clerk.com https://www.google-analytics.com https://www.googletagmanager.com",
       "font-src 'self' data: https://fonts.gstatic.com",
