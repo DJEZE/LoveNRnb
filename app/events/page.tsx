@@ -78,7 +78,7 @@ export default function EventsPage() {
                       featuring the sounds of SZA, Kehlani, Bryson Tiller, PARTYNEXTDOOR and more.
                     </p>
                     <p className="font-body text-xs text-white/30 uppercase tracking-[0.15em] mb-8">
-                      VIP Seating Available · DJ-Led Experience
+                      VIP Seating Available · DJ-Led Experience · Special Guest To Be Announced
                     </p>
                     <a
                       href="/e/lovenrnb-the-valentine-s-experience"
