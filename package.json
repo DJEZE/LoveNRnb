@@ -24,6 +24,7 @@
     "@stripe/stripe-js": "^10.5.0",
     "@tailwindcss/forms": "^0.5.7",
     "@vercel/blob": "^2.9.0",
+    "@vercel/speed-insights": "^2.1.1",
     "clsx": "^2.1.1",
     "date-fns": "^3.6.0",
     "framer-motion": "^11.3.24",
