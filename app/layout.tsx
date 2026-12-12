@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import { Barlow_Condensed, Inter, DM_Mono } from 'next/font/google'
+import { Analytics } from '@vercel/analytics/next'
 import { ShopProviders } from '@/components/shop/ShopProviders'
 import { SiteAnalytics } from '@/components/SiteAnalytics'
 import { AppClerkProvider } from '@/components/AppClerkProvider'
@@ -124,6 +125,7 @@ export default function RootLayout({
         </AppClerkProvider>
 
         <SiteAnalytics />
+        <Analytics />
       </body>
     </html>
   )
