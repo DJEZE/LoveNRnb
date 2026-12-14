@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { useUser } from '@clerk/clerk-expo'
 import { Image } from 'expo-image'
 import { Link, router } from 'expo-router'
@@ -6,10 +7,11 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { Avatar } from '@/components/Avatar'
 import { CityPicker } from '@/components/CityPicker'
 import { EventCard } from '@/components/EventCard'
-import { SITE_URL, cityLabel, formatDate } from '@/lib/api'
+import { SITE_URL, api, cityLabel, formatDate, type BrandTile } from '@/lib/api'
 import { useEvents } from '@/lib/events'
 import { colors, radius } from '@/lib/theme'
 
+// Fallback only: the tiles are read from /api/mobile/brands (editable in the website admin).
 const BRANDS = [
   { name: 'LoveNRnB Live', sub: 'Concerts & DJ Experiences', img: `${SITE_URL}/images/hero-concert.jpg`, key: 'live' },
   { name: 'LoveNRnB Fest', sub: 'The festival experience', img: `${SITE_URL}/images/fest-jacquees-stage.jpg`, key: 'fest' },
@@ -18,6 +20,12 @@ const BRANDS = [
 ]
 
 export default function Home() {
+  const [tiles, setTiles] = useState<BrandTile[] | null>(null)
+  useEffect(() => { api.brandTiles().then(setTiles).catch(() => setTiles(null)) }, [])
+  const brands = BRANDS.map((b) => {
+    const t = tiles?.find((x) => x.key === b.key)
+    return t ? { ...b, name: t.name, sub: t.tagline, img: t.image ?? b.img } : b
+  })
   const { cityEvents, loading, error, refresh } = useEvents()
   const { user } = useUser()
   const featured = cityEvents[0]
@@ -67,7 +75,7 @@ export default function Home() {
 
         <Text style={[s.h2, { marginTop: 28 }]}>Explore Experiences</Text>
         <View style={s.grid}>
-          {BRANDS.map((b) => (
+          {brands.map((b) => (
             <Pressable key={b.name} style={s.brand} onPress={() => router.push({ pathname: '/brand/[key]', params: { key: b.key } })}>
               <Image source={{ uri: b.img }} style={StyleSheet.absoluteFill} contentFit="cover" />
               <View style={s.brandShade} />

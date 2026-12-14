@@ -121,8 +121,9 @@ function Block({ b }: { b: BrandBlock }) {
           {it.sub ? <Text style={s.body}>{it.sub}</Text> : null}
         </View>
       ))}
-      {b.images?.filter(isLogo).map((src) => <LogoImage key={src} uri={src} />)}
-      {b.images?.some((src) => !isLogo(src)) ? <PhotoGrid photos={b.images.filter((src) => !isLogo(src)).map((src) => ({ src }))} /> : null}
+      {/* Logos and lone images are shown whole at their real aspect ratio; groups of photos use the grid. */}
+      {b.images?.filter((src) => isLogo(src) || b.images!.length === 1).map((src) => <LogoImage key={src} uri={src} />)}
+      {b.images && b.images.length > 1 && b.images.some((src) => !isLogo(src)) ? <PhotoGrid photos={b.images.filter((src) => !isLogo(src)).map((src) => ({ src }))} /> : null}
       {b.gallery?.length ? <PhotoGrid photos={b.gallery} /> : null}
     </View>
   )

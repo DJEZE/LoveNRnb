@@ -1,5 +1,8 @@
 import type { Metadata } from 'next'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
+import { loadWebBrandDoc } from '@/lib/brand-doc'
+
+export const revalidate = 60
 
 export const metadata: Metadata = {
   title: 'OffTheWall Recap — Nightlife Moments',
@@ -39,7 +42,13 @@ const EVENTS = [
   },
 ]
 
-export default function OffTheWallRecapPage() {
+export default async function OffTheWallRecapPage() {
+  // Photo groups come from the admin-editable OffTheWall content (blocks whose id starts with "recap-").
+  const doc = await loadWebBrandDoc('offthewall')
+  const groups = doc.blocks.filter((b) => b.id.startsWith('recap-') && b.images?.length)
+  const events = groups.length > 0
+    ? groups.map((b) => ({ id: b.id, title: b.title ?? 'Recap', subtitle: b.kicker ?? '', photos: (b.images ?? []).map((i) => i.src) }))
+    : EVENTS
   return (
     <main className="bg-black min-h-screen pt-28">
         {/* Header */}
@@ -70,7 +79,7 @@ export default function OffTheWallRecapPage() {
         {/* Recap */}
         <section className="bg-black">
           <div className="container mx-auto px-6 py-16 lg:py-24 max-w-6xl">
-            {EVENTS.map((event) => (
+            {events.map((event) => (
               <AnimatedSection key={event.id} className="mb-20">
                 {/* Event label */}
                 <div className="flex items-baseline gap-4 mb-8">

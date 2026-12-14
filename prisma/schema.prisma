@@ -724,3 +724,15 @@ model ScannerToken {
 
   @@map("scanner_tokens")
 }
+
+/// Editable brand page content (live, fest, offthewall, closequarterz). One row per brand key.
+/// `data` is the validated BrandDoc JSON (see lib/brand-doc.ts). No row means the built-in default is used.
+model BrandContent {
+  id        String   @id @default(cuid())
+  brandKey  String   @unique @map("brand_key")
+  data      Json
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("brand_contents")
+}

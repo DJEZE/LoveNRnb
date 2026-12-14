@@ -51,6 +51,11 @@ const PRIMARY: NavItem[] = [
 
 const MORE: NavItem[] = [
   {
+    href: '/admin/brands',
+    label: 'Brand pages',
+    icon: icon('M4 6h16M4 12h16M4 18h10'),
+  },
+  {
     href: '/admin/scanner',
     label: 'Scanners',
     icon: icon('M12 4v1m0 14v1M4 12h1m14 0h1M6.343 6.343l.707.707M16.95 16.95l.707.707M6.343 17.657l.707-.707M16.95 7.05l.707-.707M12 8a4 4 0 100 8 4 4 0 000-8z'),
