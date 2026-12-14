@@ -1,0 +1,76 @@
+// Same signing, pass URL and shape as owned-tickets.ts, selected by ticket id.
+import { ConfigError, siteOrigin } from './config'
+import { getPrisma } from './db'
+import { loadSigningKeys, signTicketToken } from './qr'
+import { applePassConfigured } from './apple-pass'
+
+export type OwnedTicket = {
+  id: string
+  orderPublicNumber: string
+  eventName: string
+  eventDate: string | null
+  ticketTypeName: string
+  admits: number
+  checkedIn: boolean
+  signedToken: string | null
+  applePassUrl: string | null
+  pendingTransfer: boolean
+}
+
+export async function listOwnedTicketsByIds(ids: string[], now = new Date()): Promise<OwnedTicket[]> {
+  const prisma = getPrisma()
+  const tickets = await prisma.ticket.findMany({
+    where: { id: { in: ids }, status: { in: ['issued', 'checked_in'] } },
+    include: {
+      event: { select: { name: true, startsAt: true } },
+      order: { select: { publicNumber: true } },
+      ticketType: { select: { name: true, admits: true } },
+    },
+    orderBy: { issuedAt: 'desc' },
+    take: 200,
+  })
+  const pending = tickets.length === 0
+    ? []
+    : await prisma.ticketTransfer.findMany({
+      where: {
+        ticketId: { in: tickets.map((ticket) => ticket.id) },
+        status: 'pending',
+        expiresAt: { gt: now },
+      },
+      select: { ticketId: true },
+    })
+  const pendingIds = new Set(pending.map((row) => row.ticketId))
+  let sign: ((ticketId: string, eventId: string, version: number) => string | null) = () => null
+  try {
+    const keys = loadSigningKeys()
+    sign = (ticketId, eventId, version) => {
+      try {
+        return signTicketToken({ tid: ticketId, eid: eventId, v: version, kid: keys.kid }, keys)
+      } catch {
+        return null
+      }
+    }
+  } catch (error) {
+    if (!(error instanceof ConfigError)) throw error
+  }
+  const appleEnabled = applePassConfigured()
+  const origin = siteOrigin()
+  return tickets.map((ticket) => {
+    const signedToken = sign(ticket.id, ticket.eventId, ticket.tokenVersion)
+    const applePassUrl = signedToken && appleEnabled && ticket.status === 'issued'
+      ? `${origin}/api/tickets/apple-pass/${encodeURIComponent(signedToken)}`
+      : null
+    return {
+      id: ticket.id,
+      orderPublicNumber: ticket.order.publicNumber,
+      eventName: ticket.event.name,
+      eventDate: ticket.event.startsAt?.toISOString() ?? null,
+      ticketTypeName: ticket.ticketType.name,
+      admits: ticket.ticketType.admits,
+      checkedIn: ticket.status === 'checked_in',
+      signedToken,
+      applePassUrl,
+      pendingTransfer: pendingIds.has(ticket.id),
+    }
+  })
+}

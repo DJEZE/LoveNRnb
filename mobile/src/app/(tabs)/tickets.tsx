@@ -6,7 +6,7 @@ import { ActivityIndicator, Alert, FlatList, Platform, Pressable, RefreshControl
 import QRCode from 'react-native-qrcode-svg'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { SignedOut } from '@/components/SignedOut'
-import { api, formatDate, formatTime, type OwnedTicket } from '@/lib/api'
+import { ApiError, api, formatDate, formatTime, type OwnedTicket } from '@/lib/api'
 import { useTokenGetter } from '@/lib/auth'
 import { loadTickets, saveTickets } from '@/lib/offline'
 import { colors, radius } from '@/lib/theme'
@@ -17,16 +17,20 @@ export default function Tickets() {
   const [tickets, setTickets] = useState<OwnedTicket[]>([])
   const [loading, setLoading] = useState(true)
   const [offline, setOffline] = useState(false)
+  const [authProblem, setAuthProblem] = useState(false)
 
   const load = useCallback(async () => {
     try {
       const fresh = await api.tickets(getToken)
       setTickets(fresh)
       setOffline(false)
+      setAuthProblem(false)
       await saveTickets(fresh)
-    } catch {
+    } catch (e) {
+      // A 401 is a sign-in problem, not "offline": say so instead of silently showing old tickets.
+      setAuthProblem(e instanceof ApiError && e.status === 401)
       setTickets(await loadTickets())
-      setOffline(true)
+      setOffline(!(e instanceof ApiError && e.status === 401))
     } finally {
       setLoading(false)
     }
@@ -45,6 +49,7 @@ export default function Tickets() {
     <SafeAreaView style={s.root} edges={['top']}>
       <Text style={s.title}>My Tickets</Text>
       {offline && <Text style={s.offline}>Offline — showing saved tickets</Text>}
+      {authProblem && <Text style={s.offline}>Your session expired. Sign out and sign in again to refresh your tickets.</Text>}
       <FlatList
         data={[...upcoming, ...past]}
         keyExtractor={(t) => t.id}
@@ -71,6 +76,7 @@ function TicketCard({ t, past }: { t: OwnedTicket; past: boolean }) {
     <View style={[s.card, past && { opacity: 0.55 }]}>
       <Text style={s.event}>{t.eventName}</Text>
       <Text style={s.tier}>{t.ticketTypeName} · admits {t.admits}</Text>
+      {t.quantity && t.quantity > 1 ? <Text style={s.meta}>Ticket {t.position} of {t.quantity}</Text> : <Text style={s.meta}>Quantity 1</Text>}
       {t.eventDate && <Text style={s.meta}>{formatDate(t.eventDate)} · {formatTime(t.eventDate)}</Text>}
       {t.signedToken && !t.checkedIn ? (
         <View style={s.qr}><QRCode value={t.signedToken} size={220} backgroundColor="#fff" color="#000" /></View>

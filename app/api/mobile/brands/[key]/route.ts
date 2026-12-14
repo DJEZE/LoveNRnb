@@ -1,16 +1,17 @@
 import { NextResponse } from 'next/server'
 import { getTopVideos } from '@/lib/closequarterz/videos'
 import { loadLiveMarkets } from '@/lib/live-markets'
+import { publicOrigin, absoluteUrl } from '@/lib/mobile-url'
 import { BRAND_KEYS, brandContent } from '@/lib/mobile-brands'
 import { loadMobileEvents, type BrandKey } from '@/lib/mobile-events'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-export async function GET(req: Request, { params }: { params: Promise<{ key: string }> }) {
+export async function GET(_req: Request, { params }: { params: Promise<{ key: string }> }) {
   const { key } = await params
   if (!BRAND_KEYS.includes(key as BrandKey)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  const origin = new URL(req.url).origin
+  const origin = publicOrigin()
   const brand = brandContent(key as BrandKey, origin)
   // Events: the same published-event query as the public listing, grouped by brand rule.
   const all = await loadMobileEvents(origin)
@@ -35,7 +36,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ key: str
       id: v.id,
       youtubeId: v.youtubeId,
       title: v.title,
-      thumbnailUrl: v.thumbnailUrl,
+      thumbnailUrl: absoluteUrl(v.thumbnailUrl),
       artistName: v.artistName,
       viewCount: v.viewCount,
     }))

@@ -8,6 +8,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { Alert, Linking, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import MapView, { Marker } from 'react-native-maps'
+import { PhotoViewer } from '@/components/Gallery'
 import { api, type EventTiers } from '@/lib/api'
 import { useTokenGetter } from '@/lib/auth'
 import { useEvents } from '@/lib/events'
@@ -26,6 +27,7 @@ export default function EventDetail() {
   const [saved, setSaved] = useState(false)
   const [page, setPage] = useState(0)
   const [more, setMore] = useState(false)
+  const [viewer, setViewer] = useState<number | null>(null)
   const [coord, setCoord] = useState<{ latitude: number; longitude: number } | null>(null)
   const { width } = useWindowDimensions()
 
@@ -99,7 +101,7 @@ export default function EventDetail() {
               onScroll={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}
               scrollEventThrottle={16}
             >
-              {images.map((uri) => <Image key={uri} source={{ uri }} style={{ width, aspectRatio: 1, backgroundColor: colors.surface }} contentFit="cover" />)}
+              {images.map((uri, i) => <Pressable key={uri} onPress={() => setViewer(i)}><Image source={{ uri }} style={{ width, aspectRatio: 1, backgroundColor: colors.surface }} contentFit="cover" /></Pressable>)}
             </ScrollView>
             {images.length > 1 ? (
               <View style={s.dots}>
@@ -205,6 +207,7 @@ export default function EventDetail() {
         </View>
       </ScrollView>
 
+      <PhotoViewer photos={images.map((src) => ({ src }))} index={viewer} onClose={() => setViewer(null)} />
       <View style={s.bar}>
         <Pressable
           style={[s.buy, !d.buy.enabled && { opacity: 0.4 }]}

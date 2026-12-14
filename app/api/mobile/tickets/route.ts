@@ -2,19 +2,25 @@ import { currentUser } from '@clerk/nextjs/server'
 import { NextResponse } from 'next/server'
 import { readClerkProfile } from '@/lib/accounts/session'
 import { linkVerifiedOrders, upsertClerkUser, viewerForClerkUser } from '@/lib/accounts/sync'
-import { listOwnedTickets } from '@/lib/tickets/owned-tickets'
+import { ticketsForAccount } from '@/lib/mobile-tickets'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
+const mask = (email: string) => email.replace(/^(.).*(@.*)$/, '$1***$2')
+
 /**
- * Same as /api/customer/tickets, but across every VERIFIED email on the Clerk account (case-insensitive),
- * not only the primary one. Guest orders for each verified email are linked to the account
- * (additive update of clerkUserId/customerId only, as the website does).
+ * Tickets for the signed-in app user. The Clerk session token (Authorization: Bearer) is verified by
+ * middleware with the live Clerk secret; verified emails are read from Clerk, never from the request.
+ * Every verified email is matched case-insensitively and trimmed against ticket owner and order emails,
+ * and past guest orders are linked to the account (additive update only).
  */
 export async function GET() {
   const profile = await readClerkProfile()
-  if (!profile) return NextResponse.json({ error: 'Not logged in' }, { status: 401 })
+  if (!profile) {
+    console.info(JSON.stringify({ level: 'info', msg: 'mobile_tickets_unauthenticated' }))
+    return NextResponse.json({ error: 'Not logged in' }, { status: 401 })
+  }
   const viewer = await viewerForClerkUser(profile.clerkUserId)
   if (viewer.deleted) return NextResponse.json({ error: 'Not logged in' }, { status: 401 })
 
@@ -28,13 +34,25 @@ export async function GET() {
   if (profile.primaryEmailVerified && profile.primaryEmail) {
     verified.set(profile.primaryEmail.trim().toLowerCase(), profile.primaryEmail.trim())
   }
-  if (verified.size === 0) return NextResponse.json({ tickets: [] })
 
-  const customerId = viewer.customerId ?? await upsertClerkUser(profile).catch(() => null)
-  const merged = new Map<string, Awaited<ReturnType<typeof listOwnedTickets>>[number]>()
-  for (const email of verified.values()) {
-    if (customerId) await linkVerifiedOrders(customerId, profile.clerkUserId, email).catch(() => 0)
-    for (const ticket of await listOwnedTickets(email)) merged.set(ticket.id, ticket)
+  let linked = 0
+  const customerId = verified.size > 0 ? (viewer.customerId ?? await upsertClerkUser(profile).catch(() => null)) : null
+  if (customerId) {
+    for (const email of verified.values()) {
+      linked += await linkVerifiedOrders(customerId, profile.clerkUserId, email).catch(() => 0)
+    }
   }
-  return NextResponse.json({ tickets: [...merged.values()] })
+
+  const { tickets, stats } = verified.size > 0
+    ? await ticketsForAccount(profile.clerkUserId, [...verified.keys()])
+    : { tickets: [], stats: { verifiedEmails: 0, byOwnerEmail: 0, byOrderEmail: 0, byClerkUser: 0, total: 0 } }
+  console.info(JSON.stringify({
+    level: 'info',
+    msg: 'mobile_tickets_lookup',
+    clerkUserId: profile.clerkUserId,
+    emails: [...verified.values()].map(mask),
+    ordersLinked: linked,
+    ...stats,
+  }))
+  return NextResponse.json({ tickets })
 }

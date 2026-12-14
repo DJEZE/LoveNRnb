@@ -2,6 +2,7 @@ import { Image } from 'expo-image'
 import { useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { PhotoGrid } from '@/components/Gallery'
 import { EventCard } from '@/components/EventCard'
 import { api, type BrandBlock, type BrandPage } from '@/lib/api'
 import { colors, radius } from '@/lib/theme'
@@ -93,11 +94,8 @@ function Block({ b }: { b: BrandBlock }) {
           {it.sub ? <Text style={s.body}>{it.sub}</Text> : null}
         </View>
       ))}
-      {b.images?.length ? (
-        <View style={s.gallery}>
-          {b.images.map((src) => <Image key={src} source={{ uri: src }} style={s.tile} contentFit="cover" />)}
-        </View>
-      ) : null}
+      {b.images?.length ? <PhotoGrid photos={b.images.map((src) => ({ src }))} /> : null}
+      {b.gallery?.length ? <PhotoGrid photos={b.gallery} /> : null}
     </View>
   )
 }
@@ -127,7 +125,5 @@ const s = StyleSheet.create({
   metric: { flex: 1, backgroundColor: colors.card, borderRadius: radius.card, padding: 14, alignItems: 'center' },
   metricValue: { color: colors.gold, fontSize: 24, fontWeight: '800' },
   metricLabel: { color: colors.muted, fontSize: 10, letterSpacing: 1, textAlign: 'center', marginTop: 4 },
-  gallery: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  tile: { width: '48.5%', aspectRatio: 1, borderRadius: 12, backgroundColor: colors.surface },
   video: { width: '100%', aspectRatio: 16 / 9, borderRadius: 12, backgroundColor: colors.surface },
 })
