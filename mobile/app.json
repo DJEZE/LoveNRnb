@@ -41,6 +41,12 @@
         }
       ],
       "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "LoveNRnB uses your photos so you can choose a profile picture."
+        }
+      ],
       "expo-web-browser",
       [
         "expo-location",

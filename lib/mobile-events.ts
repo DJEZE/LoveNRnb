@@ -1,0 +1,70 @@
+import { getPrisma } from '@/lib/tickets/db'
+import { publicEventUrl } from '@/lib/tickets/public-url'
+
+export type BrandKey = 'live' | 'fest' | 'offthewall' | 'closequarterz'
+
+/**
+ * Which brand page an event belongs to.
+ * OffTheWall page = brand offthewall or collab (same as app/offthewall/events).
+ * Fest page = Fest events and "Road to LoveNRnB Fest". Everything else is LoveNRnB Live.
+ */
+export function brandKeyForEvent(e: { name: string; slug: string; brand: string }): BrandKey {
+  const text = `${e.name} ${e.slug}`
+  if (/close[\s-]*quarterz/i.test(text)) return 'closequarterz'
+  if (e.brand === 'offthewall' || e.brand === 'collab') return 'offthewall'
+  if (/fest|road[\s-]*to/i.test(text)) return 'fest'
+  return 'live'
+}
+
+export function firstFlyer(value: string | null): string | null {
+  if (!value) return null
+  if (value.startsWith('[')) {
+    try {
+      const parsed: unknown = JSON.parse(value)
+      const first = Array.isArray(parsed) ? parsed.find((v) => typeof v === 'string') : null
+      return typeof first === 'string' ? first : null
+    } catch {
+      return null
+    }
+  }
+  return value
+}
+
+/** Same filter the public listing and /live use: published, founder confirmed, not sample, not over. */
+export async function loadMobileEvents(origin: string) {
+  const events = await getPrisma().event.findMany({
+    where: {
+      status: 'published',
+      confirmation: 'founder_confirmed',
+      isSample: false,
+      startsAt: { gte: new Date(Date.now() - 6 * 60 * 60 * 1000) },
+    },
+    select: {
+      slug: true,
+      name: true,
+      description: true,
+      startsAt: true,
+      doorsAt: true,
+      agePolicy: true,
+      flyerUrl: true,
+      heroImageUrl: true,
+      brand: true,
+      venue: { select: { name: true, address: true, city: true, state: true, timezone: true } },
+    },
+    orderBy: { startsAt: 'asc' },
+    take: 200,
+  })
+  return events.map((e) => ({
+    slug: e.slug,
+    name: e.name,
+    description: e.description,
+    startsAt: e.startsAt.toISOString(),
+    doorsAt: e.doorsAt.toISOString(),
+    agePolicy: e.agePolicy,
+    imageUrl: e.heroImageUrl ?? firstFlyer(e.flyerUrl),
+    brand: e.brand,
+    brandKey: brandKeyForEvent(e),
+    venue: e.venue,
+    url: publicEventUrl(e.slug, origin),
+  }))
+}

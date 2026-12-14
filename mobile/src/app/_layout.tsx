@@ -25,8 +25,8 @@ export default function RootLayout() {
       <StripeProvider publishableKey={stripeKey} merchantIdentifier="merchant.com.lovenrnb.app" urlScheme="lovenrnb">
         <EventsProvider>
           <StatusBar style="light" />
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-            <Stack.Screen name="(tabs)" />
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, headerBackTitle: 'Back', headerBackButtonDisplayMode: 'minimal' }}>
+            <Stack.Screen name="(tabs)" options={{ title: 'Home' }} />
             <Stack.Screen name="event/[slug]" options={{ headerShown: true, title: '', headerTransparent: true, headerTintColor: colors.text }} />
             <Stack.Screen name="brand/[key]" options={{ headerShown: true, title: '', headerTransparent: true, headerTintColor: colors.text }} />
             <Stack.Screen name="orders" options={{ headerShown: true, title: 'Order history', headerStyle: { backgroundColor: colors.bg }, headerTintColor: colors.text }} />

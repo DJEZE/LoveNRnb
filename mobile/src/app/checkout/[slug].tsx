@@ -14,23 +14,25 @@ import {
   ApiError, SITE_URL, api, money,
   type Buyer, type EventTiers, type Promo, type Quote, type SheetSection, type SheetTier,
 } from '@/lib/api'
+import { colors, radius } from '@/lib/theme'
 
-// Website tokens: black background, white/10-15 borders, brand red #CC0000 buttons.
+// The app's own design system (lib/theme.ts). Only the content and flow match the website.
 const C = {
-  bg: '#000000',
-  red: '#CC0000',
-  white: '#FFFFFF',
+  bg: colors.bg,
+  red: colors.red,
+  gold: colors.gold,
+  white: colors.text,
   w80: 'rgba(255,255,255,0.8)',
   w70: 'rgba(255,255,255,0.7)',
-  w60: 'rgba(255,255,255,0.6)',
-  w50: 'rgba(255,255,255,0.5)',
-  w45: 'rgba(255,255,255,0.45)',
-  w30: 'rgba(255,255,255,0.3)',
-  b10: 'rgba(255,255,255,0.1)',
-  b15: 'rgba(255,255,255,0.15)',
-  b20: 'rgba(255,255,255,0.2)',
-  s03: 'rgba(255,255,255,0.03)',
-  s04: 'rgba(255,255,255,0.04)',
+  w60: colors.muted,
+  w50: colors.muted,
+  w45: colors.muted,
+  w30: '#666666',
+  b10: colors.border,
+  b15: colors.border,
+  b20: colors.border,
+  s03: colors.card,
+  s04: colors.surface,
   green: '#4ade80',
 }
 
@@ -324,7 +326,7 @@ export default function Checkout() {
 
   const busy = phase === 'paying'
   const header = (
-    <View style={[s.header, { paddingTop: Platform.OS === 'ios' ? 14 : insets.top + 8 }]}>
+    <View style={[s.header, { paddingTop: Platform.OS === 'ios' ? 18 : insets.top + 8 }]}>
       {step === 'checkout' ? (
         <Pressable onPress={() => { setStep('tickets'); setError('') }} hitSlop={12} accessibilityLabel="Back" style={s.headerBtn}>
           <Ionicons name="arrow-back" size={22} color={C.w70} />
@@ -389,7 +391,7 @@ export default function Checkout() {
 
         <View style={[s.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
           <Pressable onPress={() => setAgreed((v) => !v)} style={s.agreeRow} accessibilityRole="checkbox" accessibilityState={{ checked: agreed }}>
-            <View style={[s.box, agreed && { backgroundColor: C.white }]}>{agreed ? <Ionicons name="checkmark" size={14} color="#000" /> : null}</View>
+            <View style={[s.box, agreed && { backgroundColor: C.red, borderColor: C.red }]}>{agreed ? <Ionicons name="checkmark" size={14} color={C.white} /> : null}</View>
             <Text style={s.agreeText}>
               I agree to the{' '}
               <Text style={s.link} onPress={() => openSite('/terms')}>Terms</Text> and{' '}
@@ -419,7 +421,7 @@ export default function Checkout() {
                 <Text style={s.lineText} numberOfLines={1}>{l.tier.name}</Text>
                 <View style={s.badge}><Text style={s.badgeText}>{l.tickets}</Text></View>
               </View>
-              <Text style={s.lineText}>{money(l.tier.priceCents * l.quantity)}</Text>
+              <Text style={s.price}>{money(l.tier.priceCents * l.quantity)}</Text>
             </View>
           ))}
         </View>
@@ -436,7 +438,7 @@ export default function Checkout() {
           ) : (
             <>
               <TextInput
-                style={[s.input, { flex: 1, height: 32, fontSize: 13 }]}
+                style={[s.input, { flex: 1, height: 40, fontSize: 14 }]}
                 value={promoText}
                 onChangeText={setPromoText}
                 placeholder="Promo code"
@@ -445,7 +447,7 @@ export default function Checkout() {
                 autoCorrect={false}
                 onSubmitEditing={applyPromo}
               />
-              <Pressable onPress={applyPromo} disabled={promoBusy || !promoText.trim() || !quote} style={[s.outlineBtn, { height: 32, paddingHorizontal: 12 }, (promoBusy || !promoText.trim() || !quote) && { opacity: 0.4 }]}>
+              <Pressable onPress={applyPromo} disabled={promoBusy || !promoText.trim() || !quote} style={[s.outlineBtn, { height: 40, paddingHorizontal: 14 }, (promoBusy || !promoText.trim() || !quote) && { opacity: 0.4 }]}>
                 <Text style={[s.outlineBtnText, { fontSize: 11 }]}>{promoBusy ? 'CHECKING' : 'APPLY'}</Text>
               </Pressable>
             </>
@@ -473,8 +475,8 @@ export default function Checkout() {
           {GENDERS.map((g) => {
             const on = gender === g.value
             return (
-              <Pressable key={g.value} onPress={() => setGender(g.value)} style={[s.seg, on ? { backgroundColor: C.white } : { borderWidth: 1, borderColor: C.b20 }]} accessibilityState={{ selected: on }}>
-                <Text style={[s.segText, { color: on ? '#000' : C.w80 }]}>{g.label}</Text>
+              <Pressable key={g.value} onPress={() => setGender(g.value)} style={[s.seg, on ? { backgroundColor: C.red } : { backgroundColor: C.s03 }]} accessibilityState={{ selected: on }}>
+                <Text style={[s.segText, { color: on ? C.white : C.w80 }]}>{g.label}</Text>
               </Pressable>
             )
           })}
@@ -504,7 +506,7 @@ export default function Checkout() {
 
         {isSignedIn && !hasSavedCustomer && !isFree ? (
           <Pressable onPress={() => setSaveCard((v) => !v)} style={[s.agreeRow, { marginTop: 12 }]} accessibilityRole="checkbox" accessibilityState={{ checked: saveCard }}>
-            <View style={[s.box, saveCard && { backgroundColor: C.white }]}>{saveCard ? <Ionicons name="checkmark" size={14} color="#000" /> : null}</View>
+            <View style={[s.box, saveCard && { backgroundColor: C.red, borderColor: C.red }]}>{saveCard ? <Ionicons name="checkmark" size={14} color={C.white} /> : null}</View>
             <Text style={s.agreeText}>Save this card for next time. Stripe stores the card. We only do this if you check this box.</Text>
           </Pressable>
         ) : null}
@@ -513,7 +515,7 @@ export default function Checkout() {
 
         <View style={[s.lineRow, { marginTop: 16 }]}>
           <Text style={s.total}>Total due</Text>
-          <Text style={s.total}>{totalCents !== undefined ? money(totalCents) : '—'}</Text>
+          <Text style={s.totalPrice}>{totalCents !== undefined ? money(totalCents) : '—'}</Text>
         </View>
       </ScrollView>
 
@@ -552,9 +554,9 @@ function TierCard({ tier, qty, onStep }: { tier: SheetTier; qty: number; onStep:
         ) : <Text style={[s.small, { color: 'rgba(255,255,255,0.4)' }]}>{tier.saleLabel}</Text>}
       </View>
       <View style={s.tierDivider} />
-      <Text style={s.lineText}>
+      <Text style={s.price}>
         {tier.allInLabel}
-        <Text style={{ color: C.w45 }}> incl. {tier.feeLabel} fees</Text>
+        <Text style={{ color: C.w45, fontWeight: '400' }}> incl. {tier.feeLabel} fees</Text>
       </Text>
       {tier.size > 1 ? (
         <View style={s.pack}><Ionicons name="cart-outline" size={12} color={C.w70} /><Text style={s.packText}>{tier.size} pack</Text></View>
@@ -569,51 +571,53 @@ const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
   center: { flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', padding: 24 },
   muted: { color: C.w60, fontSize: 14, textAlign: 'center' },
-  doneTitle: { color: C.white, fontSize: 28, fontWeight: '700', marginBottom: 8 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: C.b10 },
+  doneTitle: { color: C.white, fontSize: 28, fontWeight: '800', marginBottom: 8 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 12 },
   headerBtn: { width: 40 },
-  title: { flex: 1, textAlign: 'center', color: C.white, fontSize: 16, fontWeight: '600' },
-  group: { borderWidth: 1, borderColor: C.b10, backgroundColor: C.s03, borderRadius: 16, padding: 12, marginBottom: 12 },
+  title: { flex: 1, textAlign: 'center', color: C.white, fontSize: 18, fontWeight: '800' },
+  group: { backgroundColor: C.s03, borderRadius: radius.card, padding: 14, marginBottom: 12 },
   groupHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  groupLabel: { color: C.white, fontSize: 14 },
-  from: { marginLeft: 'auto', color: C.w50, fontSize: 12 },
-  tier: { borderWidth: 1, borderColor: C.b10, backgroundColor: C.s04, borderRadius: 12, padding: 12 },
+  groupLabel: { color: C.white, fontSize: 16, fontWeight: '800' },
+  from: { marginLeft: 'auto', color: C.gold, fontSize: 13, fontWeight: '700' },
+  tier: { backgroundColor: C.s04, borderRadius: radius.button, padding: 14 },
   tierTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   tierDivider: { height: 1, backgroundColor: C.b10, marginVertical: 12 },
-  stepBtn: { width: 36, height: 36, borderRadius: 8, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
-  stepText: { color: '#000', fontSize: 20, fontWeight: '600', lineHeight: 24 },
-  qty: { width: 24, textAlign: 'center', color: C.white, fontSize: 14, fontWeight: '600' },
-  pack: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginTop: 8, backgroundColor: C.b10, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  stepBtn: { width: 36, height: 36, borderRadius: radius.pill, backgroundColor: C.b10, alignItems: 'center', justifyContent: 'center' },
+  stepText: { color: C.white, fontSize: 20, fontWeight: '700', lineHeight: 24 },
+  qty: { width: 24, textAlign: 'center', color: C.white, fontSize: 15, fontWeight: '700' },
+  pack: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginTop: 8, backgroundColor: C.b10, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2 },
   packText: { color: C.w70, fontSize: 11 },
-  eyebrow: { color: C.w50, fontSize: 12, letterSpacing: 1.9 },
-  input: { height: 36, borderWidth: 1, borderColor: C.b15, backgroundColor: '#000', paddingHorizontal: 12, color: C.white, fontSize: 14 },
-  outlineBtn: { height: 36, paddingHorizontal: 16, borderWidth: 1, borderColor: C.b20, alignItems: 'center', justifyContent: 'center' },
-  outlineBtnText: { color: C.white, fontSize: 12, letterSpacing: 1 },
-  footer: { borderTopWidth: 1, borderTopColor: C.b10, paddingHorizontal: 16, paddingTop: 12, backgroundColor: C.bg },
-  agreeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  box: { width: 18, height: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)', borderRadius: 3, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-  agreeText: { flex: 1, color: C.w60, fontSize: 11, lineHeight: 16 },
-  link: { color: C.w80, textDecorationLine: 'underline' },
-  hint: { color: C.w45, fontSize: 12, marginTop: 8 },
-  err: { color: C.red, fontSize: 12, marginTop: 8 },
-  cta: { height: 48, borderRadius: 999, backgroundColor: C.red, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
-  ctaText: { color: C.white, fontSize: 16, fontWeight: '600' },
+  eyebrow: { color: C.gold, fontSize: 12, fontWeight: '700', letterSpacing: 1.4 },
+  input: { height: 46, backgroundColor: C.s04, borderRadius: radius.button, paddingHorizontal: 14, color: C.white, fontSize: 15 },
+  outlineBtn: { height: 46, paddingHorizontal: 16, borderRadius: radius.button, backgroundColor: C.b10, alignItems: 'center', justifyContent: 'center' },
+  outlineBtnText: { color: C.white, fontSize: 12, fontWeight: '800', letterSpacing: 1 },
+  footer: { paddingHorizontal: 20, paddingTop: 12, backgroundColor: 'rgba(0,0,0,0.92)' },
+  agreeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  box: { width: 20, height: 20, borderWidth: 1, borderColor: C.w60, borderRadius: 6, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  agreeText: { flex: 1, color: C.w60, fontSize: 12, lineHeight: 17 },
+  link: { color: C.gold, textDecorationLine: 'underline' },
+  hint: { color: C.w60, fontSize: 12, marginTop: 8 },
+  err: { color: C.red, fontSize: 13, marginTop: 8 },
+  cta: { backgroundColor: C.red, paddingVertical: 16, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+  ctaText: { color: C.white, fontSize: 17, fontWeight: '800' },
   lineRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   lineName: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
-  lineText: { color: C.white, fontSize: 14 },
-  badge: { backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 },
+  lineText: { color: C.white, fontSize: 15 },
+  price: { color: C.gold, fontSize: 15, fontWeight: '700' },
+  badge: { backgroundColor: C.b10, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 1 },
   badgeText: { color: C.white, fontSize: 12 },
   promoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 12 },
   small: { fontSize: 12 },
   divider: { height: 1, backgroundColor: C.b10, marginVertical: 14 },
-  fieldHint: { color: C.w45, fontSize: 12, marginTop: 4 },
-  legend: { color: C.w60, fontSize: 10, letterSpacing: 1.4 },
-  seg: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  segText: { fontSize: 11, textAlign: 'center' },
-  method: { marginTop: 4, height: 44, borderWidth: 1, borderColor: C.b15, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  menu: { marginTop: 4, borderWidth: 1, borderColor: C.b15, borderRadius: 12, overflow: 'hidden' },
-  menuItem: { paddingHorizontal: 12, paddingVertical: 10 },
-  total: { color: C.white, fontSize: 16, fontWeight: '600' },
-  consent: { color: C.w45, fontSize: 11, textAlign: 'center', marginTop: 8, lineHeight: 15 },
-  consentLink: { color: C.w70, textDecorationLine: 'underline' },
+  fieldHint: { color: C.w60, fontSize: 12, marginTop: 4 },
+  legend: { color: C.gold, fontSize: 11, fontWeight: '700', letterSpacing: 1.4 },
+  seg: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderRadius: radius.button },
+  segText: { fontSize: 12, fontWeight: '700', textAlign: 'center' },
+  method: { marginTop: 6, height: 48, backgroundColor: C.s03, borderRadius: radius.button, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  menu: { marginTop: 4, backgroundColor: C.s03, borderRadius: radius.button, overflow: 'hidden' },
+  menuItem: { paddingHorizontal: 14, paddingVertical: 12 },
+  total: { color: C.white, fontSize: 18, fontWeight: '800' },
+  totalPrice: { color: C.gold, fontSize: 18, fontWeight: '800' },
+  consent: { color: C.w60, fontSize: 11, textAlign: 'center', marginTop: 8, lineHeight: 15 },
+  consentLink: { color: C.gold, textDecorationLine: 'underline' },
 })
