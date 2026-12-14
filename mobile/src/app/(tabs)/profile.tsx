@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { Avatar } from '@/components/Avatar'
 import { SignedOut } from '@/components/SignedOut'
 import { SITE_URL, api, type Customer } from '@/lib/api'
+import { useStaffRole } from '@/lib/staff'
 import { useTokenGetter } from '@/lib/auth'
 import { clearTickets } from '@/lib/offline'
 import { colors, radius } from '@/lib/theme'
@@ -18,6 +19,8 @@ export default function Profile() {
   const { isSignedIn, signOut } = useAuth()
   const { user } = useUser()
   const getToken = useTokenGetter()
+  const role = useStaffRole()
+  const [portalBusy, setPortalBusy] = useState(false)
   const [me, setMe] = useState<Customer | null>(null)
   const [first, setFirst] = useState('')
   const [last, setLast] = useState('')
@@ -100,6 +103,19 @@ export default function Profile() {
       try { await user?.delete(); await clearTickets() } catch { Alert.alert('Could not delete account', 'Please contact support@lovenrnb.com.') }
     } },
   ])
+  // One-time link (60 seconds) that signs the in-app browser into the website admin.
+  const openAdminPortal = async () => {
+    if (portalBusy) return
+    setPortalBusy(true)
+    try {
+      const { url } = await api.adminHandoff(getToken)
+      await WebBrowser.openBrowserAsync(url)
+    } catch {
+      Alert.alert('Admin portal', 'Could not open the admin portal. Try again.')
+    } finally {
+      setPortalBusy(false)
+    }
+  }
   const legal = (path: string) => WebBrowser.openBrowserAsync(`${SITE_URL}${path}`)
   const photoUrl = user?.hasImage ? user.imageUrl : null
   const set = (patch: Partial<Customer>) => setMe((m) => (m ? { ...m, ...patch } : m))
@@ -170,6 +186,12 @@ export default function Profile() {
           {status ? <Text style={s.muted}>{status}</Text> : null}
         </View>
 
+        {role === 'admin' ? (
+          <Pressable style={s.link} onPress={openAdminPortal} disabled={portalBusy}><Text style={s.rowText}>{portalBusy ? 'Opening…' : 'Admin portal'}</Text></Pressable>
+        ) : null}
+        {role === 'admin' || role === 'door_staff' ? (
+          <Pressable style={s.link} onPress={() => router.push('/door')}><Text style={s.rowText}>Door mode</Text></Pressable>
+        ) : null}
         <Pressable style={s.link} onPress={() => legal('/terms')}><Text style={s.rowText}>Terms</Text></Pressable>
         <Pressable style={s.link} onPress={() => legal('/privacy-policy')}><Text style={s.rowText}>Privacy policy</Text></Pressable>
         <Pressable style={s.link} onPress={() => legal('/refund-policy')}><Text style={s.rowText}>Refund policy</Text></Pressable>

@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import type { PaymentIntentSnapshot, SessionSnapshot } from './stripe-events'
 import type { EmailSender } from './email'
 import { ensureTicketEmail } from './email'
+import { isDoorPlaceholderEmail } from '@/lib/staff/door-email'
 import { getPrisma, isCapViolation, isUniqueConflict, type Tx } from './db'
 import { heldAdmissions, lockTicketType, releaseSignaledHolds } from './inventory'
 import type { TicketPayments } from './payments'
@@ -533,9 +534,12 @@ export async function fulfillMultiTierSession(
       }
 
       await consumePromoUse(tx, charge.promoCodeId, enforcePromo, event.id)
-      await tx.ticketEmail.create({
-        data: { orderId: order.id, kind: 'tickets', status: 'pending', nextAttemptAt: new Date() },
-      })
+      // A walk-up buyer who gave no email has a placeholder address. Nothing is ever mailed to it.
+      if (!isDoorPlaceholderEmail(holds[0].buyerEmail)) {
+        await tx.ticketEmail.create({
+          data: { orderId: order.id, kind: 'tickets', status: 'pending', nextAttemptAt: new Date() },
+        })
+      }
       return { kind: 'issued' as const, orderId: order.id }
     }, { timeout: 20_000, maxWait: 10_000 })
   } catch (error) {
@@ -555,6 +559,7 @@ export async function fulfillMultiTierSession(
   if (result.kind === 'oversell') {
     if (paidCents > 0) await completeOversellRefund(result.orderId, deps.payments, deps.sender)
   } else {
+    if (isDoorPlaceholderEmail(holds[0].buyerEmail)) return result
     await ensureTicketEmail(result.orderId, 'tickets', deps.sender)
     void syncBuyerToLaylo({ email: holds[0].buyerEmail, name: holds[0].buyerName, phone: holds[0].buyerPhone })
     void syncBrevoContact({ email: holds[0].buyerEmail, firstName: holds[0].buyerName ?? '', lastName: '', phone: holds[0].buyerPhone, marketingOptIn: true }, { apiKey: process.env.BREVO_API_KEY, listId: process.env.BREVO_LIST_ID })

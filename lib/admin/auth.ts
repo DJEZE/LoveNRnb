@@ -59,6 +59,8 @@ export async function verifySession(token: string): Promise<AdminUser | null> {
     return null
   }
   if (!session.adminUser.isActive) return null
+  // Door staff only use the app's door mode. They never get web admin access.
+  if (session.adminUser.role === 'door_staff') return null
   return session.adminUser
 }
 

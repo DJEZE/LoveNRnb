@@ -5,6 +5,7 @@ import { brevoSender, type EmailSender } from './email'
 import { applyDispute } from './disputes'
 import { expireCheckoutSession, fulfillMultiTierSession, fulfillPaidSession, fulfillPaymentIntentSucceeded, releasePaymentIntentHolds } from './fulfill'
 import { stripePayments, type TicketPayments } from './payments'
+import { afterDoorFulfillment } from '@/lib/staff/door'
 import { applyChargeRefunded } from './refunds'
 import type { TicketWebhookEvent } from './stripe-events'
 
@@ -60,7 +61,16 @@ export async function processTicketWebhook(
         await expireCheckoutSession(event.session)
         break
       case 'payment_intent.succeeded':
-        await fulfillPaymentIntentSucceeded(event.paymentIntent, { payments, sender })
+        {
+          const fulfilled = await fulfillPaymentIntentSucceeded(event.paymentIntent, { payments, sender })
+          // Door sales: same fulfillment as online, then auto check-in + sales report row (both idempotent).
+          if (fulfilled.kind === 'issued' && fulfilled.orderId && event.paymentIntent.metadata?.source === 'door') {
+            await afterDoorFulfillment({
+              orderId: fulfilled.orderId,
+              staffEmail: event.paymentIntent.metadata.staff_email || 'door',
+            })
+          }
+        }
         break
       case 'payment_intent.payment_failed':
       case 'payment_intent.canceled':

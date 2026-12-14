@@ -736,3 +736,24 @@ model BrandContent {
 
   @@map("brand_contents")
 }
+
+/// One-time token that signs a phone into the web admin. Stored hashed, 60 second life.
+model AdminHandoffToken {
+  id          String    @id @default(cuid())
+  tokenHash   String    @unique @map("token_hash")
+  adminUserId String    @map("admin_user_id")
+  expiresAt   DateTime  @map("expires_at")
+  usedAt      DateTime? @map("used_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@map("admin_handoff_tokens")
+}
+
+/// An order sold at the door, and the staff member who sold it.
+model DoorSale {
+  orderId    String   @id @map("order_id")
+  staffEmail String   @map("staff_email")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@map("door_sales")
+}
