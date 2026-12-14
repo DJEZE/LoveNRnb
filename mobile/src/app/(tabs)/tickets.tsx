@@ -18,10 +18,20 @@ export default function Tickets() {
   const [loading, setLoading] = useState(true)
   const [offline, setOffline] = useState(false)
   const [authProblem, setAuthProblem] = useState(false)
+  const [emails, setEmails] = useState<string[]>([])
 
   const load = useCallback(async () => {
     try {
-      const fresh = await api.tickets(getToken)
+      let res
+      try {
+        res = await api.tickets(getToken)
+      } catch (e) {
+        // A stale cached token can cause a 401. Retry once with a freshly minted token.
+        if (e instanceof ApiError && e.status === 401) res = await api.tickets(getToken, true)
+        else throw e
+      }
+      const fresh = res.tickets
+      setEmails(res.emails ?? [])
       setTickets(fresh)
       setOffline(false)
       setAuthProblem(false)
@@ -55,7 +65,16 @@ export default function Tickets() {
         keyExtractor={(t) => t.id}
         contentContainerStyle={{ padding: 20, gap: 16 }}
         refreshControl={<RefreshControl refreshing={false} onRefresh={load} tintColor={colors.text} />}
-        ListEmptyComponent={<Text style={s.empty}>No tickets yet.</Text>}
+        ListEmptyComponent={
+          <View>
+            <Text style={s.empty}>No tickets yet.</Text>
+            {!offline && !authProblem && emails.length > 0 ? (
+              <Text style={s.emptyHelp}>
+                Signed in as {emails.join(', ')}.{'\n'}Tickets are tied to the email you bought with. Sign in with that email or add it under Profile.
+              </Text>
+            ) : null}
+          </View>
+        }
         renderItem={({ item }) => <TicketCard t={item} past={past.includes(item)} />}
       />
     </SafeAreaView>
@@ -98,6 +117,7 @@ const s = StyleSheet.create({
   center: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
   title: { color: colors.text, fontSize: 28, fontWeight: '800', paddingHorizontal: 20, paddingTop: 8 },
   offline: { color: colors.gold, paddingHorizontal: 20, marginTop: 6 },
+  emptyHelp: { color: colors.muted, textAlign: 'center', marginTop: 12, lineHeight: 20, paddingHorizontal: 12 },
   empty: { color: colors.muted, textAlign: 'center', marginTop: 40 },
   card: { backgroundColor: colors.card, borderRadius: radius.card, padding: 18, gap: 6, alignItems: 'center' },
   event: { color: colors.text, fontSize: 20, fontWeight: '800', textAlign: 'center' },

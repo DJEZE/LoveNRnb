@@ -1,11 +1,31 @@
 import { Ionicons } from '@expo/vector-icons'
 import { Image } from 'expo-image'
 import { useEffect, useState } from 'react'
-import { FlatList, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { FlatList, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp } from 'react-native'
+import type { ImageStyle } from 'expo-image'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { colors } from '@/lib/theme'
 
 export type Photo = { src: string; caption?: string }
+
+/** Photo with a placeholder while loading, and one automatic retry if it fails. Failing URLs are logged. */
+function RetryImage({ uri, style, contentFit }: { uri: string; style: StyleProp<ImageStyle>; contentFit: 'cover' | 'contain' }) {
+  const [attempt, setAttempt] = useState(0)
+  return (
+    <Image
+      key={attempt}
+      source={{ uri: attempt === 0 ? uri : `${uri}${uri.includes('?') ? '&' : '?'}retry=${attempt}` }}
+      style={[{ backgroundColor: colors.surface }, style]}
+      contentFit={contentFit}
+      transition={150}
+      placeholder={{ blurhash: 'L00000fQfQfQfQfQfQfQfQfQfQfQ' }}
+      onError={() => {
+        console.warn(`[gallery] image failed to load: ${uri}`)
+        if (attempt < 2) setTimeout(() => setAttempt((n) => n + 1), 1200 * (attempt + 1))
+      }}
+    />
+  )
+}
 
 /** Full-screen swipeable viewer. Pass the index to start on; null closes it. */
 export function PhotoViewer({ photos, index, onClose }: { photos: Photo[]; index: number | null; onClose: () => void }) {
@@ -28,7 +48,7 @@ export function PhotoViewer({ photos, index, onClose }: { photos: Photo[]; index
           onMomentumScrollEnd={(e) => setCurrent(Math.round(e.nativeEvent.contentOffset.x / width))}
           renderItem={({ item }) => (
             <Pressable onPress={onClose} style={{ width, height }}>
-              <Image source={{ uri: item.src }} style={{ width, height }} contentFit="contain" />
+              <RetryImage uri={item.src} style={{ width, height }} contentFit="contain" />
             </Pressable>
           )}
         />
@@ -52,7 +72,7 @@ export function PhotoGrid({ photos }: { photos: Photo[] }) {
       <View style={s.grid}>
         {photos.map((p, i) => (
           <Pressable key={p.src} style={s.tile} onPress={() => setOpen(i)} accessibilityLabel={p.caption ?? `Photo ${i + 1}`}>
-            <Image source={{ uri: p.src }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+            <RetryImage uri={p.src} style={StyleSheet.absoluteFill as ImageStyle} contentFit="cover" />
             {p.caption ? <View style={s.shade}><Text style={s.tileCaption} numberOfLines={2}>{p.caption}</Text></View> : null}
           </Pressable>
         ))}

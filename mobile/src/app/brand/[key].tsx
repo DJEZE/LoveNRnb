@@ -1,7 +1,8 @@
 import { Image } from 'expo-image'
 import { router, useLocalSearchParams } from 'expo-router'
+import * as WebBrowser from 'expo-web-browser'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { PhotoGrid } from '@/components/Gallery'
 import { EventCard } from '@/components/EventCard'
 import { api, type BrandBlock, type BrandPage, type CqSession } from '@/lib/api'
@@ -78,7 +79,7 @@ function SessionRow({ v }: { v: CqSession }) {
   return (
     <Pressable
       style={({ pressed }) => [s.card, pressed && { opacity: 0.7 }]}
-      onPress={() => Linking.openURL(`https://www.youtube.com/watch?v=${v.youtubeId}`)}
+      onPress={() => WebBrowser.openBrowserAsync(`https://www.youtube.com/watch?v=${v.youtubeId}`)}
       accessibilityRole="button"
       accessibilityLabel={v.artistName ?? v.title}
     >
