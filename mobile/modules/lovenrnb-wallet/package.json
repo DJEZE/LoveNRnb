@@ -1,0 +1,1 @@
+{ "name": "lovenrnb-wallet", "version": "1.0.0", "description": "Presents Apple's native Add to Wallet screen for .pkpass data", "main": "src/index.tsx", "license": "UNLICENSED" }
