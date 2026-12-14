@@ -114,14 +114,6 @@ export type CqSession = {
   category: 'artist_session' | 'dj_session' | null
   viewCount: number | null
 }
-export type CqSessionDetail = CqSession & {
-  description: string | null
-  durationSecs: number | null
-  publishedAt: string | null
-  secondaryGenres: string[]
-  instagramUrl: string | null
-  watchUrl: string
-}
 export type Promo = {
   promoCodeId: string
   code: string
@@ -202,7 +194,6 @@ export const api = {
     ),
   orders: (t: TokenGetter) => request<{ orders: OrderSummary[] }>('/api/customer/orders', t).then((r) => r.orders),
   brand: (key: string) => request<BrandPage>(`/api/mobile/brands/${encodeURIComponent(key)}`),
-  cqSession: (id: string) => request<{ session: CqSessionDetail }>(`/api/mobile/cq/sessions/${encodeURIComponent(id)}`).then((r) => r.session),
   claim: (t: TokenGetter, email: string) =>
     request<{ message: string }>('/api/customer/claim', t, { method: 'POST', body: JSON.stringify({ email }) }),
   uploadPhoto: async (t: TokenGetter, uri: string, mime: string) => {
