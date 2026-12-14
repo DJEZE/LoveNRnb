@@ -3,6 +3,13 @@ import { buildSections } from '@/lib/mobile-sheet'
 import { getPublicEventBySlug } from '@/lib/tickets/catalog'
 import { eventAboutText, eventHidesAddress, eventTagline, formatEventSchedule, publicAddress } from '@/lib/tickets/event-display'
 import { eventHeroImages } from '@/lib/tickets/event-images'
+import { buyOffer, publicFromCents } from '@/lib/tickets/offer'
+import { getCachedSpotifySong } from '@/lib/spotify-cache'
+import { withSpotifyFallback } from '@/lib/spotify'
+
+// Same host constants as components/event/PublicEventPage.tsx.
+const HOST_NAME = 'LoveNRnB'
+const HOST_EMAIL = 'eze@lovenrnb.com'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -12,6 +19,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const event = await getPublicEventBySlug(slug)
   if (!event) return NextResponse.json({ error: 'Event not found' }, { status: 404 })
   const { sections } = buildSections(event)
+  const offer = buyOffer({ salesMode: event.salesMode, tiers: event.tiers, fromCents: publicFromCents(event.tiers) })
+  const spotify = await withSpotifyFallback(event.spotifyTrackUrl, (url) => getCachedSpotifySong(url)).catch(() => null)
   return NextResponse.json({
     eventId: event.id,
     slug: event.slug,
@@ -30,6 +39,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
       images: eventHeroImages(event.heroImageUrl, event.extraImages),
       lineup: event.lineup.map((p) => ({ id: p.id, name: p.name, role: p.role, photoUrl: p.photoUrl ?? null })),
       salesMode: event.salesMode,
+      endsAt: event.endsAt,
+      timeZone: event.venue.timezone,
+      host: { name: HOST_NAME, email: HOST_EMAIL, verified: true },
+      spotify: spotify ? { title: spotify.title, artist: spotify.artist ?? null, artUrl: spotify.artUrl ?? null, openUrl: spotify.openUrl } : null,
+      buy: { label: offer.label, enabled: offer.enabled },
     },
     sections,
   }, { headers: { 'Cache-Control': 'no-store' } })

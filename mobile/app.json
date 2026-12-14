@@ -56,6 +56,12 @@
       ],
       "expo-notifications",
       [
+        "expo-calendar",
+        {
+          "calendarPermission": "LoveNRnB adds the event you choose to your calendar."
+        }
+      ],
+      [
         "@stripe/stripe-react-native",
         {
           "merchantIdentifier": "merchant.com.lovenrnb.app",

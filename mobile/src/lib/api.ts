@@ -76,6 +76,11 @@ export type EventDetails = {
   images: string[]
   lineup: { id: string; name: string; role: string; photoUrl: string | null }[]
   salesMode: string
+  endsAt: string | null
+  timeZone: string
+  host: { name: string; email: string; verified: boolean }
+  spotify: { title: string; artist: string | null; artUrl: string | null; openUrl: string } | null
+  buy: { label: string; enabled: boolean }
 }
 export type EventTiers = { eventId: string; slug: string; name: string; startsAt: string; venue: Venue; details: EventDetails; sections: SheetSection[] }
 export type BrandBlock = {
