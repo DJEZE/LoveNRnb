@@ -69,7 +69,6 @@ export function brandContent(key: BrandKey, origin: string): BrandContent {
             paragraphs: [
               'LoveNRnB is officially headed to South by Southwest as an Official Music Showcase Presenter. A curated showcase of emerging R&B talent, fresh sounds, and artists shaping the future of the genre.',
             ],
-            images: [img('/images/sxsw-logo.png')],
           },
         ],
       }
