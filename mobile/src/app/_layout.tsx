@@ -4,6 +4,7 @@ import { StripeProvider } from '@stripe/stripe-react-native'
 import { Stack } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { Text, View } from 'react-native'
+import { useAutoUpdate } from '@/lib/updates'
 import { EventsProvider } from '@/lib/events'
 import { colors } from '@/lib/theme'
 
@@ -11,6 +12,7 @@ const clerkKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? ''
 const stripeKey = process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? ''
 
 export default function RootLayout() {
+  useAutoUpdate()
   if (!clerkKey) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
