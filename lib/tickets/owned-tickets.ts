@@ -1,7 +1,8 @@
-import { ConfigError } from './config'
+import { ConfigError, siteOrigin } from './config'
 import { getPrisma } from './db'
 import { emailsMatch } from './access-code'
 import { loadSigningKeys, signTicketToken } from './qr'
+import { applePassConfigured } from './apple-pass'
 
 export type OwnedTicket = {
   id: string
@@ -12,6 +13,7 @@ export type OwnedTicket = {
   admits: number
   checkedIn: boolean
   signedToken: string | null
+  applePassUrl: string | null
   pendingTransfer: boolean
 }
 
@@ -59,15 +61,24 @@ export async function listOwnedTickets(email: string, now = new Date()): Promise
   } catch (error) {
     if (!(error instanceof ConfigError)) throw error
   }
-  return tickets.map((ticket) => ({
-    id: ticket.id,
-    orderPublicNumber: ticket.order.publicNumber,
-    eventName: ticket.event.name,
-    eventDate: ticket.event.startsAt?.toISOString() ?? null,
-    ticketTypeName: ticket.ticketType.name,
-    admits: ticket.ticketType.admits,
-    checkedIn: ticket.status === 'checked_in',
-    signedToken: sign(ticket.id, ticket.eventId, ticket.tokenVersion),
-    pendingTransfer: pendingIds.has(ticket.id),
-  }))
+  const appleEnabled = applePassConfigured()
+  const origin = siteOrigin()
+  return tickets.map((ticket) => {
+    const signedToken = sign(ticket.id, ticket.eventId, ticket.tokenVersion)
+    const applePassUrl = signedToken && appleEnabled && ticket.status === 'issued'
+      ? `${origin}/api/tickets/apple-pass/${encodeURIComponent(signedToken)}`
+      : null
+    return {
+      id: ticket.id,
+      orderPublicNumber: ticket.order.publicNumber,
+      eventName: ticket.event.name,
+      eventDate: ticket.event.startsAt?.toISOString() ?? null,
+      ticketTypeName: ticket.ticketType.name,
+      admits: ticket.ticketType.admits,
+      checkedIn: ticket.status === 'checked_in',
+      signedToken,
+      applePassUrl,
+      pendingTransfer: pendingIds.has(ticket.id),
+    }
+  })
 }

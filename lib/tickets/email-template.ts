@@ -66,6 +66,7 @@ export type TicketEmailInput = {
   totalCents: number
   tickets: EmailTicketCard[]
   walletUrl: string | null
+  applePassUrl?: string | null
   buyer?: { name: string; email: string; phone?: string | null }
   logoSrc?: string
   stampedAt?: Date
@@ -151,6 +152,7 @@ export function buildTicketEmail(input: TicketEmailInput): RenderedTicketEmail {
   const logoSrc = usableImageSrc(input.logoSrc) ?? usableImageSrc(`${input.origin}${LIVE_LOGO_PATH}`)
   const heroSrc = usableImageSrc(input.heroImageUrl)
   const walletUrl = usableHttpUrl(input.walletUrl)
+  const applePassUrl = usableHttpUrl(input.applePassUrl ?? null)
   const calendar = calendarEvent(input, {
     place,
     pageUrl,
@@ -195,6 +197,7 @@ export function buildTicketEmail(input: TicketEmailInput): RenderedTicketEmail {
     `Add to Google Calendar: ${gcal}`,
     `A calendar file is attached (${icsFilename}).`,
     walletUrl ? `Add to Google Wallet: ${walletUrl}` : '',
+    input.applePassUrl ? `Add to Apple Wallet: ${input.applePassUrl}` : '',
     '',
     `Questions? Email ${SUPPORT_EMAIL}`,
     'LoveNRnB, Houston, TX',
@@ -235,9 +238,10 @@ export function buildTicketEmail(input: TicketEmailInput): RenderedTicketEmail {
       ${emailButton(gcal, 'Add to Google Calendar', 'outline')}
       <p style="margin:12px 0 0;font-family:${FONT};font-size:13px;line-height:18px;color:${MUTED};">A calendar file is attached (${escapeHtml(icsFilename)}).</p>
     `, '8px 24px 8px'),
-    walletUrl ? contentRow(`
-      <p style="margin:0 0 12px;font-family:${FONT};font-size:12px;line-height:16px;letter-spacing:0.16em;text-transform:uppercase;color:${MUTED};">Save it on your phone</p>
-      ${emailButton(walletUrl, 'Add to Google Wallet', 'outline')}
+    (walletUrl || applePassUrl) ? contentRow(`
+      <p style="margin:0 0 12px;font-family:${FONT};font-size:12px;line-height:16px;letter-spacing:0.16em;text-transform:uppercase;color:${MUTED};">Save to your phone</p>
+      ${applePassUrl ? emailButton(applePassUrl, 'Add to Apple Wallet', 'outline') : ''}
+      ${walletUrl ? `<div style="margin-top:${applePassUrl ? '8px' : '0'}">${emailButton(walletUrl, 'Add to Google Wallet', 'outline')}</div>` : ''}
     `, '8px 24px 20px') : '',
     footerRows(`Questions? Email <a href="mailto:${escapeHtml(SUPPORT_EMAIL)}" style="color:${CREAM};text-decoration:underline;">${escapeHtml(SUPPORT_EMAIL)}</a>`, RECEIPT_LINE),
   ]

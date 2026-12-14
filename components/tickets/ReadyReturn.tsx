@@ -36,6 +36,7 @@ export function ReadyReturn({ view, signedIn }: { view: ReturnOrderView; signedI
               orderNumber={ticket.orderNumber}
               qrSvg={ticket.qrSvg}
               walletUrl={ticket.walletUrl}
+              applePassUrl={ticket.applePassUrl}
             />
           </div>
         ))}

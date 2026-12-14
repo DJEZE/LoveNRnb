@@ -8,6 +8,8 @@ import { loadSigningKeys, signTicketToken } from './qr'
 import { freeOrderClientSecret, secretsMatch } from './return-access'
 import type { PaymentIntentSnapshot } from './stripe-events'
 import { googleWalletSaveUrl } from './wallet'
+import { applePassConfigured, buildApplePassToken } from './apple-pass'
+import { siteOrigin } from './config'
 import { formatChicagoDate } from './zoned-time'
 
 export type ReturnViewer = AccountViewer | null
@@ -34,6 +36,7 @@ export type ReturnTicketView = {
   orderNumber: string
   qrSvg: string | null
   walletUrl: string | null
+  applePassUrl: string | null
 }
 
 export type ReturnOrderView = {
@@ -282,6 +285,10 @@ export async function loadReturnTickets(orderId: string): Promise<ReturnOrderVie
         tickets: [ticket],
       }, [ticket])
       : null
+    const appleToken = buildApplePassToken(ticket)
+    const applePassUrl = appleToken && applePassConfigured()
+      ? `${siteOrigin()}/api/tickets/apple-pass/${encodeURIComponent(appleToken)}`
+      : null
     tickets.push({
       id: ticket.id,
       eventName: order.event.name,
@@ -292,6 +299,7 @@ export async function loadReturnTickets(orderId: string): Promise<ReturnOrderVie
       orderNumber: order.publicNumber,
       qrSvg,
       walletUrl,
+      applePassUrl,
     })
   }
 
