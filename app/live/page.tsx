@@ -4,28 +4,14 @@ import { Navigation } from '@/components/Navigation'
 import { Footer } from '@/components/Footer'
 import { EmailCapture } from '@/components/sections/EmailCapture'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
+import { loadLiveMarkets } from '@/lib/live-markets'
+
+export const revalidate = 60
 
 export const metadata: Metadata = {
   title: 'LoveNRnB Live — Touring Concert Experience',
-  description: 'LoveNRnB Live is a traveling R&B concert and party experience coming to New Orleans, Dallas, Atlanta, and beyond in 2027. Plus, an official SXSW 2027 Music Showcase.',
+  description: 'LoveNRnB Live is a traveling R&B concert and party experience coming to cities across the country. Plus, an official SXSW 2027 Music Showcase.',
 }
-
-const MARKETS_2027 = [
-  {
-    city: 'New Orleans',
-    state: 'LA',
-    status: 'Feb 27, 2027',
-    href: '/live/new-orleans',
-    description: "A celebration of 2000s vs. 2010s R&B with a special guest to be announced. The Concert & Party Experience comes to the culture capital of the South.",
-  },
-  {
-    city: 'Austin',
-    state: 'TX',
-    status: 'Apr 17, 2027',
-    href: '/live/austin',
-    description: 'US vs. UK R&B. Two cultures, two sounds, one unforgettable night at Riviere Austin.',
-  },
-]
 
 const FORMAT = [
   { step: '01', label: 'DJ Sets', description: 'High energy DJ performances setting the tone before artists hit the stage.' },
@@ -33,7 +19,10 @@ const FORMAT = [
   { step: '03', label: 'Nightlife', description: 'The party continues. R&B, good people, and unforgettable moments.' },
 ]
 
-export default function LivePage() {
+export default async function LivePage() {
+  const markets = await loadLiveMarkets()
+  const shortDate = (m: { dateLabel: string }) => m.dateLabel.replace(/, \d{4}$/, '')
+  const nextMarket = markets[0]
   return (
     <>
       <Navigation />
@@ -81,23 +70,19 @@ export default function LivePage() {
                   <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse flex-shrink-0" />
                   <span className="font-body text-2xs text-gold uppercase tracking-[0.2em]">Just Announced</span>
                 </div>
-                <p className="font-body text-sm text-white/70">
-                  <span className="font-semibold text-white">New Orleans</span>
-                  <span className="text-white/40 mx-2">·</span>
-                  Feb 27
-                  <span className="text-white/20 mx-3 hidden sm:inline">|</span>
-                </p>
-                <p className="font-body text-sm text-white/70 hidden sm:block">
-                  <span className="font-semibold text-white">Austin</span>
-                  <span className="text-white/40 mx-2">·</span>
-                  Apr 17, 2027
-                </p>
+                {markets.map((m, i) => (
+                  <p key={m.href} className={`font-body text-sm text-white/70${i > 0 ? ' hidden sm:block' : ''}`}>
+                    <span className="font-semibold text-white">{m.city}</span>
+                    <span className="text-white/40 mx-2">·</span>
+                    {m.dateLabel}
+                  </p>
+                ))}
               </div>
               <a
-                href="/live/austin"
+                href={nextMarket?.href ?? '/live'}
                 className="inline-flex items-center justify-center h-9 px-6 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200 flex-shrink-0"
               >
-                Get Early Access
+                {nextMarket?.cta ?? 'Get Early Access'}
               </a>
             </div>
           </div>
@@ -117,7 +102,7 @@ export default function LivePage() {
                     Think intimate venue, top tier sound, R&amp;B artists performing live alongside DJ sets that keep the energy going all night.
                   </p>
                   <p>
-                    After proving the concept in Houston, we&apos;re taking it on the road. New Orleans, Feb 27. Austin, April 17, 2027. More cities to be announced.
+                    After proving the concept in Houston, we&apos;re taking it on the road. {markets.length > 0 ? `${markets.map((m) => `${m.city}, ${shortDate(m)}`).join('. ')}. ` : ''}More cities to be announced.
                   </p>
                 </div>
               </AnimatedSection>
@@ -163,8 +148,8 @@ export default function LivePage() {
 
             <div className="w-full h-px bg-white/10 mb-0" />
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-px bg-white/10">
-              {MARKETS_2027.map(({ city, state, status, href, description }) => (
-                <div key={city} className="bg-black p-10 lg:p-12 border border-gold/30 relative">
+              {markets.map(({ city, state, dateLabel: status, href, description, cta }) => (
+                <div key={href} className="bg-black p-10 lg:p-12 border border-gold/30 relative">
                   <div className="inline-flex items-center gap-2 border border-gold/40 px-3 py-1.5 mb-5">
                     <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse flex-shrink-0" />
                     <span className="font-body text-2xs text-gold uppercase tracking-[0.2em]">Just Announced</span>
@@ -181,7 +166,7 @@ export default function LivePage() {
                     href={href}
                     className="inline-flex items-center justify-center h-10 px-6 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
                   >
-                    Get Early Access
+                    {cta}
                   </a>
                 </div>
               ))}
