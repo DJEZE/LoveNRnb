@@ -40,6 +40,13 @@ const clerkHandler = clerkMiddleware(async (_auth, request) => {
 
 const CLERK_PAGE = /^\/(account|sign-in|sign-up)(\/|$)/
 const CLERK_API = /^\/api\/(auth\/customer|customer)(\/|$)/
+// The iOS app signs in with a Clerk bearer token instead of a cookie. Run Clerk for those
+// requests only, so signed-in buyers get their account on checkout. Website calls are unchanged.
+const CLERK_APP_API = /^\/api\/(tickets|mobile)(\/|$)/
+
+function hasBearerToken(request: NextRequest) {
+  return /^Bearer\s+\S+/i.test(request.headers.get('authorization') ?? '')
+}
 
 function hasClerkCookie(request: NextRequest) {
   return request.cookies.getAll().some((cookie) => (
@@ -60,6 +67,7 @@ export default async function middleware(request: NextRequest, event: NextFetchE
   const needsClerk =
     CLERK_PAGE.test(pathname) ||
     CLERK_API.test(pathname) ||
+    (CLERK_APP_API.test(pathname) && hasBearerToken(request)) ||
     pathname === '/buy/success' ||
     request.nextUrl.searchParams.has('__clerk_handshake') ||
     hasClerkCookie(request)

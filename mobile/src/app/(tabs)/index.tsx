@@ -1,8 +1,9 @@
-import { Ionicons } from '@expo/vector-icons'
+import { useUser } from '@clerk/clerk-expo'
 import { Image } from 'expo-image'
 import { Link, router } from 'expo-router'
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { Avatar } from '@/components/Avatar'
 import { CityPicker } from '@/components/CityPicker'
 import { EventCard } from '@/components/EventCard'
 import { SITE_URL, cityLabel, formatDate } from '@/lib/api'
@@ -18,6 +19,7 @@ const BRANDS = [
 
 export default function Home() {
   const { cityEvents, loading, error, refresh } = useEvents()
+  const { user } = useUser()
   const featured = cityEvents[0]
   const upcoming = cityEvents.slice(1, 9)
 
@@ -29,7 +31,7 @@ export default function Home() {
       >
         <View style={s.top}>
           <Image source={require('../../../assets/images/lovenrnb-logo.png')} style={s.logo} contentFit="contain" />
-          <Link href="/(tabs)/profile" asChild><Pressable hitSlop={10}><Ionicons name="person-circle-outline" size={30} color={colors.text} /></Pressable></Link>
+          <Link href="/(tabs)/profile" asChild><Pressable hitSlop={10}><Avatar url={user?.hasImage ? user.imageUrl : null} name={user?.fullName} email={user?.primaryEmailAddress?.emailAddress} size={34} /></Pressable></Link>
         </View>
         <CityPicker />
 

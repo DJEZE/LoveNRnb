@@ -41,6 +41,12 @@
         }
       ],
       "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "LoveNRnB uses your photos so you can choose a profile picture."
+        }
+      ],
       "expo-web-browser",
       [
         "expo-location",
@@ -49,6 +55,12 @@
         }
       ],
       "expo-notifications",
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "LoveNRnB adds the event you choose to your calendar."
+        }
+      ],
       [
         "@stripe/stripe-react-native",
         {

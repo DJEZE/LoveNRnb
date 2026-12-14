@@ -1,5 +1,15 @@
 import { NextResponse } from 'next/server'
+import { buildSections } from '@/lib/mobile-sheet'
 import { getPublicEventBySlug } from '@/lib/tickets/catalog'
+import { eventAboutText, eventHidesAddress, eventTagline, formatEventSchedule, publicAddress } from '@/lib/tickets/event-display'
+import { eventHeroImages } from '@/lib/tickets/event-images'
+import { buyOffer, publicFromCents } from '@/lib/tickets/offer'
+import { getCachedSpotifySong } from '@/lib/spotify-cache'
+import { withSpotifyFallback } from '@/lib/spotify'
+
+// Same host constants as components/event/PublicEventPage.tsx.
+const HOST_NAME = 'LoveNRnB'
+const HOST_EMAIL = 'eze@lovenrnb.com'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -8,26 +18,33 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const { slug } = await params
   const event = await getPublicEventBySlug(slug)
   if (!event) return NextResponse.json({ error: 'Event not found' }, { status: 404 })
+  const { sections } = buildSections(event)
+  const offer = buyOffer({ salesMode: event.salesMode, tiers: event.tiers, fromCents: publicFromCents(event.tiers) })
+  const spotify = await withSpotifyFallback(event.spotifyTrackUrl, (url) => getCachedSpotifySong(url)).catch(() => null)
   return NextResponse.json({
+    eventId: event.id,
     slug: event.slug,
     name: event.name,
     startsAt: event.startsAt,
     venue: event.venue,
-    tiers: event.tiers
-      .filter((tier) => !tier.requiresAccessCode)
-      .map((tier) => ({
-        id: tier.id,
-        name: tier.name,
-        description: tier.description,
-        priceCents: tier.priceCents,
-        currency: tier.currency,
-        admits: tier.admits,
-        isTable: tier.isTable,
-        minPerOrder: tier.minPerOrder,
-        maxPerOrder: tier.maxPerOrder,
-        selectable: tier.selectable,
-        onSale: tier.onSale,
-        reason: tier.reason,
-      })),
+    details: {
+      tagline: eventTagline(event.description),
+      description: event.description.trim(),
+      about: eventAboutText(event.longDescription),
+      agePolicy: event.agePolicy,
+      doorsAt: event.doorsAt,
+      doorsLabel: event.doorsAt !== event.startsAt ? event.doorsLabel : null,
+      schedule: formatEventSchedule(event.startsAt, event.endsAt),
+      address: publicAddress(event.venue, { hideAddress: eventHidesAddress(event) }),
+      images: eventHeroImages(event.heroImageUrl, event.extraImages),
+      lineup: event.lineup.map((p) => ({ id: p.id, name: p.name, role: p.role, photoUrl: p.photoUrl ?? null })),
+      salesMode: event.salesMode,
+      endsAt: event.endsAt,
+      timeZone: event.venue.timezone,
+      host: { name: HOST_NAME, email: HOST_EMAIL, verified: true },
+      spotify: spotify ? { title: spotify.title, artist: spotify.artist ?? null, artUrl: spotify.artUrl ?? null, openUrl: spotify.openUrl } : null,
+      buy: { label: offer.label, enabled: offer.enabled },
+    },
+    sections,
   }, { headers: { 'Cache-Control': 'no-store' } })
 }
