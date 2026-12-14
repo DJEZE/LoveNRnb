@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
 import { PhotoGrid } from '@/components/Gallery'
 import { EventCard } from '@/components/EventCard'
-import { api, type BrandBlock, type BrandPage, type CqSession } from '@/lib/api'
+import { SITE_URL, api, type BrandBlock, type BrandPage, type CqSession } from '@/lib/api'
 import { colors, radius } from '@/lib/theme'
 
 // Everything on this screen (copy, lineup, gallery, events) comes from GET /api/mobile/brands/[key].
@@ -41,7 +41,7 @@ export default function BrandScreen() {
         <View style={s.section}>
           <Text style={s.kickerSm}>2027 TOUR</Text>
           <Text style={s.h2}>Hitting the Road.</Text>
-          {markets.map((m) => (
+          {markets.slice(0, 3).map((m) => (
             <Pressable
               key={`${m.city}-${m.dateLabel}`}
               disabled={!m.slug}
@@ -54,6 +54,13 @@ export default function BrandScreen() {
               {m.slug ? <Text style={s.value}>Get Tickets</Text> : null}
             </Pressable>
           ))}
+          <Pressable
+            style={({ pressed }) => [s.seeMore, pressed && { opacity: 0.7 }]}
+            onPress={() => WebBrowser.openBrowserAsync(`${SITE_URL}/events`)}
+            accessibilityRole="link"
+          >
+            <Text style={s.seeMoreText}>See more events</Text>
+          </Pressable>
           <Text style={s.muted}>Venues and special guests to be announced · Be the first to know</Text>
         </View>
       ) : null}
@@ -148,6 +155,8 @@ function LogoImage({ uri, style }: { uri: string; style?: StyleProp<ViewStyle> }
 }
 
 const s = StyleSheet.create({
+  seeMore: { alignSelf: 'flex-start', backgroundColor: colors.border, borderRadius: radius.button, paddingVertical: 12, paddingHorizontal: 18 },
+  seeMoreText: { color: colors.text, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, textTransform: 'uppercase' },
   logoBox: { width: '100%', borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.surface, padding: 16 },
   root: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: 24 },
