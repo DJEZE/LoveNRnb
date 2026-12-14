@@ -1,5 +1,6 @@
 import { useAuth, useUser } from '@clerk/clerk-expo'
 import * as ImagePicker from 'expo-image-picker'
+import * as Updates from 'expo-updates'
 import { router } from 'expo-router'
 import * as WebBrowser from 'expo-web-browser'
 import { useCallback, useEffect, useState } from 'react'
@@ -174,6 +175,9 @@ export default function Profile() {
         <Pressable style={s.link} onPress={() => legal('/refund-policy')}><Text style={s.rowText}>Refund policy</Text></Pressable>
         <Pressable style={s.link} onPress={logout}><Text style={s.rowText}>Sign out</Text></Pressable>
         <Pressable style={s.link} onPress={remove}><Text style={[s.rowText, { color: colors.red }]}>Delete account</Text></Pressable>
+        <Text style={[s.muted, { textAlign: 'center' }]}>
+          {`Channel: ${Updates.channel ?? 'none'}\nUpdate: ${Updates.updateId ?? 'built-in'}\nRuntime: ${Updates.runtimeVersion ?? 'unknown'}`}
+        </Text>
       </ScrollView>
     </SafeAreaView>
   )
