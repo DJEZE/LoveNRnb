@@ -38,8 +38,18 @@ export default function EventDetail() {
   const address = full?.details.address ?? null
   useEffect(() => {
     if (!address) return
-    Location.geocodeAsync(address).then(([p]) => p && setCoord({ latitude: p.latitude, longitude: p.longitude })).catch(() => {})
-  }, [address])
+    // Try the street address first, then the venue name and city.
+    const tries = [address, full ? `${full.venue.name}, ${full.venue.city}, ${full.venue.state}` : '']
+    ;(async () => {
+      for (const q of tries.filter(Boolean)) {
+        try {
+          const [p] = await Location.geocodeAsync(q)
+          if (p) { setCoord({ latitude: p.latitude, longitude: p.longitude }); return }
+        } catch {}
+      }
+    })()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [address, full?.venue.name])
 
   if (!full) {
     return <View style={s.root}><Text style={[s.muted, { padding: 24, paddingTop: 120 }]}>{failed ? 'Could not load this event. Check your connection.' : 'Loading…'}</Text></View>
@@ -73,7 +83,10 @@ export default function EventDetail() {
       Alert.alert('Calendar', 'Could not open your calendar.')
     }
   }
-  const openMaps = () => Linking.openURL(`http://maps.apple.com/?daddr=${encodeURIComponent(address ?? full.venue.name)}&dirflg=d`)
+  const place = address ?? `${full.venue.name}, ${full.venue.city}, ${full.venue.state}`
+  const openGoogle = () => Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}`)
+  const copyAddress = () => Share.share({ message: place })
+  const openMaps = () => Linking.openURL(`http://maps.apple.com/?daddr=${encodeURIComponent(place)}&dirflg=d`)
   const when = `${d.schedule.date} · ${d.schedule.time}`
 
   return (
@@ -180,9 +193,13 @@ export default function EventDetail() {
                 <Pressable style={s.mapBtn} onPress={openMaps}><Text style={s.mapBtnText}>Maps</Text></Pressable>
               </View>
             ) : null}
-            {address ? (
-              <Pressable onPress={openMaps}><Text style={s.mapLink}>{address}</Text></Pressable>
-            ) : <Text style={s.venue}>{full.venue.name}</Text>}
+            <Text style={s.venue}>{full.venue.name}</Text>
+            <Pressable onPress={openMaps}><Text style={s.mapLink}>{place}</Text></Pressable>
+            <View style={s.locRow}>
+              <Pressable style={s.locBtn} onPress={openMaps}><Text style={s.outlineText}>APPLE MAPS</Text></Pressable>
+              <Pressable style={s.locBtn} onPress={openGoogle}><Text style={s.outlineText}>GOOGLE MAPS</Text></Pressable>
+              <Pressable style={s.locBtn} onPress={copyAddress}><Text style={s.outlineText}>COPY ADDRESS</Text></Pressable>
+            </View>
             <Pressable style={[s.outline, { alignSelf: 'flex-start' }]} onPress={addToCalendar}><Text style={s.outlineText}>ADD TO CALENDAR</Text></Pressable>
           </View>
         </View>
@@ -238,6 +255,8 @@ const s = StyleSheet.create({
   mapWrap: { height: 180, borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.card },
   mapBtn: { position: 'absolute', right: 10, bottom: 10, backgroundColor: colors.card, borderRadius: radius.pill, paddingVertical: 8, paddingHorizontal: 16 },
   mapBtnText: { color: colors.text, fontWeight: '800' },
+  locRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  locBtn: { backgroundColor: colors.border, borderRadius: radius.button, paddingVertical: 12, paddingHorizontal: 14 },
   mapLink: { color: colors.gold, textDecorationLine: 'underline', fontSize: 15 },
   bar: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 20, paddingBottom: 34, backgroundColor: 'rgba(0,0,0,0.92)' },
   buy: { backgroundColor: colors.red, paddingVertical: 16, borderRadius: radius.button, alignItems: 'center' },
