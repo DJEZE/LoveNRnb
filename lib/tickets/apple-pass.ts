@@ -233,8 +233,6 @@ export async function generateApplePass(
         'pass.json': Buffer.from(JSON.stringify(passJson)),
         'icon.png': ICON_29,
         'icon@2x.png': ICON_58,
-        'logo.png': ICON_29,
-        'logo@2x.png': ICON_58,
       },
       {
         signerCert: config.signerCert,
