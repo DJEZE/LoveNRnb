@@ -189,7 +189,17 @@ async function request<T>(path: string, getToken?: TokenGetter, init?: RequestIn
   return (await res.json()) as T
 }
 
+export type Guestlist = {
+  enabled: boolean
+  count: number
+  displayCount: string
+  people: { name: string; imageUrl: string | null }[]
+  more: number
+}
+
 export const api = {
+  guestlist: (slug: string, offset = 0) =>
+    request<Guestlist>(`/api/mobile/events/${encodeURIComponent(slug)}/guestlist${offset > 0 ? `?offset=${offset}` : ''}`),
   eventTiers: (slug: string) => request<EventTiers>(`/api/mobile/events/${encodeURIComponent(slug)}`),
   quote: (items: CartItem[]) =>
     request<Quote>('/api/tickets/quote', undefined, { method: 'POST', body: JSON.stringify({ items }) }),
