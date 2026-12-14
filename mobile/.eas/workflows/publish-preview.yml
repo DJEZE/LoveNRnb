@@ -1,0 +1,30 @@
+name: Publish preview update (or build if native code changed)
+
+on:
+  push:
+    branches: ['main']
+    paths: ['mobile/**']
+
+jobs:
+  fingerprint:
+    type: fingerprint
+  get_ios_build:
+    needs: [fingerprint]
+    type: get-build
+    params:
+      fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
+      profile: preview
+  publish_preview_update:
+    needs: [get_ios_build]
+    if: ${{ needs.get_ios_build.outputs.build_id }}
+    type: update
+    params:
+      channel: preview
+      message: ${{ github.event.head_commit.message }}
+  build_ios:
+    needs: [get_ios_build]
+    if: ${{ !needs.get_ios_build.outputs.build_id }}
+    type: build
+    params:
+      platform: ios
+      profile: preview

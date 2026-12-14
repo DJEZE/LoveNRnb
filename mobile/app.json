@@ -55,6 +55,14 @@
           "merchantIdentifier": "merchant.com.lovenrnb.app",
           "enableGooglePay": false
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "useFrameworks": "dynamic"
+          }
+        }
       ]
     ],
     "experiments": {
@@ -68,10 +76,12 @@
       }
     },
     "runtimeVersion": {
-      "policy": "appVersion"
+      "policy": "fingerprint"
     },
     "updates": {
-      "url": "https://u.expo.dev/30bcef47-494b-4858-8d84-990a00840568"
+      "url": "https://u.expo.dev/30bcef47-494b-4858-8d84-990a00840568",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     }
   }
 }
