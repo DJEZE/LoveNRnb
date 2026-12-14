@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getPrisma } from '@/lib/tickets/db'
 import { verifyTicketToken, loadPublicKeys } from '@/lib/tickets/qr'
-import { generateApplePass } from '@/lib/tickets/apple-pass'
+import { generateApplePass, applePassConfigured } from '@/lib/tickets/apple-pass'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -53,8 +53,18 @@ export async function GET(
   }
 
   const pkpass = await generateApplePass(ticket, order, token)
-  if (!pkpass) {
-    return NextResponse.json({ error: 'Apple Wallet not configured' }, { status: 503 })
+  if (pkpass === null) {
+    const configured = applePassConfigured()
+    console.error(JSON.stringify({
+      level: 'error',
+      msg: 'apple_pass_route_failed',
+      ticketId: ticket.id,
+      configured,
+    }))
+    return NextResponse.json(
+      { error: configured ? 'Pass generation failed' : 'Apple Wallet not configured' },
+      { status: 503 },
+    )
   }
 
   return new NextResponse(new Uint8Array(pkpass), {

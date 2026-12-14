@@ -81,6 +81,64 @@ export function applePassConfigured(): boolean {
   return applePassConfig() !== null
 }
 
+type ApplePassHealthReport = {
+  configured: boolean
+  envVars: Record<string, 'set' | 'missing'>
+  certParsed?: boolean
+  keyParsed?: boolean
+  wwdrParsed?: boolean
+  error?: string
+}
+
+export function applePassHealth(): ApplePassHealthReport {
+  const envVars: Record<string, 'set' | 'missing'> = {
+    APPLE_PASS_TYPE_ID: process.env.APPLE_PASS_TYPE_ID ? 'set' : 'missing',
+    APPLE_TEAM_ID: process.env.APPLE_TEAM_ID ? 'set' : 'missing',
+    APPLE_PASS_CERT_BASE64: process.env.APPLE_PASS_CERT_BASE64 ? 'set' : 'missing',
+    APPLE_PASS_KEY_BASE64: process.env.APPLE_PASS_KEY_BASE64 ? 'set' : 'missing',
+    APPLE_WWDR_CERT_BASE64: process.env.APPLE_WWDR_CERT_BASE64 ? 'set' : 'missing',
+  }
+  const config = applePassConfig()
+  if (!config) {
+    return { configured: false, envVars }
+  }
+  // Try parsing each cert/key to surface format errors
+  const report: ApplePassHealthReport = { configured: true, envVars }
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-explicit-any
+    const forge = require('node-forge') as any
+    try {
+      forge.pki.certificateFromPem(config.signerCert.toString('utf-8'))
+      report.certParsed = true
+    } catch {
+      report.certParsed = false
+      report.error = 'APPLE_PASS_CERT_BASE64 is not a valid PEM certificate'
+    }
+    if (report.certParsed !== false) {
+      try {
+        const key = forge.pki.decryptRsaPrivateKey(config.signerKey.toString('utf-8'), undefined as unknown as string)
+        report.keyParsed = key !== null
+        if (!report.keyParsed) report.error = 'APPLE_PASS_KEY_BASE64 decoded to null — check key format'
+      } catch (e) {
+        report.keyParsed = false
+        report.error = `APPLE_PASS_KEY_BASE64 parse error: ${e instanceof Error ? e.message : String(e)}`
+      }
+    }
+    if (report.certParsed !== false && report.keyParsed !== false) {
+      try {
+        forge.pki.certificateFromPem(config.wwdr.toString('utf-8'))
+        report.wwdrParsed = true
+      } catch {
+        report.wwdrParsed = false
+        report.error = 'APPLE_WWDR_CERT_BASE64 is not a valid PEM certificate'
+      }
+    }
+  } catch (e) {
+    report.error = `Health check failed: ${e instanceof Error ? e.message : String(e)}`
+  }
+  return report
+}
+
 function formatPassDate(date: Date, timeZone: string): string {
   return new Intl.DateTimeFormat('en-US', {
     timeZone,
