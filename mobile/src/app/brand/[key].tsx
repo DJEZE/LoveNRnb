@@ -34,8 +34,17 @@ export default function BrandScreen() {
 
       <Text style={s.h}>Upcoming</Text>
       {events.length === 0 ? <Text style={s.muted}>No upcoming dates right now. Check back soon.</Text> : (
-        <View>{events.map((e) => <EventCard key={e.slug} event={e} wide />)}</View>
+        <View>{(brand.key === 'live' ? events.slice(0, 3) : events).map((e) => <EventCard key={e.slug} event={e} wide />)}</View>
       )}
+      {brand.key === 'live' && events.length > 3 ? (
+        <Pressable
+          style={({ pressed }) => [s.seeMore, pressed && { opacity: 0.7 }]}
+          onPress={() => WebBrowser.openBrowserAsync(`${SITE_URL}/events`)}
+          accessibilityRole="link"
+        >
+          <Text style={s.seeMoreText}>See more events</Text>
+        </Pressable>
+      ) : null}
 
       {markets.length > 0 ? (
         <View style={s.section}>
