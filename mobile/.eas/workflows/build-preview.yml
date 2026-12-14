@@ -1,0 +1,13 @@
+name: Preview build (iOS + Android)
+
+jobs:
+  build_ios:
+    type: build
+    params:
+      platform: ios
+      profile: preview
+  build_android:
+    type: build
+    params:
+      platform: android
+      profile: preview
