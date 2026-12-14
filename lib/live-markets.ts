@@ -23,6 +23,16 @@ const FALLBACK: (LiveMarket & { key: string })[] = [
     description: 'A celebration of 2000s vs. 2010s R&B with a special guest to be announced. The Concert & Party Experience comes to the culture capital of the South.',
   },
   {
+    key: 'austin-feb-26',
+    city: 'Austin',
+    state: 'TX',
+    startsAt: new Date('2027-02-26T12:00:00Z'),
+    dateLabel: 'Feb 26, 2027',
+    href: '/live/austin',
+    cta: 'Get Early Access',
+    description: 'Drake vs. Chris Brown at Twins Rooftop. Two icons. Countless hits. One unforgettable night.',
+  },
+  {
     key: 'austin',
     city: 'Austin',
     state: 'TX',
@@ -64,9 +74,13 @@ export async function loadLiveMarkets(now = new Date()): Promise<LiveMarket[]> {
   } catch {
     fromDb = []
   }
-  const covered = new Set(fromDb.map((m) => m.city.toLowerCase()))
+  // A built-in announcement is dropped only when a published event covers the same city on (about) the
+  // same day. Matching by city alone hid Austin's second date once any Austin event was published.
+  const DAY = 36 * 60 * 60 * 1000
+  const covered = (m: LiveMarket) =>
+    fromDb.some((d) => d.city.toLowerCase() === m.city.toLowerCase() && Math.abs(d.startsAt.getTime() - m.startsAt.getTime()) < DAY)
   const fallback = FALLBACK
-    .filter((m) => m.startsAt.getTime() > now.getTime() && !covered.has(m.key))
+    .filter((m) => m.startsAt.getTime() > now.getTime() && !covered(m))
     .map(({ key: _key, ...m }) => m)
   return [...fromDb, ...fallback].sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
 }
