@@ -9,6 +9,7 @@ import { Avatar } from '@/components/Avatar'
 import { SignedOut } from '@/components/SignedOut'
 import { SITE_URL, api, type Customer } from '@/lib/api'
 import { useTokenGetter } from '@/lib/auth'
+import { updateInfo } from '@/lib/updates'
 import { clearTickets } from '@/lib/offline'
 import { colors, radius } from '@/lib/theme'
 
@@ -174,6 +175,7 @@ export default function Profile() {
         <Pressable style={s.link} onPress={() => legal('/refund-policy')}><Text style={s.rowText}>Refund policy</Text></Pressable>
         <Pressable style={s.link} onPress={logout}><Text style={s.rowText}>Sign out</Text></Pressable>
         <Pressable style={s.link} onPress={remove}><Text style={[s.rowText, { color: colors.red }]}>Delete account</Text></Pressable>
+        <Text style={[s.muted, { textAlign: 'center' }]}>{updateInfo()}</Text>
       </ScrollView>
     </SafeAreaView>
   )
