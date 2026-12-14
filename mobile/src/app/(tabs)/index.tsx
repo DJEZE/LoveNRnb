@@ -1,0 +1,105 @@
+import { Ionicons } from '@expo/vector-icons'
+import { Image } from 'expo-image'
+import { Link, router } from 'expo-router'
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
+import { CityPicker } from '@/components/CityPicker'
+import { EventCard } from '@/components/EventCard'
+import { SITE_URL, cityLabel, formatDate } from '@/lib/api'
+import { useEvents } from '@/lib/events'
+import { colors, radius } from '@/lib/theme'
+
+const BRANDS = [
+  { name: 'LoveNRnB Live', sub: 'Concerts & DJ Experiences', img: `${SITE_URL}/images/hero-concert.jpg`, path: '/live' },
+  { name: 'LoveNRnB Fest', sub: 'The festival experience', img: `${SITE_URL}/images/fest-jacquees-stage.jpg`, path: '/fest' },
+  { name: 'OffTheWall', sub: 'Music. Dancing. Energy.', img: `${SITE_URL}/images/offthewall-logo.png`, path: '/offthewall' },
+  { name: 'Close Quarterz', sub: 'Live performances', img: `${SITE_URL}/images/cq-og.jpg`, path: '/closequarterz' },
+]
+
+export default function Home() {
+  const { cityEvents, loading, error, refresh } = useEvents()
+  const featured = cityEvents[0]
+  const upcoming = cityEvents.slice(1, 9)
+
+  return (
+    <SafeAreaView style={s.root} edges={['top']}>
+      <ScrollView
+        contentContainerStyle={s.scroll}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} tintColor={colors.text} />}
+      >
+        <View style={s.top}>
+          <Image source={require('../../../assets/images/lovenrnb-logo.png')} style={s.logo} contentFit="contain" />
+          <Link href="/(tabs)/profile" asChild><Pressable hitSlop={10}><Ionicons name="person-circle-outline" size={30} color={colors.text} /></Pressable></Link>
+        </View>
+        <CityPicker />
+
+        {loading && <ActivityIndicator color={colors.text} style={{ marginTop: 48 }} />}
+        {error && <Text style={s.muted}>Couldn&apos;t load events. Pull to refresh.</Text>}
+        {!loading && !error && !featured && <Text style={s.muted}>No upcoming events in this city yet.</Text>}
+
+        {featured && (
+          <Link href={{ pathname: '/event/[slug]', params: { slug: featured.slug } }} asChild>
+            <Pressable style={s.featured}>
+              <Image source={featured.imageUrl ? { uri: featured.imageUrl } : undefined} style={s.featImg} contentFit="cover" transition={200} />
+              <View style={s.featBody}>
+                <Text style={s.kicker}>FEATURED EXPERIENCE · {formatDate(featured.startsAt, featured.venue.timezone).toUpperCase()}</Text>
+                <Text style={s.featName}>{featured.name}</Text>
+                <Text style={s.muted2}>{cityLabel(featured.venue)}</Text>
+                <View style={s.cta}><Text style={s.ctaText}>Get Tickets</Text></View>
+              </View>
+            </Pressable>
+          </Link>
+        )}
+
+        {upcoming.length > 0 && (
+          <>
+            <View style={s.sectionHead}>
+              <Text style={s.h2}>Upcoming Experiences</Text>
+              <Link href="/(tabs)/explore"><Text style={s.link}>View all</Text></Link>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              {upcoming.map((e) => <EventCard key={e.slug} event={e} />)}
+            </ScrollView>
+          </>
+        )}
+
+        <Text style={[s.h2, { marginTop: 28 }]}>Explore Experiences</Text>
+        <View style={s.grid}>
+          {BRANDS.map((b) => (
+            <Pressable key={b.name} style={s.brand} onPress={() => import('expo-web-browser').then((w) => w.openBrowserAsync(`${SITE_URL}${b.path}`))}>
+              <Image source={{ uri: b.img }} style={StyleSheet.absoluteFill} contentFit="cover" />
+              <View style={s.brandShade} />
+              <Text style={s.brandName}>{b.name}</Text>
+              <Text style={s.brandSub}>{b.sub}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <View style={{ height: 24 }} />
+      </ScrollView>
+    </SafeAreaView>
+  )
+}
+
+const s = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.bg },
+  scroll: { paddingHorizontal: 20, paddingBottom: 32 },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8 },
+  logo: { width: 64, height: 40 },
+  muted: { color: colors.muted, marginTop: 32, textAlign: 'center' },
+  muted2: { color: colors.muted, fontSize: 14 },
+  featured: { marginTop: 18, borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.card },
+  featImg: { width: '100%', aspectRatio: 1, backgroundColor: colors.surface },
+  featBody: { padding: 16, gap: 6 },
+  kicker: { color: colors.gold, fontSize: 11, fontWeight: '700', letterSpacing: 1.4 },
+  featName: { color: colors.text, fontSize: 26, fontWeight: '800' },
+  cta: { marginTop: 10, backgroundColor: colors.red, paddingVertical: 14, borderRadius: radius.button, alignItems: 'center' },
+  ctaText: { color: colors.text, fontWeight: '800', fontSize: 16 },
+  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 28, marginBottom: 12 },
+  h2: { color: colors.text, fontSize: 20, fontWeight: '800' },
+  link: { color: colors.gold, fontWeight: '600' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 12 },
+  brand: { width: '48%', aspectRatio: 1, borderRadius: radius.card, overflow: 'hidden', justifyContent: 'flex-end', padding: 12, backgroundColor: colors.card },
+  brandShade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.45)' },
+  brandName: { color: colors.text, fontWeight: '800', fontSize: 16 },
+  brandSub: { color: '#ddd', fontSize: 12 },
+})
