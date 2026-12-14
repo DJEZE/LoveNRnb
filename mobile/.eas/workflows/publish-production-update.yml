@@ -1,0 +1,21 @@
+name: Publish production update (requires approval)
+
+jobs:
+  fingerprint:
+    type: fingerprint
+  get_ios_build:
+    needs: [fingerprint]
+    type: get-build
+    params:
+      fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
+      profile: production
+  approve:
+    needs: [get_ios_build]
+    if: ${{ needs.get_ios_build.outputs.build_id }}
+    type: require-approval
+  publish_production_update:
+    needs: [approve]
+    type: update
+    params:
+      channel: production
+      message: Production update
