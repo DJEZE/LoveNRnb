@@ -1,10 +1,10 @@
 import { Image } from 'expo-image'
-import { useLocalSearchParams } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { PhotoGrid } from '@/components/Gallery'
 import { EventCard } from '@/components/EventCard'
-import { api, type BrandBlock, type BrandPage } from '@/lib/api'
+import { api, type BrandBlock, type BrandPage, type CqSession } from '@/lib/api'
 import { colors, radius } from '@/lib/theme'
 
 // Everything on this screen (copy, lineup, gallery, events) comes from GET /api/mobile/brands/[key].
@@ -19,7 +19,7 @@ export default function BrandScreen() {
 
   if (error) return <View style={s.center}><Text style={s.muted}>Could not load this page. Check your connection.</Text></View>
   if (!page) return <View style={s.center}><ActivityIndicator color={colors.text} /></View>
-  const { brand, events, markets, videos } = page
+  const { brand, events, markets, videos, moreVideos } = page
 
   return (
     <ScrollView style={s.root} contentContainerStyle={s.pad}>
@@ -39,11 +39,17 @@ export default function BrandScreen() {
           <Text style={s.kickerSm}>2027 TOUR</Text>
           <Text style={s.h2}>Hitting the Road.</Text>
           {markets.map((m) => (
-            <View key={`${m.city}-${m.dateLabel}`} style={s.card}>
+            <Pressable
+              key={`${m.city}-${m.dateLabel}`}
+              disabled={!m.slug}
+              onPress={() => m.slug && router.push({ pathname: '/event/[slug]', params: { slug: m.slug } })}
+              style={({ pressed }) => [s.card, pressed && m.slug ? { opacity: 0.7 } : null]}
+            >
               <Text style={s.kickerSm}>{m.state} · {m.dateLabel}</Text>
               <Text style={s.cardTitle}>{m.city}</Text>
               <Text style={s.body}>{m.description}</Text>
-            </View>
+              {m.slug ? <Text style={s.value}>Get Tickets</Text> : null}
+            </Pressable>
           ))}
           <Text style={s.muted}>Venues and special guests to be announced · Be the first to know</Text>
         </View>
@@ -54,16 +60,34 @@ export default function BrandScreen() {
       {videos.length > 0 ? (
         <View style={s.section}>
           <Text style={s.kickerSm}>SESSIONS</Text>
-          {videos.map((v) => (
-            <View key={v.id} style={s.card}>
-              {v.thumbnailUrl ? <Image source={{ uri: v.thumbnailUrl }} style={s.video} contentFit="cover" /> : null}
-              {(v.artistName ?? v.title) ? <Text style={s.cardTitle}>{v.artistName ?? v.title}</Text> : null}
-              {v.artistName && v.title ? <Text style={s.muted}>{v.title}</Text> : null}
-            </View>
-          ))}
+          {videos.map((v) => <SessionRow key={v.id} v={v} />)}
+        </View>
+      ) : null}
+
+      {moreVideos.length > 0 ? (
+        <View style={s.section}>
+          <Text style={s.h2}>More Sessions</Text>
+          {moreVideos.map((v) => <SessionRow key={v.id} v={v} />)}
         </View>
       ) : null}
     </ScrollView>
+  )
+}
+
+function SessionRow({ v }: { v: CqSession }) {
+  return (
+    <Pressable
+      style={({ pressed }) => [s.card, pressed && { opacity: 0.7 }]}
+      onPress={() => router.push({ pathname: '/session/[id]', params: { id: v.id } })}
+      accessibilityRole="button"
+      accessibilityLabel={v.artistName ?? v.title}
+    >
+      {v.thumbnailUrl ? <Image source={{ uri: v.thumbnailUrl }} style={s.video} contentFit="cover" /> : null}
+      {v.genre ? <Text style={s.kickerSm}>{v.genre.toUpperCase()}</Text> : null}
+      <Text style={s.cardTitle}>{v.artistName ?? v.title}</Text>
+      {v.artistName ? <Text style={s.muted}>{v.title}</Text> : null}
+      {v.viewCount ? <Text style={s.muted}>{v.viewCount >= 1000 ? `${(v.viewCount / 1000).toFixed(1)}k` : v.viewCount} views</Text> : null}
+    </Pressable>
   )
 }
 

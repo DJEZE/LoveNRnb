@@ -101,7 +101,26 @@ export type BrandPage = {
   brand: { key: BrandKey; name: string; tagline: string; headline: string; intro: string; heroImage: string | null; blocks: BrandBlock[] }
   events: AppEvent[]
   markets: { city: string; state: string; dateLabel: string; description: string; slug: string | null }[]
-  videos: { id: string; youtubeId: string; title: string | null; thumbnailUrl: string | null; artistName: string | null; viewCount: number | null }[]
+  videos: CqSession[]
+  moreVideos: CqSession[]
+}
+export type CqSession = {
+  id: string
+  youtubeId: string
+  title: string
+  thumbnailUrl: string | null
+  artistName: string | null
+  genre: string | null
+  category: 'artist_session' | 'dj_session' | null
+  viewCount: number | null
+}
+export type CqSessionDetail = CqSession & {
+  description: string | null
+  durationSecs: number | null
+  publishedAt: string | null
+  secondaryGenres: string[]
+  instagramUrl: string | null
+  watchUrl: string
 }
 export type Promo = {
   promoCodeId: string
@@ -183,6 +202,7 @@ export const api = {
     ),
   orders: (t: TokenGetter) => request<{ orders: OrderSummary[] }>('/api/customer/orders', t).then((r) => r.orders),
   brand: (key: string) => request<BrandPage>(`/api/mobile/brands/${encodeURIComponent(key)}`),
+  cqSession: (id: string) => request<{ session: CqSessionDetail }>(`/api/mobile/cq/sessions/${encodeURIComponent(id)}`).then((r) => r.session),
   claim: (t: TokenGetter, email: string) =>
     request<{ message: string }>('/api/customer/claim', t, { method: 'POST', body: JSON.stringify({ email }) }),
   uploadPhoto: async (t: TokenGetter, uri: string, mime: string) => {

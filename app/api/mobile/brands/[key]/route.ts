@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getTopVideos } from '@/lib/closequarterz/videos'
+import { getTopVideos, getVideosByCategory } from '@/lib/closequarterz/videos'
 import { loadLiveMarkets } from '@/lib/live-markets'
 import { publicOrigin, absoluteUrl } from '@/lib/mobile-url'
 import { BRAND_KEYS, brandContent } from '@/lib/mobile-brands'
@@ -29,18 +29,43 @@ export async function GET(_req: Request, { params }: { params: Promise<{ key: st
     }))
   }
 
-  let videos: { id: string; youtubeId: string; title: string | null; thumbnailUrl: string | null; artistName: string | null; viewCount: number | null }[] = []
+  type Session = {
+    id: string
+    youtubeId: string
+    title: string
+    thumbnailUrl: string | null
+    artistName: string | null
+    genre: string | null
+    category: string | null
+    viewCount: number | null
+  }
+  let videos: Session[] = []
+  let moreVideos: Session[] = []
   if (brand.key === 'closequarterz') {
-    const rows = await getTopVideos(3).catch(() => [])
-    videos = rows.map((v) => ({
+    const shape = (v: Awaited<ReturnType<typeof getTopVideos>>[number]): Session => ({
       id: v.id,
       youtubeId: v.youtubeId,
       title: v.title,
       thumbnailUrl: absoluteUrl(v.thumbnailUrl),
       artistName: v.artistName,
+      genre: v.genre,
+      category: v.category,
       viewCount: v.viewCount,
-    }))
+    })
+    // Top 3 by views, exactly like the website's Close Quarterz home. The rest are every published
+    // artist and DJ session (the website's Sessions and DJ Sessions pages), newest first.
+    const top = await getTopVideos(3).catch(() => [])
+    const [artists, djs] = await Promise.all([
+      getVideosByCategory('artist_session').catch(() => []),
+      getVideosByCategory('dj_session').catch(() => []),
+    ])
+    const topIds = new Set(top.map((v) => v.id))
+    videos = top.map(shape)
+    moreVideos = [...artists, ...djs]
+      .filter((v) => !topIds.has(v.id))
+      .sort((a, b) => (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0))
+      .map(shape)
   }
 
-  return NextResponse.json({ brand, events, markets, videos }, { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } })
+  return NextResponse.json({ brand, events, markets, videos, moreVideos }, { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } })
 }
