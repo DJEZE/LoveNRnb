@@ -1,12 +1,38 @@
 import { useAuth, useUser } from '@clerk/clerk-expo'
-import { useStripe } from '@stripe/stripe-react-native'
+import { Ionicons } from '@expo/vector-icons'
+import { PlatformPay, useStripe } from '@stripe/stripe-react-native'
 import * as Crypto from 'expo-crypto'
 import * as Linking from 'expo-linking'
 import { router, useLocalSearchParams } from 'expo-router'
+import * as WebBrowser from 'expo-web-browser'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
-import { ApiError, api, formatDate, money, type Buyer, type EventTiers, type Quote, type Tier } from '@/lib/api'
-import { colors, radius } from '@/lib/theme'
+import {
+  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+} from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import {
+  ApiError, SITE_URL, api, money,
+  type Buyer, type EventTiers, type Promo, type Quote, type SheetSection, type SheetTier,
+} from '@/lib/api'
+
+// Website tokens: black background, white/10-15 borders, brand red #CC0000 buttons.
+const C = {
+  bg: '#000000',
+  red: '#CC0000',
+  white: '#FFFFFF',
+  w80: 'rgba(255,255,255,0.8)',
+  w70: 'rgba(255,255,255,0.7)',
+  w60: 'rgba(255,255,255,0.6)',
+  w50: 'rgba(255,255,255,0.5)',
+  w45: 'rgba(255,255,255,0.45)',
+  w30: 'rgba(255,255,255,0.3)',
+  b10: 'rgba(255,255,255,0.1)',
+  b15: 'rgba(255,255,255,0.15)',
+  b20: 'rgba(255,255,255,0.2)',
+  s03: 'rgba(255,255,255,0.03)',
+  s04: 'rgba(255,255,255,0.04)',
+  green: '#4ade80',
+}
 
 const GENDERS: { value: Buyer['gender']; label: string }[] = [
   { value: 'FEMALE', label: 'Female' },
@@ -14,24 +40,61 @@ const GENDERS: { value: Buyer['gender']; label: string }[] = [
   { value: 'PREFER_NOT_TO_SAY', label: 'Prefer not to say' },
 ]
 
+type Step = 'tickets' | 'checkout'
 type Phase = 'form' | 'paying' | 'confirming' | 'done' | 'pending'
+type Method = 'apple_pay' | 'card'
+
+// Same stepping rule as the website sheet (lib/tickets/sheet-quantity.ts). Quantities are tickets.
+function stepTickets(current: number, size: number, dir: 'add' | 'remove', minPurchases: number, maxPurchases: number) {
+  const per = Math.max(size, 1)
+  const minTickets = Math.max(minPurchases, 1) * per
+  const maxTickets = Math.max(0, maxPurchases) * per
+  if (dir === 'add') {
+    if (maxTickets < minTickets) return current
+    if (current <= 0) return minTickets
+    return Math.min(maxTickets, current + per)
+  }
+  if (current <= minTickets) return 0
+  return Math.max(0, current - per)
+}
+
+const openSite = (path: string) => WebBrowser.openBrowserAsync(`${SITE_URL}${path}`)
 
 export default function Checkout() {
   const { slug } = useLocalSearchParams<{ slug: string }>()
-  const { isSignedIn } = useAuth()
+  const { isSignedIn, getToken } = useAuth()
   const { user } = useUser()
-  const { initPaymentSheet, presentPaymentSheet } = useStripe()
+  const { initPaymentSheet, presentPaymentSheet, confirmPlatformPayPayment, isPlatformPaySupported } = useStripe()
+  const insets = useSafeAreaInsets()
 
   const [event, setEvent] = useState<EventTiers | null>(null)
+  const [extra, setExtra] = useState<SheetTier[]>([])
   const [loadError, setLoadError] = useState('')
+  const [step, setStep] = useState<Step>('tickets')
+  const [open, setOpen] = useState<Record<string, boolean>>({})
   const [qty, setQty] = useState<Record<string, number>>({})
+  const [agreed, setAgreed] = useState(false)
+  const [code, setCode] = useState('')
+  const [unlocking, setUnlocking] = useState(false)
+  const [unlockError, setUnlockError] = useState('')
+
   const [quote, setQuote] = useState<Quote | null>(null)
-  const [quoteBusy, setQuoteBusy] = useState(false)
+  const [quoting, setQuoting] = useState(false)
+  const [promoText, setPromoText] = useState('')
+  const [promo, setPromo] = useState<Promo | null>(null)
+  const [promoError, setPromoError] = useState('')
+  const [promoBusy, setPromoBusy] = useState(false)
+
   const [first, setFirst] = useState('')
   const [last, setLast] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [gender, setGender] = useState<Buyer['gender'] | null>(null)
+  const [method, setMethod] = useState<Method>('card')
+  const [applePayOk, setApplePayOk] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [hasSavedCustomer, setHasSavedCustomer] = useState(false)
+  const [saveCard, setSaveCard] = useState(false)
   const [error, setError] = useState('')
   const [phase, setPhase] = useState<Phase>('form')
   const attemptKey = useRef<string>(Crypto.randomUUID())
@@ -41,46 +104,123 @@ export default function Checkout() {
   }, [slug])
 
   useEffect(() => {
+    isPlatformPaySupported()
+      .then((ok) => { setApplePayOk(ok); if (ok) setMethod('apple_pay') })
+      .catch(() => {})
+  }, [isPlatformPaySupported])
+
+  useEffect(() => {
+    if (!isSignedIn) return
+    api.paymentSession(getToken).then((r) => setHasSavedCustomer(r.hasSavedCustomer)).catch(() => {})
+  }, [isSignedIn, getToken])
+
+  useEffect(() => {
     if (!user) return
     setFirst((v) => v || user.firstName || '')
     setLast((v) => v || user.lastName || '')
     setEmail((v) => v || user.primaryEmailAddress?.emailAddress || '')
   }, [user])
 
-  const items = useMemo(
-    () => Object.entries(qty).filter(([, q]) => q > 0).map(([ticketTypeId, quantity]) => ({ ticketTypeId, quantity })),
-    [qty],
-  )
-  const cartKey = JSON.stringify(items)
+  // Unlocked access-code tiers land in the loose "Tickets" section, like the website.
+  const sections: SheetSection[] = useMemo(() => {
+    if (!event) return []
+    if (extra.length === 0) return event.sections
+    const known = new Set(event.sections.flatMap((s) => s.tiers.map((t) => t.id)))
+    const add = extra.filter((t) => !known.has(t.id))
+    if (add.length === 0) return event.sections
+    const loose = event.sections.find((s) => s.id === 'tickets')
+    if (loose) {
+      return event.sections.map((s) => (s === loose ? { ...s, tiers: [...s.tiers, ...add], count: s.count + add.length } : s))
+    }
+    return [...event.sections, { id: 'tickets', label: 'Tickets', count: add.length, fromLabel: null, tiers: add }]
+  }, [event, extra])
 
+  const tierById = useMemo(() => {
+    const map = new Map<string, SheetTier>()
+    sections.forEach((s) => s.tiers.forEach((t) => map.set(t.id, t)))
+    return map
+  }, [sections])
+
+  const lines = useMemo(() => {
+    const out: { tier: SheetTier; tickets: number; quantity: number }[] = []
+    for (const [id, tickets] of Object.entries(qty)) {
+      const tier = tierById.get(id)
+      if (!tier || tickets <= 0 || tickets % Math.max(tier.size, 1) !== 0) continue
+      out.push({ tier, tickets, quantity: tickets / Math.max(tier.size, 1) })
+    }
+    return out
+  }, [qty, tierById])
+  const items = useMemo(() => lines.map((l) => ({ ticketTypeId: l.tier.id, quantity: l.quantity })), [lines])
+  const cartKey = JSON.stringify(items)
+  const ticketCount = lines.reduce((n, l) => n + l.tickets, 0)
+
+  // Every price comes from the server quote. The app never calculates a fee or a total.
   useEffect(() => {
     attemptKey.current = Crypto.randomUUID()
+    setPromo(null)
+    setPromoError('')
     if (items.length === 0) { setQuote(null); return }
-    setQuoteBusy(true)
+    setQuoting(true)
     const t = setTimeout(() => {
-      api.quote(items).then(setQuote).catch((e) => { setQuote(null); setError(e instanceof ApiError ? e.message : 'Could not price that order.') }).finally(() => setQuoteBusy(false))
+      api.quote(items)
+        .then((q) => { setQuote(q); setError('') })
+        .catch((e) => { setQuote(null); setError(e instanceof ApiError ? e.message : 'Could not price that order.') })
+        .finally(() => setQuoting(false))
     }, 250)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cartKey])
 
-  const step = (tier: Tier, dir: 1 | -1) => {
+  const feeCents = promo ? promo.feeCents : quote?.feeCents
+  const totalCents = promo ? promo.totalCents : quote?.totalCents
+  const isFree = promo !== null && promo.totalCents === 0
+
+  const change = (tier: SheetTier, dir: 'add' | 'remove') => {
     setError('')
-    setQty((cur) => {
-      const now = cur[tier.id] ?? 0
-      const cap = Math.min(tier.selectable, tier.maxPerOrder)
-      let next = now + dir
-      if (dir === 1 && now === 0) next = Math.max(1, tier.minPerOrder)
-      if (dir === -1 && now <= tier.minPerOrder) next = 0
-      next = Math.max(0, Math.min(next, cap))
-      return { ...cur, [tier.id]: next }
-    })
+    setQty((cur) => ({ ...cur, [tier.id]: stepTickets(cur[tier.id] ?? 0, tier.size, dir, tier.minPurchases, tier.maxPurchases) }))
+  }
+
+  const unlock = async () => {
+    const trimmed = code.trim()
+    if (!trimmed || !event) return
+    setUnlocking(true)
+    setUnlockError('')
+    try {
+      const { tiers } = await api.accessCode(event.slug, trimmed)
+      if (tiers.length === 0) { setUnlockError('That code did not unlock a ticket.'); return }
+      setExtra((cur) => {
+        const seen = new Set(cur.map((t) => t.id))
+        return [...cur, ...tiers.filter((t) => !seen.has(t.id))]
+      })
+      setOpen((cur) => ({ ...cur, tickets: true }))
+      setCode('')
+    } catch (e) {
+      setUnlockError(e instanceof ApiError ? e.message : 'Could not check that code.')
+    } finally {
+      setUnlocking(false)
+    }
+  }
+
+  const applyPromo = async () => {
+    const trimmed = promoText.trim().toUpperCase()
+    if (!trimmed || !event) return
+    setPromoBusy(true)
+    setPromoError('')
+    try {
+      setPromo(await api.promo(event.eventId, trimmed, items, isSignedIn ? getToken : undefined))
+      setPromoText('')
+      attemptKey.current = Crypto.randomUUID()
+    } catch (e) {
+      setPromoError(e instanceof ApiError ? e.message : 'Could not check that code.')
+    } finally {
+      setPromoBusy(false)
+    }
   }
 
   const validate = (): string => {
     if (items.length === 0) return 'Choose at least one ticket.'
-    if (!first.trim()) return 'Enter a first name.'
-    if (!last.trim()) return 'Enter a last name.'
+    if (!first.trim() || first.trim().length > 60) return 'Enter a first name.'
+    if (!last.trim() || last.trim().length > 60) return 'Enter a last name.'
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return 'Enter a valid email address.'
     const digits = phone.replace(/\D/g, '')
     if (digits.length < 10 || digits.length > 15) return 'Enter a valid phone number.'
@@ -106,21 +246,46 @@ export default function Checkout() {
     setPhase('paying')
     try {
       const buyer: Buyer = { firstName: first.trim(), lastName: last.trim(), email: email.trim(), phone: phone.trim(), gender: gender! }
-      const start = await api.startPayment(items, buyer, attemptKey.current)
-      const init = await initPaymentSheet({
-        paymentIntentClientSecret: start.clientSecret,
-        merchantDisplayName: 'LoveNRnB',
-        applePay: { merchantCountryCode: 'US' },
-        defaultBillingDetails: { name: `${buyer.firstName} ${buyer.lastName}`, email: buyer.email, phone: buyer.phone },
-        returnURL: Linking.createURL('stripe-redirect'),
-        allowsDelayedPaymentMethods: false,
-      })
-      if (init.error) throw new Error(init.error.message)
-      const result = await presentPaymentSheet()
-      if (result.error) {
-        setPhase('form')
-        if (result.error.code !== 'Canceled') setError(result.error.message)
-        return
+      const start = await api.startPayment(
+        items, buyer, attemptKey.current,
+        { promoCodeId: promo?.promoCodeId, savePaymentMethod: saveCard && isSignedIn === true && !hasSavedCustomer, free: isFree },
+        isSignedIn ? getToken : undefined,
+      )
+      if (!isFree) {
+        if (method === 'apple_pay' && applePayOk) {
+          const res = await confirmPlatformPayPayment(start.clientSecret, {
+            applePay: {
+              cartItems: [{
+                paymentType: PlatformPay.PaymentType.Immediate,
+                label: 'LoveNRnB',
+                amount: (start.amountCents / 100).toFixed(2),
+              }],
+              merchantCountryCode: 'US',
+              currencyCode: start.currency.toUpperCase(),
+            },
+          })
+          if (res.error) {
+            setPhase('form')
+            if (res.error.code !== 'Canceled') setError(res.error.message)
+            return
+          }
+        } else {
+          const init = await initPaymentSheet({
+            paymentIntentClientSecret: start.clientSecret,
+            merchantDisplayName: 'LoveNRnB',
+            applePay: { merchantCountryCode: 'US' },
+            defaultBillingDetails: { name: `${buyer.firstName} ${buyer.lastName}`, email: buyer.email, phone: buyer.phone },
+            returnURL: Linking.createURL('stripe-redirect'),
+            allowsDelayedPaymentMethods: false,
+          })
+          if (init.error) throw new Error(init.error.message)
+          const result = await presentPaymentSheet()
+          if (result.error) {
+            setPhase('form')
+            if (result.error.code !== 'Canceled') setError(result.error.message)
+            return
+          }
+        }
       }
       setPhase('confirming')
       const ready = await waitForTickets(start.paymentIntentId, start.clientSecret)
@@ -131,126 +296,324 @@ export default function Checkout() {
     }
   }
 
+  const close = () => router.back()
+
   if (loadError) return <View style={s.center}><Text style={s.muted}>{loadError}</Text></View>
-  if (!event) return <View style={s.center}><ActivityIndicator color={colors.text} /></View>
+  if (!event) return <View style={s.center}><ActivityIndicator color={C.white} /></View>
 
   if (phase === 'confirming') {
-    return <View style={s.center}><ActivityIndicator color={colors.text} /><Text style={[s.muted, { marginTop: 16 }]}>Payment received. Issuing your tickets…</Text></View>
+    return <View style={s.center}><ActivityIndicator color={C.white} /><Text style={[s.muted, { marginTop: 16 }]}>Payment received. Issuing your tickets…</Text></View>
   }
   if (phase === 'done' || phase === 'pending') {
     return (
       <View style={s.center}>
         <Text style={s.doneTitle}>You&apos;re going!</Text>
-        <Text style={s.muted}>
-          {phase === 'done' ? 'Your tickets are ready.' : 'Payment received. Your tickets will appear in a moment.'}
-        </Text>
+        <Text style={s.muted}>{phase === 'done' ? 'Your tickets are ready.' : 'Payment received. Your tickets will appear in a moment.'}</Text>
         <Text style={[s.muted, { marginTop: 8 }]}>
           {isSignedIn ? 'Find them in My Tickets.' : `Sign in with ${email.trim()} to see your tickets in the app. We also emailed them.`}
         </Text>
         <Pressable
-          style={[s.pay, { marginTop: 24, alignSelf: 'stretch' }]}
+          style={[s.cta, { marginTop: 24, alignSelf: 'stretch' }]}
           onPress={() => { router.dismissAll(); router.replace(isSignedIn ? '/(tabs)/tickets' : '/sign-in') }}
         >
-          <Text style={s.payText}>{isSignedIn ? 'View My Tickets' : 'Sign in'}</Text>
+          <Text style={s.ctaText}>{isSignedIn ? 'View My Tickets' : 'Sign in'}</Text>
         </Pressable>
       </View>
     )
   }
 
   const busy = phase === 'paying'
-  return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
-        <Text style={s.event}>{event.name}</Text>
-        <Text style={s.when}>{formatDate(event.startsAt, event.venue.timezone)} · {event.venue.name}</Text>
+  const header = (
+    <View style={[s.header, { paddingTop: Platform.OS === 'ios' ? 14 : insets.top + 8 }]}>
+      {step === 'checkout' ? (
+        <Pressable onPress={() => { setStep('tickets'); setError('') }} hitSlop={12} accessibilityLabel="Back" style={s.headerBtn}>
+          <Ionicons name="arrow-back" size={22} color={C.w70} />
+        </Pressable>
+      ) : <View style={s.headerBtn} />}
+      <Text style={s.title}>{step === 'tickets' ? 'Tickets' : 'Checkout'}</Text>
+      <Pressable onPress={close} hitSlop={12} accessibilityLabel="Close" style={[s.headerBtn, { alignItems: 'flex-end' }]}>
+        <Ionicons name="close" size={26} color={C.w70} />
+      </Pressable>
+    </View>
+  )
 
-        <Text style={s.h}>Tickets</Text>
-        {event.tiers.length === 0 && <Text style={s.muted}>No tickets are on sale right now.</Text>}
-        {event.tiers.map((tier) => {
-          const n = qty[tier.id] ?? 0
-          const open = tier.onSale && tier.selectable > 0
-          return (
-            <View key={tier.id} style={[s.tier, !open && { opacity: 0.5 }]}>
-              <View style={{ flex: 1 }}>
-                <Text style={s.tierName}>{tier.name}</Text>
-                <Text style={s.tierPrice}>{money(tier.priceCents)}</Text>
-                {!!tier.description && <Text style={s.muted}>{tier.description}</Text>}
-                {!open && <Text style={s.soldOut}>{tier.reason ?? 'Not available'}</Text>}
+  if (step === 'tickets') {
+    const blocked = ticketCount < 1 ? 'Select a ticket to continue.' : !agreed ? 'Agree to the terms to continue.' : null
+    const label = ticketCount < 1 ? 'Select tickets' : quote && !quoting ? `Continue · ${money(quote.totalCents)}` : 'Continue'
+    const canContinue = !blocked && !!quote && !quoting
+    return (
+      <View style={s.screen}>
+        {header}
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+          {sections.length === 0 ? <Text style={[s.muted, { paddingVertical: 24, textAlign: 'left' }]}>No public tickets are on sale.</Text> : null}
+          {sections.map((section) => {
+            const isOpen = open[section.id] === true
+            return (
+              <View key={section.id} style={s.group}>
+                <Pressable onPress={() => setOpen((cur) => ({ ...cur, [section.id]: !isOpen }))} style={s.groupHead} accessibilityState={{ expanded: isOpen }}>
+                  <Text style={s.groupLabel}>{section.label}<Text style={{ color: C.w45 }}>{'  '}{section.tiers.length}</Text></Text>
+                  {section.fromLabel ? <Text style={s.from}>{section.fromLabel}</Text> : <View style={{ flex: 1 }} />}
+                  <Ionicons name={isOpen ? 'chevron-up' : 'chevron-down'} size={16} color={C.w50} />
+                </Pressable>
+                {isOpen ? (
+                  <View style={{ marginTop: 12, gap: 8 }}>
+                    {section.tiers.map((tier) => <TierCard key={tier.id} tier={tier} qty={qty[tier.id] ?? 0} onStep={(d) => change(tier, d)} />)}
+                  </View>
+                ) : null}
               </View>
-              {open && (
-                <View style={s.stepper}>
-                  <Pressable style={s.stepBtn} onPress={() => step(tier, -1)} disabled={n === 0 || busy}><Text style={s.stepText}>−</Text></Pressable>
-                  <Text style={s.qty}>{n}</Text>
-                  <Pressable style={s.stepBtn} onPress={() => step(tier, 1)} disabled={busy}><Text style={s.stepText}>+</Text></Pressable>
-                </View>
-              )}
-            </View>
-          )
-        })}
+            )
+          })}
 
-        <Text style={s.h}>Your info</Text>
-        <TextInput style={s.input} value={first} onChangeText={setFirst} placeholder="First name" placeholderTextColor={colors.muted} textContentType="givenName" autoComplete="given-name" />
-        <TextInput style={s.input} value={last} onChangeText={setLast} placeholder="Last name" placeholderTextColor={colors.muted} textContentType="familyName" autoComplete="family-name" />
-        <TextInput style={s.input} value={email} onChangeText={setEmail} placeholder="Email" placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="emailAddress" autoComplete="email" />
-        <TextInput style={s.input} value={phone} onChangeText={setPhone} placeholder="Phone" placeholderTextColor={colors.muted} keyboardType="phone-pad" textContentType="telephoneNumber" autoComplete="tel" />
-        <View style={s.genders}>
-          {GENDERS.map((g) => (
-            <Pressable key={g.value} style={[s.gender, gender === g.value && s.genderOn]} onPress={() => setGender(g.value)}>
-              <Text style={[s.genderText, gender === g.value && { color: colors.text }]}>{g.label}</Text>
-            </Pressable>
+          <View style={[s.group, { marginTop: 0 }]}>
+            <Text style={s.eyebrow}>ACCESS CODE</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+              <TextInput
+                style={[s.input, { flex: 1 }]}
+                value={code}
+                onChangeText={setCode}
+                placeholder="Code"
+                placeholderTextColor={C.w30}
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="go"
+                onSubmitEditing={unlock}
+                accessibilityLabel="Access code"
+              />
+              <Pressable onPress={unlock} disabled={unlocking || code.trim().length === 0} style={[s.outlineBtn, (unlocking || code.trim().length === 0) && { opacity: 0.4 }]}>
+                <Text style={s.outlineBtnText}>{unlocking ? 'CHECKING' : 'UNLOCK'}</Text>
+              </Pressable>
+            </View>
+            {unlockError ? <Text style={s.err}>{unlockError}</Text> : null}
+          </View>
+        </ScrollView>
+
+        <View style={[s.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+          <Pressable onPress={() => setAgreed((v) => !v)} style={s.agreeRow} accessibilityRole="checkbox" accessibilityState={{ checked: agreed }}>
+            <View style={[s.box, agreed && { backgroundColor: C.white }]}>{agreed ? <Ionicons name="checkmark" size={14} color="#000" /> : null}</View>
+            <Text style={s.agreeText}>
+              I agree to the{' '}
+              <Text style={s.link} onPress={() => openSite('/terms')}>Terms</Text> and{' '}
+              <Text style={s.link} onPress={() => openSite('/refund-policy')}>Refund Policy</Text>. All sales are final unless we cancel or postpone.
+            </Text>
+          </Pressable>
+          {blocked ? <Text style={s.hint}>{blocked}</Text> : null}
+          {error ? <Text style={s.err}>{error}</Text> : null}
+          <Pressable style={[s.cta, !canContinue && { opacity: 0.4 }]} disabled={!canContinue} onPress={() => { setError(''); setStep('checkout') }}>
+            <Text style={s.ctaText}>{label}</Text>
+          </Pressable>
+        </View>
+      </View>
+    )
+  }
+
+  // Step 2: Checkout
+  const methodLabel = method === 'apple_pay' ? 'Apple Pay' : 'Pay with card'
+  return (
+    <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {header}
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+        <View style={{ gap: 8 }}>
+          {lines.map((l) => (
+            <View key={l.tier.id} style={s.lineRow}>
+              <View style={s.lineName}>
+                <Text style={s.lineText} numberOfLines={1}>{l.tier.name}</Text>
+                <View style={s.badge}><Text style={s.badgeText}>{l.tickets}</Text></View>
+              </View>
+              <Text style={s.lineText}>{money(l.tier.priceCents * l.quantity)}</Text>
+            </View>
           ))}
         </View>
 
-        {quote && (
-          <View style={s.totals}>
-            <View style={s.row}><Text style={s.muted}>Tickets</Text><Text style={s.val}>{money(quote.subtotalCents)}</Text></View>
-            <View style={s.row}><Text style={s.muted}>Fees</Text><Text style={s.val}>{money(quote.feeCents)}</Text></View>
-            <View style={s.row}><Text style={s.totalLabel}>Total</Text><Text style={s.totalVal}>{money(quote.totalCents)}</Text></View>
-          </View>
-        )}
-        {!!error && <Text style={s.err}>{error}</Text>}
-        <Pressable
-          style={[s.pay, (busy || quoteBusy || !quote) && { opacity: 0.5 }]}
-          disabled={busy || quoteBusy || !quote}
-          onPress={() => {
-            if (quote && quote.totalCents === 0) { Alert.alert('Free tickets', 'Free orders are not available in the app yet.'); return }
-            void pay()
-          }}
-        >
-          {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.payText}>{quote ? `Pay ${money(quote.totalCents)}` : 'Choose tickets'}</Text>}
-        </Pressable>
+        <View style={s.promoRow}>
+          {promo ? (
+            <>
+              <Pressable onPress={() => { setPromo(null); attemptKey.current = Crypto.randomUUID() }} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Text style={[s.small, { color: C.green }]}>Promo: {promo.code}</Text>
+                <Ionicons name="close" size={14} color={C.green} />
+              </Pressable>
+              <Text style={[s.small, { color: C.green }]}>-{money(promo.discountCents)}</Text>
+            </>
+          ) : (
+            <>
+              <TextInput
+                style={[s.input, { flex: 1, height: 32, fontSize: 13 }]}
+                value={promoText}
+                onChangeText={setPromoText}
+                placeholder="Promo code"
+                placeholderTextColor={C.w30}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                onSubmitEditing={applyPromo}
+              />
+              <Pressable onPress={applyPromo} disabled={promoBusy || !promoText.trim() || !quote} style={[s.outlineBtn, { height: 32, paddingHorizontal: 12 }, (promoBusy || !promoText.trim() || !quote) && { opacity: 0.4 }]}>
+                <Text style={[s.outlineBtnText, { fontSize: 11 }]}>{promoBusy ? 'CHECKING' : 'APPLY'}</Text>
+              </Pressable>
+            </>
+          )}
+        </View>
+        {promoError ? <Text style={s.err}>{promoError}</Text> : null}
+
+        <View style={[s.lineRow, { marginTop: 10 }]}>
+          <Text style={[s.lineText, { color: C.w60 }]}>Service fee (incl. sales tax)</Text>
+          <Text style={[s.lineText, { color: C.w60 }]}>{feeCents !== undefined ? money(feeCents) : '—'}</Text>
+        </View>
+
+        <View style={s.divider} />
+
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          <TextInput style={[s.input, { flex: 1 }]} value={first} onChangeText={setFirst} placeholder="First name" placeholderTextColor={C.w30} autoComplete="given-name" textContentType="givenName" />
+          <TextInput style={[s.input, { flex: 1 }]} value={last} onChangeText={setLast} placeholder="Last name" placeholderTextColor={C.w30} autoComplete="family-name" textContentType="familyName" />
+        </View>
+        <TextInput style={[s.input, { marginTop: 6 }]} value={email} onChangeText={setEmail} placeholder="Email" placeholderTextColor={C.w30} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" />
+        <Text style={s.fieldHint}>your tickets are sent here</Text>
+        <TextInput style={[s.input, { marginTop: 6 }]} value={phone} onChangeText={setPhone} placeholder="Phone" placeholderTextColor={C.w30} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" />
+
+        <Text style={[s.legend, { marginTop: 12 }]}>GENDER</Text>
+        <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
+          {GENDERS.map((g) => {
+            const on = gender === g.value
+            return (
+              <Pressable key={g.value} onPress={() => setGender(g.value)} style={[s.seg, on ? { backgroundColor: C.white } : { borderWidth: 1, borderColor: C.b20 }]} accessibilityState={{ selected: on }}>
+                <Text style={[s.segText, { color: on ? '#000' : C.w80 }]}>{g.label}</Text>
+              </Pressable>
+            )
+          })}
+        </View>
+
+        {!isFree ? (
+          <>
+            <Text style={[s.small, { color: C.w45, marginTop: 12 }]}>Payment method</Text>
+            <Pressable onPress={() => setMenuOpen((v) => !v)} style={s.method}>
+              <Text style={s.lineText}>{methodLabel}</Text>
+              <Ionicons name="chevron-down" size={16} color={C.w50} />
+            </Pressable>
+            {menuOpen ? (
+              <View style={s.menu}>
+                {applePayOk ? (
+                  <Pressable style={s.menuItem} onPress={() => { setMethod('apple_pay'); setMenuOpen(false) }}>
+                    <Text style={s.lineText}>Apple Pay</Text>
+                  </Pressable>
+                ) : null}
+                <Pressable style={s.menuItem} onPress={() => { setMethod('card'); setMenuOpen(false) }}>
+                  <Text style={s.lineText}>Pay with card</Text>
+                </Pressable>
+              </View>
+            ) : null}
+          </>
+        ) : null}
+
+        {isSignedIn && !hasSavedCustomer && !isFree ? (
+          <Pressable onPress={() => setSaveCard((v) => !v)} style={[s.agreeRow, { marginTop: 12 }]} accessibilityRole="checkbox" accessibilityState={{ checked: saveCard }}>
+            <View style={[s.box, saveCard && { backgroundColor: C.white }]}>{saveCard ? <Ionicons name="checkmark" size={14} color="#000" /> : null}</View>
+            <Text style={s.agreeText}>Save this card for next time. Stripe stores the card. We only do this if you check this box.</Text>
+          </Pressable>
+        ) : null}
+
+        {error ? <Text style={[s.err, { fontSize: 14 }]}>{error}</Text> : null}
+
+        <View style={[s.lineRow, { marginTop: 16 }]}>
+          <Text style={s.total}>Total due</Text>
+          <Text style={s.total}>{totalCents !== undefined ? money(totalCents) : '—'}</Text>
+        </View>
       </ScrollView>
+
+      <View style={[s.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+        <Pressable style={[s.cta, (busy || totalCents === undefined) && { opacity: 0.4 }]} disabled={busy || totalCents === undefined} onPress={pay}>
+          {busy ? <ActivityIndicator color={C.white} /> : (
+            <Text style={s.ctaText}>{isFree ? 'Get tickets' : `Pay ${money(totalCents ?? 0)}`}</Text>
+          )}
+        </Pressable>
+        <Text style={s.consent}>
+          By continuing you agree to our{' '}
+          <Text style={s.consentLink} onPress={() => openSite('/terms#marketing-emails-and-text-messages')}>Terms</Text>
+          , including LoveNRnB event emails and texts. Msg &amp; data rates may apply. Reply STOP to opt out.
+        </Text>
+      </View>
     </KeyboardAvoidingView>
   )
 }
 
+function TierCard({ tier, qty, onStep }: { tier: SheetTier; qty: number; onStep: (d: 'add' | 'remove') => void }) {
+  const maxTickets = tier.maxPurchases * Math.max(tier.size, 1)
+  return (
+    <View style={[s.tier, !tier.canAdd && { opacity: 0.6 }]}>
+      <View style={s.tierTop}>
+        <Text style={[s.lineText, { flex: 1 }]}>{tier.name}</Text>
+        {tier.canAdd ? (
+          qty > 0 ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Pressable onPress={() => onStep('remove')} style={s.stepBtn} accessibilityLabel={`Remove ${tier.name}`}><Text style={s.stepText}>−</Text></Pressable>
+              <Text style={s.qty}>{qty}</Text>
+              <Pressable onPress={() => onStep('add')} disabled={qty >= maxTickets} style={[s.stepBtn, qty >= maxTickets && { opacity: 0.3 }]} accessibilityLabel={`Add ${tier.name}`}><Text style={s.stepText}>+</Text></Pressable>
+            </View>
+          ) : (
+            <Pressable onPress={() => onStep('add')} style={s.stepBtn} accessibilityLabel={`Add ${tier.name}`}><Text style={s.stepText}>+</Text></Pressable>
+          )
+        ) : <Text style={[s.small, { color: 'rgba(255,255,255,0.4)' }]}>{tier.saleLabel}</Text>}
+      </View>
+      <View style={s.tierDivider} />
+      <Text style={s.lineText}>
+        {tier.allInLabel}
+        <Text style={{ color: C.w45 }}> incl. {tier.feeLabel} fees</Text>
+      </Text>
+      {tier.size > 1 ? (
+        <View style={s.pack}><Ionicons name="cart-outline" size={12} color={C.w70} /><Text style={s.packText}>{tier.size} pack</Text></View>
+      ) : null}
+      {tier.description ? <Text style={[s.small, { color: C.w45, marginTop: 8 }]}>{tier.description}</Text> : null}
+      {!tier.onSale && tier.reason ? <Text style={[s.small, { color: 'rgba(255,255,255,0.4)', marginTop: 8 }]}>{tier.reason}</Text> : null}
+    </View>
+  )
+}
+
 const s = StyleSheet.create({
-  center: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: 28 },
-  scroll: { padding: 20, gap: 12, paddingBottom: 60 },
-  event: { color: colors.text, fontSize: 24, fontWeight: '800' },
-  when: { color: colors.gold, fontWeight: '600', marginBottom: 8 },
-  h: { color: colors.text, fontSize: 18, fontWeight: '800', marginTop: 16 },
-  muted: { color: colors.muted, fontSize: 14, textAlign: 'center' },
-  tier: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: radius.card, padding: 16, gap: 12 },
-  tierName: { color: colors.text, fontSize: 16, fontWeight: '700' },
-  tierPrice: { color: colors.gold, fontWeight: '700', marginVertical: 2 },
-  soldOut: { color: '#ff6b6b', marginTop: 4 },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  stepBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-  stepText: { color: colors.text, fontSize: 22, fontWeight: '600' },
-  qty: { color: colors.text, fontSize: 18, fontWeight: '800', minWidth: 20, textAlign: 'center' },
-  input: { backgroundColor: colors.card, color: colors.text, borderRadius: radius.button, padding: 16, fontSize: 16 },
-  genders: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  gender: { backgroundColor: colors.card, borderRadius: radius.pill, paddingVertical: 10, paddingHorizontal: 16, borderWidth: 1, borderColor: colors.border },
-  genderOn: { backgroundColor: colors.red, borderColor: colors.red },
-  genderText: { color: colors.muted, fontWeight: '600' },
-  totals: { backgroundColor: colors.card, borderRadius: radius.card, padding: 16, gap: 8, marginTop: 8 },
-  row: { flexDirection: 'row', justifyContent: 'space-between' },
-  val: { color: colors.text },
-  totalLabel: { color: colors.text, fontWeight: '800', fontSize: 17 },
-  totalVal: { color: colors.text, fontWeight: '800', fontSize: 17 },
-  err: { color: '#ff6b6b', marginTop: 4 },
-  pay: { backgroundColor: colors.red, borderRadius: radius.button, paddingVertical: 17, alignItems: 'center', marginTop: 8 },
-  payText: { color: colors.text, fontWeight: '800', fontSize: 17 },
-  doneTitle: { color: colors.text, fontSize: 30, fontWeight: '800', marginBottom: 8 },
+  screen: { flex: 1, backgroundColor: C.bg },
+  center: { flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  muted: { color: C.w60, fontSize: 14, textAlign: 'center' },
+  doneTitle: { color: C.white, fontSize: 28, fontWeight: '700', marginBottom: 8 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: C.b10 },
+  headerBtn: { width: 40 },
+  title: { flex: 1, textAlign: 'center', color: C.white, fontSize: 16, fontWeight: '600' },
+  group: { borderWidth: 1, borderColor: C.b10, backgroundColor: C.s03, borderRadius: 16, padding: 12, marginBottom: 12 },
+  groupHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  groupLabel: { color: C.white, fontSize: 14 },
+  from: { marginLeft: 'auto', color: C.w50, fontSize: 12 },
+  tier: { borderWidth: 1, borderColor: C.b10, backgroundColor: C.s04, borderRadius: 12, padding: 12 },
+  tierTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  tierDivider: { height: 1, backgroundColor: C.b10, marginVertical: 12 },
+  stepBtn: { width: 36, height: 36, borderRadius: 8, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
+  stepText: { color: '#000', fontSize: 20, fontWeight: '600', lineHeight: 24 },
+  qty: { width: 24, textAlign: 'center', color: C.white, fontSize: 14, fontWeight: '600' },
+  pack: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginTop: 8, backgroundColor: C.b10, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  packText: { color: C.w70, fontSize: 11 },
+  eyebrow: { color: C.w50, fontSize: 12, letterSpacing: 1.9 },
+  input: { height: 36, borderWidth: 1, borderColor: C.b15, backgroundColor: '#000', paddingHorizontal: 12, color: C.white, fontSize: 14 },
+  outlineBtn: { height: 36, paddingHorizontal: 16, borderWidth: 1, borderColor: C.b20, alignItems: 'center', justifyContent: 'center' },
+  outlineBtnText: { color: C.white, fontSize: 12, letterSpacing: 1 },
+  footer: { borderTopWidth: 1, borderTopColor: C.b10, paddingHorizontal: 16, paddingTop: 12, backgroundColor: C.bg },
+  agreeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  box: { width: 18, height: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)', borderRadius: 3, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  agreeText: { flex: 1, color: C.w60, fontSize: 11, lineHeight: 16 },
+  link: { color: C.w80, textDecorationLine: 'underline' },
+  hint: { color: C.w45, fontSize: 12, marginTop: 8 },
+  err: { color: C.red, fontSize: 12, marginTop: 8 },
+  cta: { height: 48, borderRadius: 999, backgroundColor: C.red, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+  ctaText: { color: C.white, fontSize: 16, fontWeight: '600' },
+  lineRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  lineName: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
+  lineText: { color: C.white, fontSize: 14 },
+  badge: { backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 },
+  badgeText: { color: C.white, fontSize: 12 },
+  promoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 12 },
+  small: { fontSize: 12 },
+  divider: { height: 1, backgroundColor: C.b10, marginVertical: 14 },
+  fieldHint: { color: C.w45, fontSize: 12, marginTop: 4 },
+  legend: { color: C.w60, fontSize: 10, letterSpacing: 1.4 },
+  seg: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  segText: { fontSize: 11, textAlign: 'center' },
+  method: { marginTop: 4, height: 44, borderWidth: 1, borderColor: C.b15, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  menu: { marginTop: 4, borderWidth: 1, borderColor: C.b15, borderRadius: 12, overflow: 'hidden' },
+  menuItem: { paddingHorizontal: 12, paddingVertical: 10 },
+  total: { color: C.white, fontSize: 16, fontWeight: '600' },
+  consent: { color: C.w45, fontSize: 11, textAlign: 'center', marginTop: 8, lineHeight: 15 },
+  consentLink: { color: C.w70, textDecorationLine: 'underline' },
 })

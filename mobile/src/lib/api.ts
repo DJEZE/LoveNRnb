@@ -38,21 +38,33 @@ export type Customer = {
   imageUrl: string | null
 }
 
-export type Tier = {
+export type SheetTier = {
   id: string
   name: string
   description: string | null
-  priceCents: number
   currency: string
-  admits: number
-  isTable: boolean
-  minPerOrder: number
-  maxPerOrder: number
-  selectable: number
-  onSale: boolean
+  priceCents: number
+  allInLabel: string
+  feeLabel: string
+  size: number
+  canAdd: boolean
+  minPurchases: number
+  maxPurchases: number
+  saleLabel: string | null
   reason: string | null
+  onSale: boolean
 }
-export type EventTiers = { slug: string; name: string; startsAt: string; venue: Venue; tiers: Tier[] }
+export type SheetSection = { id: string; label: string; count: number; fromLabel: string | null; tiers: SheetTier[] }
+export type EventTiers = { eventId: string; slug: string; name: string; startsAt: string; venue: Venue; sections: SheetSection[] }
+export type Promo = {
+  promoCodeId: string
+  code: string
+  discountCents: number
+  feeCents: number
+  totalCents: number
+  discountType: string
+  discountValue: number
+}
 export type Quote = { subtotalCents: number; ticketCount: number; feeCents: number; totalCents: number; currency: string }
 export type Buyer = { firstName: string; lastName: string; email: string; phone: string; gender: 'FEMALE' | 'MALE' | 'PREFER_NOT_TO_SAY' }
 export type CartItem = { ticketTypeId: string; quantity: number }
@@ -95,11 +107,28 @@ export const api = {
   eventTiers: (slug: string) => request<EventTiers>(`/api/mobile/events/${encodeURIComponent(slug)}`),
   quote: (items: CartItem[]) =>
     request<Quote>('/api/tickets/quote', undefined, { method: 'POST', body: JSON.stringify({ items }) }),
-  startPayment: (items: CartItem[], buyer: Buyer, idempotencyKey: string) =>
-    request<PaymentStart>('/api/tickets/payment-intent', undefined, {
+  accessCode: (slug: string, code: string) =>
+    request<{ tiers: SheetTier[] }>('/api/mobile/access-code', undefined, { method: 'POST', body: JSON.stringify({ slug, code }) }),
+  promo: (eventId: string, code: string, items: CartItem[], t?: TokenGetter) =>
+    request<Promo>('/api/tickets/promo-code', t, { method: 'POST', body: JSON.stringify({ eventId, code, items }) }),
+  paymentSession: (t: TokenGetter) =>
+    request<{ hasSavedCustomer: boolean }>('/api/customer/payment-session', t),
+  startPayment: (
+    items: CartItem[],
+    buyer: Buyer,
+    idempotencyKey: string,
+    opts: { promoCodeId?: string | null; savePaymentMethod?: boolean; free?: boolean } = {},
+    t?: TokenGetter,
+  ) =>
+    request<PaymentStart>(opts.free ? '/api/tickets/free-order' : '/api/tickets/payment-intent', t, {
       method: 'POST',
       headers: { 'Idempotency-Key': idempotencyKey },
-      body: JSON.stringify({ items, ...buyer }),
+      body: JSON.stringify({
+        items,
+        ...buyer,
+        promoCodeId: opts.promoCodeId ?? undefined,
+        ...(opts.free ? {} : { savePaymentMethod: opts.savePaymentMethod === true }),
+      }),
     }),
   paymentStatus: (paymentIntentId: string, clientSecret: string) =>
     request<{ status: 'ready' | 'processing' | 'pending' | 'unauthorized' }>(
