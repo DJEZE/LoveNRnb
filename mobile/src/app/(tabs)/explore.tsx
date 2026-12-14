@@ -18,7 +18,7 @@ export default function Explore() {
     <SafeAreaView style={s.root} edges={['top']}>
       <View style={s.head}>
         <CityPicker />
-        <TextInput style={s.search} value={q} onChangeText={setQ} placeholder="Search events, venues" placeholderTextColor={colors.muted} autoCorrect={false} />
+        <TextInput style={s.search} value={q} onChangeText={setQ} placeholder="Search events" placeholderTextColor={colors.muted} autoCorrect={false} />
       </View>
       <FlatList
         data={list}

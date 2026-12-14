@@ -4,5 +4,5 @@ import type { TokenGetter } from './api'
 
 export function useTokenGetter(): TokenGetter {
   const { getToken } = useAuth()
-  return useCallback(() => getToken(), [getToken])
+  return useCallback((options) => getToken(options), [getToken])
 }

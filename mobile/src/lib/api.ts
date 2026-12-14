@@ -1,7 +1,33 @@
 import Constants from 'expo-constants'
 
-export const SITE_URL: string =
-  (Constants.expoConfig?.extra?.siteUrl as string | undefined) ?? 'https://lovenrnb.com'
+/**
+ * lovenrnb.com answers with a 307 redirect to www.lovenrnb.com, and iOS drops the Authorization header
+ * on a cross-host redirect (so signed-in requests arrive without a token). Always call the www host.
+ */
+export function normalizeSiteUrl(value: string | undefined | null): string {
+  const raw = (value ?? '').trim().replace(/\/+$/, '')
+  if (!raw) return 'https://www.lovenrnb.com'
+  try {
+    const url = new URL(raw.includes('://') ? raw : `https://${raw}`)
+    if (url.hostname.toLowerCase() === 'lovenrnb.com') url.hostname = 'www.lovenrnb.com'
+    return url.origin
+  } catch {
+    return 'https://www.lovenrnb.com'
+  }
+}
+
+export const SITE_URL: string = normalizeSiteUrl(
+  (Constants.expoConfig?.extra?.siteUrl as string | undefined) ?? process.env.EXPO_PUBLIC_SITE_URL,
+)
+
+/** Warn if a request was redirected to another host (that is how the auth header gets lost). */
+function warnOnRedirect(requested: string, res: Response) {
+  try {
+    if ((res.status >= 300 && res.status < 400) || (res.url && new URL(res.url).host !== new URL(requested).host)) {
+      console.warn(`[api] redirected: ${requested} -> ${res.url || res.status}`)
+    }
+  } catch {}
+}
 
 export type BrandKey = 'live' | 'fest' | 'offthewall' | 'closequarterz'
 export type Venue = { name: string; address: string; city: string; state: string; timezone: string }
@@ -137,7 +163,7 @@ export type OrderSummary = {
   items: { quantity: number; ticketType: { name: string } }[]
 }
 
-export type TokenGetter = () => Promise<string | null>
+export type TokenGetter = (options?: { skipCache?: boolean }) => Promise<string | null>
 
 export class ApiError extends Error {
   status: number
@@ -147,13 +173,15 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, getToken?: TokenGetter, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, getToken?: TokenGetter, init?: RequestInit, skipCache = false): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   if (getToken) {
-    const token = await getToken()
+    const token = await getToken(skipCache ? { skipCache: true } : undefined)
     if (token) headers.Authorization = `Bearer ${token}`
   }
-  const res = await fetch(`${SITE_URL}${path}`, { ...init, headers: { ...headers, ...(init?.headers as object) } })
+  const url = `${SITE_URL}${path}`
+  const res = await fetch(url, { ...init, headers: { ...headers, ...(init?.headers as object) } })
+  warnOnRedirect(url, res)
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: string } | null
     throw new ApiError(res.status, body?.error ?? `Request failed (${res.status})`)
@@ -161,7 +189,20 @@ async function request<T>(path: string, getToken?: TokenGetter, init?: RequestIn
   return (await res.json()) as T
 }
 
+export type Guestlist = {
+  enabled: boolean
+  count: number
+  displayCount: string
+  people: { name: string; imageUrl: string | null }[]
+  more: number
+}
+
+export type BrandTile = { key: string; name: string; tagline: string; image: string | null }
+
 export const api = {
+  brandTiles: () => request<{ brands: BrandTile[] }>('/api/mobile/brands').then((r) => r.brands),
+  guestlist: (slug: string, offset = 0) =>
+    request<Guestlist>(`/api/mobile/events/${encodeURIComponent(slug)}/guestlist${offset > 0 ? `?offset=${offset}` : ''}`),
   eventTiers: (slug: string) => request<EventTiers>(`/api/mobile/events/${encodeURIComponent(slug)}`),
   quote: (items: CartItem[]) =>
     request<Quote>('/api/tickets/quote', undefined, { method: 'POST', body: JSON.stringify({ items }) }),
@@ -200,18 +241,21 @@ export const api = {
     const form = new FormData()
     form.append('file', { uri, name: 'photo.jpg', type: mime } as unknown as Blob)
     const token = await t()
-    const res = await fetch(`${SITE_URL}/api/customer/photo`, {
+    const photoUrl = `${SITE_URL}/api/customer/photo`
+    const res = await fetch(photoUrl, {
       method: 'POST',
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       body: form,
     })
+    warnOnRedirect(photoUrl, res)
     const body = (await res.json().catch(() => ({}))) as { imageUrl?: string; error?: string }
     if (!res.ok) throw new ApiError(res.status, body.error ?? 'Could not upload that photo.')
     return body.imageUrl ?? null
   },
   removePhoto: (t: TokenGetter) => request<{ imageUrl: null }>('/api/customer/photo', t, { method: 'DELETE' }),
   events: () => request<{ events: AppEvent[] }>('/api/mobile/events').then((r) => r.events),
-  tickets: (t: TokenGetter) => request<{ tickets: OwnedTicket[] }>('/api/mobile/tickets', t).then((r) => r.tickets),
+  tickets: (t: TokenGetter, skipCache = false) =>
+    request<{ tickets: OwnedTicket[]; emails?: string[] }>('/api/mobile/tickets', t, undefined, skipCache),
   saved: (t: TokenGetter) => request<{ events: SavedEvent[] }>('/api/customer/saved-events', t).then((r) => r.events),
   setSaved: (t: TokenGetter, slug: string, keep: boolean) =>
     request<{ ok: boolean }>('/api/customer/saved-events', t, { method: keep ? 'POST' : 'DELETE', body: JSON.stringify({ slug }) }),

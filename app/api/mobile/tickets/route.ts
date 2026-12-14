@@ -1,4 +1,5 @@
 import { currentUser } from '@clerk/nextjs/server'
+import { headers } from 'next/headers'
 import { NextResponse } from 'next/server'
 import { readClerkProfile } from '@/lib/accounts/session'
 import { linkVerifiedOrders, upsertClerkUser, viewerForClerkUser } from '@/lib/accounts/sync'
@@ -18,7 +19,8 @@ const mask = (email: string) => email.replace(/^(.).*(@.*)$/, '$1***$2')
 export async function GET() {
   const profile = await readClerkProfile()
   if (!profile) {
-    console.info(JSON.stringify({ level: 'info', msg: 'mobile_tickets_unauthenticated' }))
+    const hadAuthorizationHeader = (await headers()).has('authorization')
+    console.info(JSON.stringify({ level: 'info', msg: 'mobile_tickets_unauthenticated', hadAuthorizationHeader }))
     return NextResponse.json({ error: 'Not logged in' }, { status: 401 })
   }
   const viewer = await viewerForClerkUser(profile.clerkUserId)
@@ -54,5 +56,6 @@ export async function GET() {
     ordersLinked: linked,
     ...stats,
   }))
-  return NextResponse.json({ tickets })
+  // The account's own verified emails are returned so the app can explain an empty list.
+  return NextResponse.json({ tickets, emails: [...verified.values()] })
 }

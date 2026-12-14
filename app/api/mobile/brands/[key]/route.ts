@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server'
 import { getTopVideos, getVideosByCategory } from '@/lib/closequarterz/videos'
 import { loadLiveMarkets } from '@/lib/live-markets'
 import { publicOrigin, absoluteUrl } from '@/lib/mobile-url'
-import { BRAND_KEYS, brandContent } from '@/lib/mobile-brands'
+import { BRAND_KEYS } from '@/lib/mobile-brands'
+import { docToAppContent, loadBrandDoc } from '@/lib/brand-doc'
 import { loadMobileEvents, type BrandKey } from '@/lib/mobile-events'
 
 export const runtime = 'nodejs'
@@ -12,7 +13,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ key: st
   const { key } = await params
   if (!BRAND_KEYS.includes(key as BrandKey)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const origin = publicOrigin()
-  const brand = brandContent(key as BrandKey, origin)
+  // Admin-edited content (BrandContent table), falling back to the built-in copy in lib/mobile-brands.ts.
+  const brand = docToAppContent(key as BrandKey, await loadBrandDoc(key as BrandKey), origin)
   // Events: the same published-event query as the public listing, grouped by brand rule.
   const all = await loadMobileEvents(origin)
   const events = all.filter((e) => e.brandKey === brand.key)

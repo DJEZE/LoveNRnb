@@ -44,7 +44,10 @@ export function assertTestStripeKey(key: string): void {
 export function siteOrigin(): string {
   const raw = requireEnv('NEXT_PUBLIC_SITE_URL')
   try {
-    return new URL(raw).origin
+    const url = new URL(raw)
+    // The bare lovenrnb.com host redirects to www; links built from it must point at www directly.
+    if (url.hostname === 'lovenrnb.com') url.hostname = 'www.lovenrnb.com'
+    return url.origin
   } catch {
     throw new ConfigError('NEXT_PUBLIC_SITE_URL must be an absolute URL, such as https://example.vercel.app')
   }

@@ -4,6 +4,8 @@ import { Navigation } from '@/components/Navigation'
 import { Footer } from '@/components/Footer'
 import { EmailCapture } from '@/components/sections/EmailCapture'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
+import { Accented, Lines } from '@/components/BrandLines'
+import { blockById, loadWebBrandDoc } from '@/lib/brand-doc'
 import { loadLiveMarkets } from '@/lib/live-markets'
 
 export const revalidate = 60
@@ -21,6 +23,17 @@ const FORMAT = [
 
 export default async function LivePage() {
   const markets = await loadLiveMarkets()
+  // Text comes from the admin-editable BrandContent (falls back to the built-in copy).
+  const doc = await loadWebBrandDoc('live')
+  const what = blockById(doc, 'what')
+  const format = blockById(doc, 'format')
+  const sxsw = blockById(doc, 'sxsw')
+  const formatItems = (format?.items ?? []).map((it, i) => {
+    const m = /^(\d+)\s+(.*)$/.exec(it.label)
+    return { step: m ? m[1]! : String(i + 1).padStart(2, '0'), label: m ? m[2]! : it.label, description: it.sub ?? '' }
+  })
+  const marketsText = markets.length > 0 ? `${markets.map((m) => `${m.city}, ${m.dateLabel.replace(/, \d{4}$/, '')}`).join('. ')}. ` : ''
+  const whatParagraphs = (what?.paragraphs ?? []).map((p, i, all) => (i === all.length - 1 ? p.replace('More cities to be announced.', `${marketsText}More cities to be announced.`) : p))
   const shortDate = (m: { dateLabel: string }) => m.dateLabel.replace(/, \d{4}$/, '')
   const nextMarket = markets[0]
   return (
@@ -32,8 +45,8 @@ export default async function LivePage() {
         <section className="relative overflow-hidden min-h-[60vh] flex flex-col justify-end">
           <div className="absolute inset-0">
             <Image
-              src="/images/hero-concert.jpg"
-              alt="LoveNRnB Live"
+              src={doc.heroImage ?? '/images/hero-concert.jpg'}
+              alt={doc.heroAlt ?? 'LoveNRnB Live'}
               fill
               className="object-cover object-center opacity-40"
               priority
@@ -47,11 +60,10 @@ export default async function LivePage() {
                 className="font-display font-black uppercase text-white leading-none mb-6"
                 style={{ fontSize: 'clamp(4rem, 11vw, 11rem)', letterSpacing: '-0.03em' }}
               >
-                The Concert<br />
-                <span className="text-gold">Party Experience.</span>
+                <Accented text={doc.headline} accent={doc.headlineAccent} accentClass="text-gold" />
               </h1>
               <p className="font-body text-base lg:text-lg text-white/60 max-w-xl leading-relaxed">
-                Our traveling concert and nightlife experience, bringing R&amp;B artists and unforgettable nights to cities across the country.
+                {doc.intro}
               </p>
             </AnimatedSection>
           </div>
@@ -93,24 +105,16 @@ export default async function LivePage() {
           <div className="container mx-auto px-6 py-16 lg:py-24">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20">
               <AnimatedSection delay={0.1}>
-                <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-6">What It Is</p>
+                <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-6">{what?.kicker ?? 'What It Is'}</p>
                 <div className="space-y-5 font-body text-base lg:text-lg text-white/55 leading-relaxed">
-                  <p>
-                    LoveNRnB Live is a traveling R&amp;B concert and party experience, blending the energy of a nightlife event with the soul of a live music performance.
-                  </p>
-                  <p>
-                    Think intimate venue, top tier sound, R&amp;B artists performing live alongside DJ sets that keep the energy going all night.
-                  </p>
-                  <p>
-                    After proving the concept in Houston, we&apos;re taking it on the road. {markets.length > 0 ? `${markets.map((m) => `${m.city}, ${shortDate(m)}`).join('. ')}. ` : ''}More cities to be announced.
-                  </p>
+                  {whatParagraphs.map((p, i) => <p key={i}>{p}</p>)}
                 </div>
               </AnimatedSection>
 
               <AnimatedSection delay={0.2}>
-                <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-6">The Format</p>
+                <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-6">{format?.kicker ?? 'The Format'}</p>
                 <div className="space-y-0 border-t border-white/10">
-                  {FORMAT.map(({ step, label, description }) => (
+                  {(formatItems.length > 0 ? formatItems : FORMAT).map(({ step, label, description }) => (
                     <div key={step} className="py-6 border-b border-white/10">
                       <div className="flex items-start gap-5">
                         <p className="font-body text-2xs text-gold uppercase tracking-[0.2em] mt-1 flex-shrink-0 w-7">{step}</p>
@@ -189,8 +193,8 @@ export default async function LivePage() {
               >
                 <div className="mb-8">
                   <Image
-                    src="/images/sxsw-logo.png"
-                    alt="SXSW"
+                    src={sxsw?.images?.[0]?.src ?? sxsw?.image?.src ?? '/images/sxsw-logo.png'}
+                    alt={sxsw?.images?.[0]?.alt ?? 'SXSW'}
                     width={2000}
                     height={461}
                     className="w-auto h-10 lg:h-14 object-contain"
@@ -198,17 +202,17 @@ export default async function LivePage() {
                 </div>
                 <div className="inline-flex items-center gap-2 border border-gold/40 px-4 py-2 mb-8">
                   <span className="w-1.5 h-1.5 rounded-full bg-gold flex-shrink-0" />
-                  <span className="font-body text-2xs text-gold uppercase tracking-[0.25em]">Official Music Showcase Presenter</span>
+                  <span className="font-body text-2xs text-gold uppercase tracking-[0.25em]">{sxsw?.chips?.[0] ?? 'Official Music Showcase Presenter'}</span>
                 </div>
-                <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-4">Austin, TX · March 2027</p>
+                <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-4">{sxsw?.kicker ?? 'Austin, TX · March 2027'}</p>
                 <h2
                   className="font-display font-black uppercase text-white leading-none mb-6"
                   style={{ fontSize: 'clamp(2.5rem, 6vw, 6rem)', letterSpacing: '-0.03em' }}
                 >
-                  LoveNRnB<br />at SXSW 2027
+                  <Lines text={sxsw?.title ?? 'LoveNRnB\nat SXSW 2027'} />
                 </h2>
                 <p className="font-body text-base text-white/50 leading-relaxed max-w-2xl mb-10">
-                  LoveNRnB is officially headed to South by Southwest as an Official Music Showcase Presenter. A curated showcase of emerging R&amp;B talent, fresh sounds, and artists shaping the future of the genre.
+                  {sxsw?.paragraphs?.[0] ?? 'LoveNRnB is officially headed to South by Southwest as an Official Music Showcase Presenter. A curated showcase of emerging R&B talent, fresh sounds, and artists shaping the future of the genre.'}
                 </p>
                 <div className="flex flex-col sm:flex-row gap-4">
                   <a

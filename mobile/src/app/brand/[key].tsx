@@ -1,7 +1,8 @@
 import { Image } from 'expo-image'
 import { router, useLocalSearchParams } from 'expo-router'
+import * as WebBrowser from 'expo-web-browser'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
 import { PhotoGrid } from '@/components/Gallery'
 import { EventCard } from '@/components/EventCard'
 import { api, type BrandBlock, type BrandPage, type CqSession } from '@/lib/api'
@@ -26,7 +27,9 @@ export default function BrandScreen() {
       <Text style={s.kicker}>{brand.tagline.toUpperCase()}</Text>
       <Text style={s.name}>{brand.name}</Text>
       <Text style={s.headline}>{brand.headline}</Text>
-      {brand.heroImage ? <Image source={{ uri: brand.heroImage }} style={s.hero} contentFit="cover" /> : null}
+      {brand.heroImage ? (isLogo(brand.heroImage)
+        ? <LogoImage uri={brand.heroImage} style={{ marginTop: 6 }} />
+        : <Image source={{ uri: brand.heroImage }} style={s.hero} contentFit="cover" />) : null}
       <Text style={s.about}>{brand.intro}</Text>
 
       <Text style={s.h}>Upcoming</Text>
@@ -78,7 +81,7 @@ function SessionRow({ v }: { v: CqSession }) {
   return (
     <Pressable
       style={({ pressed }) => [s.card, pressed && { opacity: 0.7 }]}
-      onPress={() => Linking.openURL(`https://www.youtube.com/watch?v=${v.youtubeId}`)}
+      onPress={() => WebBrowser.openBrowserAsync(`https://www.youtube.com/watch?v=${v.youtubeId}`)}
       accessibilityRole="button"
       accessibilityLabel={v.artistName ?? v.title}
     >
@@ -118,13 +121,34 @@ function Block({ b }: { b: BrandBlock }) {
           {it.sub ? <Text style={s.body}>{it.sub}</Text> : null}
         </View>
       ))}
-      {b.images?.length ? <PhotoGrid photos={b.images.map((src) => ({ src }))} /> : null}
+      {/* Logos and lone images are shown whole at their real aspect ratio; groups of photos use the grid. */}
+      {b.images?.filter((src) => isLogo(src) || b.images!.length === 1).map((src) => <LogoImage key={src} uri={src} />)}
+      {b.images && b.images.length > 1 && b.images.some((src) => !isLogo(src)) ? <PhotoGrid photos={b.images.filter((src) => !isLogo(src)).map((src) => ({ src }))} /> : null}
       {b.gallery?.length ? <PhotoGrid photos={b.gallery} /> : null}
     </View>
   )
 }
 
+/** Logo files (e.g. sxsw-logo.png) are shown whole: full width, box sized to the logo's real aspect ratio. */
+const isLogo = (url: string) => /logo/i.test(url.split('?')[0] ?? '')
+
+function LogoImage({ uri, style }: { uri: string; style?: StyleProp<ViewStyle> }) {
+  const [ratio, setRatio] = useState(1)
+  return (
+    <View style={[s.logoBox, style]}>
+      <Image
+        source={{ uri }}
+        style={{ width: '100%', aspectRatio: ratio }}
+        contentFit="contain"
+        onLoad={(e) => { if (e.source.width > 0 && e.source.height > 0) setRatio(e.source.width / e.source.height) }}
+        onError={(e) => console.warn(`[brand] logo failed to load: ${uri} (${e?.error ?? 'unknown error'})`)}
+      />
+    </View>
+  )
+}
+
 const s = StyleSheet.create({
+  logoBox: { width: '100%', borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.surface, padding: 16 },
   root: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: 24 },
   pad: { padding: 20, paddingTop: 110, paddingBottom: 48, gap: 10 },

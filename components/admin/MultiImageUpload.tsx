@@ -8,6 +8,8 @@ interface Props {
   images: string[]
   onChange: (images: string[]) => void
   onUploading?: (uploading: boolean) => void
+  /** Heading above the drop area. Default 'Event Images'. */
+  label?: string
 }
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
@@ -66,7 +68,7 @@ async function shrinkLargePhoto(file: File): Promise<File> {
   }
 }
 
-export function MultiImageUpload({ images, onChange, onUploading }: Props) {
+export function MultiImageUpload({ images, onChange, onUploading, label = 'Event Images' }: Props) {
   const inputId = useId()
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -141,7 +143,7 @@ export function MultiImageUpload({ images, onChange, onUploading }: Props) {
 
   return (
     <div>
-      <span className="block text-xs text-zinc-400 mb-2 uppercase tracking-wider">Event Images</span>
+      <span className="block text-xs text-zinc-400 mb-2 uppercase tracking-wider">{label}</span>
       {error && (
         <p className="text-red-400 text-sm mb-2" role="alert">{error}</p>
       )}
