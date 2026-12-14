@@ -105,8 +105,8 @@ export function applePassHealth(): ApplePassHealthReport {
   // Try parsing each cert/key to surface format errors
   const report: ApplePassHealthReport = { configured: true, envVars }
   try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-explicit-any
-    const forge = require('node-forge') as any
+    // eslint-disable-next-line
+    const forge = require('node-forge') as any // node-forge has no bundled types
     try {
       forge.pki.certificateFromPem(config.signerCert.toString('utf-8'))
       report.certParsed = true
