@@ -12,6 +12,7 @@ import { eventHidesAddress } from './event-display'
 import { loadSigningKeys, signTicketToken } from './qr'
 import { ticketQrPng, ticketQrUrl } from './qr-image'
 import { googleWalletSaveUrl, type WalletOrder } from './wallet'
+import { applePassConfigured, buildApplePassToken } from './apple-pass'
 
 export type OutboundEmail = {
   to: string
@@ -120,6 +121,13 @@ async function renderTickets(order: LoadedOrder): Promise<OutboundEmail> {
   }
 
   const walletUrl = await googleWalletSaveUrl(order, issued)
+  // Apple Pass URL uses the first issued ticket's token (each ticket has its own pass page)
+  const firstToken = issued.length > 0
+    ? buildApplePassToken({ id: issued[0].id, eventId: issued[0].eventId, tokenVersion: issued[0].tokenVersion, status: issued[0].status })
+    : null
+  const applePassUrl = firstToken && applePassConfigured()
+    ? `${origin}/api/tickets/apple-pass/${encodeURIComponent(firstToken)}`
+    : null
   const currency = order.items.find((item) => item.ticketType.currency)?.ticketType.currency ?? 'usd'
   const message = buildTicketEmail({
     origin,
@@ -139,6 +147,7 @@ async function renderTickets(order: LoadedOrder): Promise<OutboundEmail> {
     totalCents: order.totalCents,
     tickets: cards,
     walletUrl,
+    applePassUrl,
     buyer: {
       name: order.name,
       email: order.email,

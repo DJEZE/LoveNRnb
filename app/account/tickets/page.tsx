@@ -19,6 +19,7 @@ type Ticket = {
   admits: number
   checkedIn: boolean
   signedToken: string | null
+  applePassUrl: string | null
   pendingTransfer: boolean
 }
 

@@ -10,6 +10,8 @@ import { getPrisma } from '@/lib/tickets/db'
 import { formatChicagoDate } from '@/lib/tickets/zoned-time'
 import { TicketPassCard } from '@/components/tickets/TicketPassCard'
 import { googleWalletSaveUrl } from '@/lib/tickets/wallet'
+import { applePassConfigured, buildApplePassToken } from '@/lib/tickets/apple-pass'
+import { siteOrigin } from '@/lib/tickets/config'
 
 export const dynamic = 'force-dynamic'
 
@@ -47,6 +49,11 @@ export default async function PassPage({ params }: { params: Promise<{ token: st
       tickets: [ticket],
     }, [ticket])
 
+    const appleToken = buildApplePassToken(ticket)
+    const applePassUrl = appleToken && applePassConfigured()
+      ? `${siteOrigin()}/api/tickets/apple-pass/${encodeURIComponent(appleToken)}`
+      : null
+
     const dateLabel = formatChicagoDate(new Date(ticket.event.startsAt), {
       weekday: 'short', month: 'short', day: 'numeric', year: 'numeric',
     })
@@ -66,6 +73,7 @@ export default async function PassPage({ params }: { params: Promise<{ token: st
               orderNumber={ticket.order.publicNumber}
               qrSvg={svg}
               walletUrl={wallet}
+              applePassUrl={applePassUrl}
             />
 
             <p className="mt-8 font-body text-xs text-white/30 text-center">
