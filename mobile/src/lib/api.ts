@@ -197,7 +197,10 @@ export type Guestlist = {
   more: number
 }
 
+export type BrandTile = { key: string; name: string; tagline: string; image: string | null }
+
 export const api = {
+  brandTiles: () => request<{ brands: BrandTile[] }>('/api/mobile/brands').then((r) => r.brands),
   guestlist: (slug: string, offset = 0) =>
     request<Guestlist>(`/api/mobile/events/${encodeURIComponent(slug)}/guestlist${offset > 0 ? `?offset=${offset}` : ''}`),
   eventTiers: (slug: string) => request<EventTiers>(`/api/mobile/events/${encodeURIComponent(slug)}`),

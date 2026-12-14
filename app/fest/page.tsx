@@ -4,6 +4,10 @@ import { Navigation } from '@/components/Navigation'
 import { Footer } from '@/components/Footer'
 import { DeferredEmailCapture } from '@/components/sections/DeferredEmailCapture'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
+import { Accented } from '@/components/BrandLines'
+import { blockById, loadWebBrandDoc } from '@/lib/brand-doc'
+
+export const revalidate = 60
 
 const GALLERY = [
   { src: '/images/fest-jacquees-jump.jpg', alt: 'Jacquees performing at LoveNRnB Fest 2026' },
@@ -38,7 +42,15 @@ const METRICS = [
   { value: '8+', label: 'Performers' },
 ]
 
-export default function FestPage() {
+export default async function FestPage() {
+  // Text and photos come from the admin-editable BrandContent (falls back to the built-in copy).
+  const doc = await loadWebBrandDoc('fest')
+  const recap = blockById(doc, 'recap')
+  const artists = blockById(doc, 'artists')
+  const next = blockById(doc, 'next')
+  const metrics = recap?.metrics?.length ? recap.metrics : METRICS
+  const gallery = recap?.images?.length ? recap.images.map((i) => ({ src: i.src, alt: i.alt ?? 'LoveNRnB Fest 2026' })) : GALLERY
+  const performers = artists?.items?.length ? artists.items.map((i) => ({ name: i.label, role: i.value ?? '' })) : FEST_2026_PERFORMERS
   return (
     <>
       <Navigation />
@@ -58,11 +70,10 @@ export default function FestPage() {
                 className="font-display font-black uppercase text-white leading-none mb-6"
                 style={{ fontSize: 'clamp(4rem, 11vw, 11rem)', letterSpacing: '-0.03em' }}
               >
-                The Houston<br />
-                <span className="text-gold">R&amp;B Festival.</span>
+                <Accented text={doc.headline} accent={doc.headlineAccent} accentClass="text-gold" />
               </h1>
               <p className="font-body text-base lg:text-lg text-white/50 max-w-xl leading-relaxed">
-                Our flagship annual festival experience. Live music, rising talent, and R&amp;B culture — all in Houston.
+                {doc.intro}
               </p>
             </AnimatedSection>
           </div>
@@ -74,14 +85,14 @@ export default function FestPage() {
           <div className="container mx-auto px-6 py-16 lg:py-24">
             <AnimatedSection className="mb-12">
               <div className="inline-flex items-center gap-2 border border-white/10 px-4 py-2 mb-8">
-                <span className="font-body text-2xs text-white/40 uppercase tracking-[0.25em]">November 21, 2026 · Rich&apos;s Houston</span>
+                <span className="font-body text-2xs text-white/40 uppercase tracking-[0.25em]">{recap?.badge ?? 'November 21, 2026 · Rich’s Houston'}</span>
               </div>
-              <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-4">2026 Recap</p>
+              <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-4">{recap?.kicker ?? '2026 Recap'}</p>
               <h2
                 className="font-display font-black uppercase text-white leading-none"
                 style={{ fontSize: 'clamp(3rem, 7vw, 7rem)', letterSpacing: '-0.03em' }}
               >
-                Houston, Y&apos;all<br /><span className="text-gold">Showed Out.</span>
+                <Accented text={recap?.title ?? 'Houston, Y’all'} accent={recap?.titleAccent ?? (recap ? undefined : 'Showed Out.')} accentClass="text-gold" />
               </h2>
             </AnimatedSection>
 
@@ -89,7 +100,7 @@ export default function FestPage() {
 
             {/* Metrics */}
             <div className="grid grid-cols-3 gap-px bg-white/10 mb-16">
-              {METRICS.map(({ value, label }) => (
+              {metrics.map(({ value, label }) => (
                 <div key={label} className="bg-black px-8 py-10 text-center">
                   <p
                     className="font-display font-black uppercase text-gold leading-none mb-2"
@@ -104,7 +115,7 @@ export default function FestPage() {
 
             {/* Photo Gallery */}
             <div className="grid grid-cols-2 lg:grid-cols-3 gap-1 mb-16">
-              {GALLERY.map(({ src, alt }) => (
+              {gallery.map(({ src, alt }) => (
                 <div key={src} className="relative aspect-square overflow-hidden bg-surface">
                   <Image
                     src={src}
@@ -125,17 +136,17 @@ export default function FestPage() {
         <section className="bg-black">
           <div className="container mx-auto px-6 py-16 lg:py-24">
             <AnimatedSection className="mb-12">
-              <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-4">2026 Lineup</p>
+              <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-4">{artists?.kicker ?? '2026 Lineup'}</p>
               <h2
                 className="font-display font-black uppercase text-white leading-none"
                 style={{ fontSize: 'clamp(3rem, 6vw, 6rem)', letterSpacing: '-0.03em' }}
               >
-                The Artists
+                {artists?.title ?? 'The Artists'}
               </h2>
             </AnimatedSection>
 
             <div className="border-t border-white/10">
-              {FEST_2026_PERFORMERS.map(({ name, role }) => (
+              {performers.map(({ name, role }) => (
                 <div
                   key={name}
                   className="flex items-center justify-between py-5 border-b border-white/10 group"
@@ -160,15 +171,15 @@ export default function FestPage() {
         <section className="bg-black">
           <div className="container mx-auto px-6 py-16 lg:py-24">
             <AnimatedSection className="max-w-3xl mx-auto text-center">
-              <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-6">What&apos;s Next</p>
+              <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-6">{next?.kicker ?? 'What’s Next'}</p>
               <h2
                 className="font-display font-black uppercase text-white leading-none mb-8"
                 style={{ fontSize: 'clamp(3rem, 7vw, 7rem)', letterSpacing: '-0.03em' }}
               >
-                Fest<br /><span className="text-gold">2027.</span>
+                <Accented text={next?.title ?? 'Fest'} accent={next?.titleAccent ?? (next ? undefined : '2027.')} accentClass="text-gold" />
               </h2>
               <p className="font-body text-base text-white/50 leading-relaxed mb-10 max-w-lg mx-auto">
-                LoveNRnB Fest returns to Houston in 2027. Be the first to know when tickets drop, the lineup drops, and everything in between.
+                {next?.paragraphs?.[0] ?? 'LoveNRnB Fest returns to Houston in 2027. Be the first to know when tickets drop, the lineup drops, and everything in between.'}
               </p>
               <a
                 href="https://laylo.com/lovenrnb_/X16P9f"
