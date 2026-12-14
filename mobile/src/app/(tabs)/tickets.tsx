@@ -1,7 +1,8 @@
 import { useAuth } from '@clerk/clerk-expo'
-import * as WebBrowser from 'expo-web-browser'
+import { File, Paths } from 'expo-file-system'
+import * as Sharing from 'expo-sharing'
 import { useCallback, useEffect, useState } from 'react'
-import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Alert, FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native'
 import QRCode from 'react-native-qrcode-svg'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { SignedOut } from '@/components/SignedOut'
@@ -56,6 +57,15 @@ export default function Tickets() {
   )
 }
 
+async function addToWallet(url: string, id: string) {
+  try {
+    const file = await File.downloadFileAsync(url, new File(Paths.cache, `ticket-${id}.pkpass`), { idempotent: true })
+    await Sharing.shareAsync(file.uri, { mimeType: 'application/vnd.apple.pkpass', UTI: 'com.apple.pkpass' })
+  } catch {
+    Alert.alert('Apple Wallet', 'Could not add this ticket to Wallet. Your QR code above works at the door.')
+  }
+}
+
 function TicketCard({ t, past }: { t: OwnedTicket; past: boolean }) {
   return (
     <View style={[s.card, past && { opacity: 0.55 }]}>
@@ -69,7 +79,7 @@ function TicketCard({ t, past }: { t: OwnedTicket; past: boolean }) {
       )}
       <Text style={s.meta}>Order {t.orderPublicNumber}</Text>
       {Platform.OS === 'ios' && t.applePassUrl && !t.checkedIn && (
-        <Pressable style={s.wallet} onPress={() => WebBrowser.openBrowserAsync(t.applePassUrl!)}>
+        <Pressable style={s.wallet} onPress={() => addToWallet(t.applePassUrl!, t.id)}>
           <Text style={s.walletText}>Add to Apple Wallet</Text>
         </Pressable>
       )}

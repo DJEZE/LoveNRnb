@@ -2,7 +2,6 @@ import { useAuth } from '@clerk/clerk-expo'
 import { Ionicons } from '@expo/vector-icons'
 import { Image } from 'expo-image'
 import { router, useLocalSearchParams } from 'expo-router'
-import * as WebBrowser from 'expo-web-browser'
 import { useEffect, useState } from 'react'
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native'
 import { api, cityLabel, formatDate, formatTime } from '@/lib/api'
@@ -50,7 +49,7 @@ export default function EventDetail() {
         </View>
       </ScrollView>
       <View style={s.bar}>
-        <Pressable style={s.buy} onPress={() => WebBrowser.openBrowserAsync(event.url)}>
+        <Pressable style={s.buy} onPress={() => router.push({ pathname: '/checkout/[slug]', params: { slug: event.slug } })}>
           <Text style={s.buyText}>Get Tickets</Text>
         </Pressable>
       </View>

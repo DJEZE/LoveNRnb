@@ -1,4 +1,5 @@
 import { useAuth, useUser } from '@clerk/clerk-expo'
+import { router } from 'expo-router'
 import * as WebBrowser from 'expo-web-browser'
 import { useCallback, useEffect, useState } from 'react'
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native'
@@ -49,7 +50,7 @@ export default function Profile() {
             <View style={s.row}><Text style={s.label}>Text updates</Text><Switch value={me.marketingSms} onValueChange={(v) => toggle('marketingSms', v)} /></View>
           </View>
         )}
-        <Pressable style={s.link} onPress={() => web('/account/orders')}><Text style={s.label}>Order history</Text></Pressable>
+        <Pressable style={s.link} onPress={() => router.push('/orders')}><Text style={s.label}>Order history</Text></Pressable>
         <Pressable style={s.link} onPress={() => web('/privacy-policy')}><Text style={s.label}>Privacy policy</Text></Pressable>
         <Pressable style={s.link} onPress={() => web('/terms')}><Text style={s.label}>Terms</Text></Pressable>
         <Pressable style={s.link} onPress={logout}><Text style={s.label}>Sign out</Text></Pressable>
