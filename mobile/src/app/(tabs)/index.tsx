@@ -10,10 +10,10 @@ import { useEvents } from '@/lib/events'
 import { colors, radius } from '@/lib/theme'
 
 const BRANDS = [
-  { name: 'LoveNRnB Live', sub: 'Concerts & DJ Experiences', img: `${SITE_URL}/images/hero-concert.jpg`, path: '/live' },
-  { name: 'LoveNRnB Fest', sub: 'The festival experience', img: `${SITE_URL}/images/fest-jacquees-stage.jpg`, path: '/fest' },
-  { name: 'OffTheWall', sub: 'Music. Dancing. Energy.', img: `${SITE_URL}/images/offthewall-logo.png`, path: '/offthewall' },
-  { name: 'Close Quarterz', sub: 'Live performances', img: `${SITE_URL}/images/cq-og.jpg`, path: '/closequarterz' },
+  { name: 'LoveNRnB Live', sub: 'Concerts & DJ Experiences', img: `${SITE_URL}/images/hero-concert.jpg`, key: 'live' },
+  { name: 'LoveNRnB Fest', sub: 'The festival experience', img: `${SITE_URL}/images/fest-jacquees-stage.jpg`, key: 'fest' },
+  { name: 'OffTheWall', sub: 'Music. Dancing. Energy.', img: `${SITE_URL}/images/offthewall-logo.png`, key: 'offthewall' },
+  { name: 'Close Quarterz', sub: 'Live performances', img: `${SITE_URL}/images/cq-og.jpg`, key: 'closequarterz' },
 ]
 
 export default function Home() {
@@ -66,7 +66,7 @@ export default function Home() {
         <Text style={[s.h2, { marginTop: 28 }]}>Explore Experiences</Text>
         <View style={s.grid}>
           {BRANDS.map((b) => (
-            <Pressable key={b.name} style={s.brand} onPress={() => import('expo-web-browser').then((w) => w.openBrowserAsync(`${SITE_URL}${b.path}`))}>
+            <Pressable key={b.name} style={s.brand} onPress={() => router.push({ pathname: '/brand/[key]', params: { key: b.key } })}>
               <Image source={{ uri: b.img }} style={StyleSheet.absoluteFill} contentFit="cover" />
               <View style={s.brandShade} />
               <Text style={s.brandName}>{b.name}</Text>
