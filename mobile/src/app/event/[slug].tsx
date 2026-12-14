@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react'
 import { Alert, Linking, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import MapView, { Marker } from 'react-native-maps'
 import { PhotoViewer } from '@/components/Gallery'
+import { GuestlistCard } from '@/components/GuestlistCard'
 import { api, type EventTiers } from '@/lib/api'
 import { useTokenGetter } from '@/lib/auth'
 import { useEvents } from '@/lib/events'
@@ -126,6 +127,8 @@ export default function EventDetail() {
             <Pressable style={s.icon} onPress={toggleSave} accessibilityLabel="Save"><Ionicons name={saved ? 'heart' : 'heart-outline'} size={22} color={saved ? colors.red : colors.text} /></Pressable>
             <Pressable style={s.icon} onPress={() => Share.share({ message: `${full.name} — ${listed?.url ?? ''}`, url: listed?.url })} accessibilityLabel="Share"><Ionicons name="share-outline" size={22} color={colors.text} /></Pressable>
           </View>
+
+          <GuestlistCard slug={slug} />
 
           {d.description ? <View style={s.summary}><Text style={s.summaryText}>{d.description}</Text></View> : null}
 
