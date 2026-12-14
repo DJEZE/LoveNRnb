@@ -3,6 +3,7 @@ import { buildSections } from '@/lib/mobile-sheet'
 import { getPublicEventBySlug } from '@/lib/tickets/catalog'
 import { eventAboutText, eventHidesAddress, eventTagline, formatEventSchedule, publicAddress } from '@/lib/tickets/event-display'
 import { eventHeroImages } from '@/lib/tickets/event-images'
+import { absoluteUrl } from '@/lib/mobile-url'
 import { buyOffer, publicFromCents } from '@/lib/tickets/offer'
 import { getCachedSpotifySong } from '@/lib/spotify-cache'
 import { withSpotifyFallback } from '@/lib/spotify'
@@ -36,13 +37,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
       doorsLabel: event.doorsAt !== event.startsAt ? event.doorsLabel : null,
       schedule: formatEventSchedule(event.startsAt, event.endsAt),
       address: publicAddress(event.venue, { hideAddress: eventHidesAddress(event) }),
-      images: eventHeroImages(event.heroImageUrl, event.extraImages),
-      lineup: event.lineup.map((p) => ({ id: p.id, name: p.name, role: p.role, photoUrl: p.photoUrl ?? null })),
+      images: eventHeroImages(event.heroImageUrl, event.extraImages).map((u) => absoluteUrl(u)).filter((u): u is string => !!u),
+      lineup: event.lineup.map((p) => ({ id: p.id, name: p.name, role: p.role, photoUrl: absoluteUrl(p.photoUrl) })),
       salesMode: event.salesMode,
       endsAt: event.endsAt,
       timeZone: event.venue.timezone,
       host: { name: HOST_NAME, email: HOST_EMAIL, verified: true },
-      spotify: spotify ? { title: spotify.title, artist: spotify.artist ?? null, artUrl: spotify.artUrl ?? null, openUrl: spotify.openUrl } : null,
+      spotify: spotify ? { title: spotify.title, artist: spotify.artist ?? null, artUrl: absoluteUrl(spotify.artUrl), openUrl: spotify.openUrl } : null,
       buy: { label: offer.label, enabled: offer.enabled },
     },
     sections,

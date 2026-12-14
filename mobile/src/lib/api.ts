@@ -29,6 +29,9 @@ export type OwnedTicket = {
   signedToken: string | null
   applePassUrl: string | null
   pendingTransfer: boolean
+  /** Tickets of this type in the same order, and this ticket's number among them. */
+  quantity?: number
+  position?: number
 }
 export type SavedEvent = { slug: string; name: string; startsAt: string }
 export type Customer = {
@@ -92,12 +95,24 @@ export type BrandBlock = {
   chips?: string[]
   metrics?: { value: string; label: string }[]
   images?: string[]
+  gallery?: { src: string; caption?: string }[]
 }
 export type BrandPage = {
   brand: { key: BrandKey; name: string; tagline: string; headline: string; intro: string; heroImage: string | null; blocks: BrandBlock[] }
   events: AppEvent[]
   markets: { city: string; state: string; dateLabel: string; description: string; slug: string | null }[]
-  videos: { id: string; youtubeId: string; title: string | null; thumbnailUrl: string | null; artistName: string | null; viewCount: number | null }[]
+  videos: CqSession[]
+  moreVideos: CqSession[]
+}
+export type CqSession = {
+  id: string
+  youtubeId: string
+  title: string
+  thumbnailUrl: string | null
+  artistName: string | null
+  genre: string | null
+  category: 'artist_session' | 'dj_session' | null
+  viewCount: number | null
 }
 export type Promo = {
   promoCodeId: string

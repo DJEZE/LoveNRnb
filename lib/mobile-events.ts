@@ -1,4 +1,5 @@
 import { getPrisma } from '@/lib/tickets/db'
+import { absoluteUrl } from '@/lib/mobile-url'
 import { publicEventUrl } from '@/lib/tickets/public-url'
 
 export type BrandKey = 'live' | 'fest' | 'offthewall' | 'closequarterz'
@@ -61,7 +62,7 @@ export async function loadMobileEvents(origin: string) {
     startsAt: e.startsAt.toISOString(),
     doorsAt: e.doorsAt.toISOString(),
     agePolicy: e.agePolicy,
-    imageUrl: e.heroImageUrl ?? firstFlyer(e.flyerUrl),
+    imageUrl: absoluteUrl(e.heroImageUrl ?? firstFlyer(e.flyerUrl)),
     brand: e.brand,
     brandKey: brandKeyForEvent(e),
     venue: e.venue,

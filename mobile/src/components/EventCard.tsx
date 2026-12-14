@@ -7,7 +7,7 @@ import { colors, radius } from '@/lib/theme'
 export function EventCard({ event, wide }: { event: AppEvent; wide?: boolean }) {
   return (
     <Link href={{ pathname: '/event/[slug]', params: { slug: event.slug } }} asChild>
-      <Pressable style={[s.card, wide && s.wide]}>
+      <Pressable style={({ pressed }) => [s.card, wide && s.wide, pressed && { opacity: 0.7 }]}>
         <Image source={event.imageUrl ? { uri: event.imageUrl } : undefined} style={s.img} contentFit="cover" transition={150} />
         <View style={s.body}>
           <Text style={s.date}>{formatDate(event.startsAt, event.venue.timezone).toUpperCase()}</Text>

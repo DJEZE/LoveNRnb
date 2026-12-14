@@ -16,6 +16,8 @@ export type BrandBlock = {
   chips?: string[]
   metrics?: { value: string; label: string }[]
   images?: string[]
+  /** Photos with optional captions; shown as a swipeable grid with tap-to-fullscreen. */
+  gallery?: { src: string; caption?: string }[]
 }
 export type BrandContent = {
   key: BrandKey
@@ -156,11 +158,14 @@ export function brandContent(key: BrandKey, origin: string): BrandContent {
             ],
           },
           {
-            id: 'recap',
-            kicker: 'This Is What A Party Looks Like',
-            images: [
-              'img-01', 'img-04', 'img-02', 'img-07', 'img-03', 'img-05',
-            ].map((n) => img(`/images/offthewall/drake-vs-kanye/${n}.jpg`)),
+            id: 'recap-drake-vs-kanye',
+            kicker: 'Recap · Drake vs. Kanye · The Battle Night',
+            images: ['01', '02', '03', '04', '05', '06', '07'].map((n) => img(`/images/offthewall/drake-vs-kanye/img-${n}.jpg`)),
+          },
+          {
+            id: 'recap-past-events',
+            kicker: 'Recap · Past Events · OffTheWall',
+            images: ['01', '02', '03', '04', '05', '06', '07', '08', '09'].map((n) => img(`/images/offthewall/past-events/img-${n}.jpg`)),
           },
         ],
       }
@@ -179,6 +184,19 @@ export function brandContent(key: BrandKey, origin: string): BrandContent {
             title: 'Your next favorite artist.',
             paragraphs: ['Discover independent talent and experience music differently. Close Quarterz is where the culture finds its next chapter.'],
             chips: ['R&B', 'Hip-Hop', 'Afrobeats', 'Soul', 'Jazz'],
+          },
+          {
+            id: 'upcoming',
+            kicker: 'Upcoming · Recorded and dropping soon',
+            gallery: [
+              ['ep10-dj-indiana-jones.png', 'Episode 10 · DJ Indiana Jones · DJ Session'],
+              ['davestateofmind.png', 'Performing Live · DaveStateOfMind · Artist Session'],
+              ['ep11-early-morning-dj.png', 'Episode 11 · The Early Morning DJ · DJ Session'],
+              ['ep12-dj-danny.jpg', 'Episode 12 · DJ Danny · DJ Session'],
+              ['sunnyside.jpg', 'Performing Live · Sunnyside · Artist Session'],
+              ['ep13-joel-andres.jpg', 'Episode 13 · Joel Andres · DJ Session'],
+              ['ttbby.jpg', 'Performing Live · TTBBY · Artist Session'],
+            ].map(([f, caption]) => ({ src: img(`/images/closequarterz/upcoming/${f}`), caption })),
           },
           { id: 'property', paragraphs: ['A LoveNRnB property.'] },
         ],
