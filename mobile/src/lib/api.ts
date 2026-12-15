@@ -197,9 +197,31 @@ export type Guestlist = {
   more: number
 }
 
+export type StaffRole = 'admin' | 'door_staff' | 'fan'
+export type DoorEvent = { id: string; slug: string; name: string; startsAt: string; city: string | null }
+export type DoorTicket = { id: string; hash: string; name: string; tier: string; orderNumber: string; checkedIn: boolean }
+export type DoorScanResult =
+  | { ok: true; ticket: { id: string; name: string; tier: string; orderNumber: string } }
+  | { ok: false; reason: string; message?: string }
+export type DoorSyncResult = { ticketId: string; outcome: 'synced' | 'already_checked_in' | 'not_valid' }
+export type DoorPayment = { clientSecret: string; paymentIntentId: string; amountCents: number; faceCents: number; feeCents: number }
+
 export type BrandTile = { key: string; name: string; tagline: string; image: string | null }
 
 export const api = {
+  myRole: (t: TokenGetter) => request<{ role: StaffRole }>('/api/mobile/me/role', t).then((r) => r.role),
+  adminHandoff: (t: TokenGetter) => request<{ url: string }>('/api/mobile/admin-handoff', t, { method: 'POST', body: '{}' }),
+  doorEvents: (t: TokenGetter) => request<{ events: DoorEvent[] }>('/api/mobile/door/events', t).then((r) => r.events),
+  doorTickets: (t: TokenGetter, eventId: string) =>
+    request<{ tickets: DoorTicket[]; generatedAt: string }>(`/api/mobile/door/events/${encodeURIComponent(eventId)}/tickets`, t),
+  doorScan: (t: TokenGetter, eventId: string, token: string) =>
+    request<DoorScanResult>('/api/mobile/door/scan', t, { method: 'POST', body: JSON.stringify({ eventId, token }) }),
+  doorSync: (t: TokenGetter, eventId: string, scans: { ticketId: string; scannedAt: string }[]) =>
+    request<{ results: DoorSyncResult[] }>('/api/mobile/door/sync', t, { method: 'POST', body: JSON.stringify({ eventId, scans }) }),
+  terminalToken: (t: TokenGetter) =>
+    request<{ secret: string; locationId: string }>('/api/terminal/connection-token', t, { method: 'POST', body: '{}' }),
+  terminalPayment: (t: TokenGetter, body: { eventId: string; items: CartItem[]; email: string; phone: string; idempotencyKey: string }) =>
+    request<DoorPayment>('/api/terminal/payment-intent', t, { method: 'POST', body: JSON.stringify(body) }),
   brandTiles: () => request<{ brands: BrandTile[] }>('/api/mobile/brands').then((r) => r.brands),
   guestlist: (slug: string, offset = 0) =>
     request<Guestlist>(`/api/mobile/events/${encodeURIComponent(slug)}/guestlist${offset > 0 ? `?offset=${offset}` : ''}`),

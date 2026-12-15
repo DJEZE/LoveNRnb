@@ -64,6 +64,11 @@ type Analytics = {
   checkIns: number
   remainingCapacity: number
   byTier: { id: string; name: string; sold: number; capacity: number; remaining: number; checkedIn: number }[]
+  sales?: {
+    door: { orders: number; tickets: number; revenueCents: number }
+    online: { orders: number; tickets: number; revenueCents: number }
+    staff: { email: string; checkIns: number; doorOrders: number; doorTickets: number; doorRevenueCents: number }[]
+  }
 }
 
 type Event = {
@@ -1270,6 +1275,44 @@ function AnalyticsTab({ analytics }: { analytics: Analytics | null }) {
           ))}
         </tbody>
       </table>
+      {analytics.sales && (
+        <div className="mt-10">
+          <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-zinc-400">Door vs online</h3>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {([['Online', analytics.sales.online], ['Door', analytics.sales.door]] as const).map(([label, row]) => (
+              <div key={label} className="bg-zinc-900 border border-zinc-800 p-4">
+                <p className="text-xs text-zinc-500 uppercase tracking-wider mb-1">{label}</p>
+                <p className="text-xl font-bold text-white">{formatCents(row.revenueCents)}</p>
+                <p className="mt-1 text-sm text-zinc-400">{row.orders} orders · {row.tickets} tickets</p>
+              </div>
+            ))}
+          </div>
+          {analytics.sales.staff.length > 0 && (
+            <div className="mt-6 overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-zinc-800 text-zinc-400 text-xs uppercase tracking-wider">
+                    <th className="pb-2 pr-6 text-left">Staff</th>
+                    <th className="pb-2 pr-6 text-right">Check-ins</th>
+                    <th className="pb-2 pr-6 text-right">Door sales</th>
+                    <th className="pb-2 text-right">Door revenue</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-800">
+                  {analytics.sales.staff.map((row) => (
+                    <tr key={row.email}>
+                      <td className="py-2.5 pr-6 text-white">{row.email}</td>
+                      <td className="py-2.5 pr-6 text-right text-zinc-300">{row.checkIns}</td>
+                      <td className="py-2.5 pr-6 text-right text-zinc-300">{row.doorTickets}</td>
+                      <td className="py-2.5 text-right text-zinc-400">{formatCents(row.doorRevenueCents)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }

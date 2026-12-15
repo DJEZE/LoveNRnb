@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
 import { getPrisma } from '@/lib/tickets/db'
+import { doorReport } from '@/lib/staff/door-report'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -67,5 +68,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ even
     checkIns,
     remainingCapacity: ticketTypes.reduce((s, tt) => s + Math.max(0, tt.inventoryCap - tt.soldCount), 0),
     byTier,
+    sales: await doorReport(eventId),
   })
 }

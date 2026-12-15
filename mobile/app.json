@@ -75,6 +75,21 @@
             "useFrameworks": "dynamic"
           }
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "LoveNRnB uses the camera so door staff can scan ticket QR codes.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "@stripe/stripe-terminal-react-native",
+        {
+          "locationWhenInUsePermission": "Location access is required to accept payments at the door.",
+          "bluetoothPeripheralPermission": "Bluetooth is used to connect to card readers.",
+          "bluetoothAlwaysUsagePermission": "Bluetooth is used to connect to card readers."
+        }
       ]
     ],
     "experiments": {

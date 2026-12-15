@@ -42,7 +42,7 @@ const CLERK_PAGE = /^\/(account|sign-in|sign-up)(\/|$)/
 const CLERK_API = /^\/api\/(auth\/customer|customer)(\/|$)/
 // The iOS app signs in with a Clerk bearer token instead of a cookie. Run Clerk for those
 // requests only, so signed-in buyers get their account on checkout. Website calls are unchanged.
-const CLERK_APP_API = /^\/api\/(tickets|mobile)(\/|$)/
+const CLERK_APP_API = /^\/api\/(tickets|mobile|terminal)(\/|$)/
 
 function hasBearerToken(request: NextRequest) {
   return /^Bearer\s+\S+/i.test(request.headers.get('authorization') ?? '')

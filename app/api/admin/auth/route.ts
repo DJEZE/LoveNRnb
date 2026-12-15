@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
       const user = await getPrisma().adminUser.findUnique({
         where: { email },
       })
-      if (!user || !user.isActive) {
+      if (!user || !user.isActive || user.role === 'door_staff') {
         // Timing-safe: always do the work
         await verifyPassword(body.password, 'pbkdf2:sha256:100000:invalid:invalid')
         return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 })

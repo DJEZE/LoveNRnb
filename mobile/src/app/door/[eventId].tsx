@@ -1,0 +1,44 @@
+import { useLocalSearchParams } from 'expo-router'
+import { useState } from 'react'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
+import { ScanTab } from '@/components/door/ScanTab'
+import { SellTab } from '@/components/door/SellTab'
+import { useStaffRole } from '@/lib/staff'
+import { colors, radius } from '@/lib/theme'
+
+// Step 2 of Door mode: Scan and Sell tabs for the chosen event.
+export default function DoorEvent() {
+  const { eventId, slug, name } = useLocalSearchParams<{ eventId: string; slug: string; name: string }>()
+  const role = useStaffRole()
+  const [tab, setTab] = useState<'scan' | 'sell'>('scan')
+  if (role === 'fan') return <View style={s.center}><Text style={s.muted}>Door mode is for LoveNRnB staff.</Text></View>
+  return (
+    <SafeAreaView style={s.root} edges={['bottom']}>
+      <Text style={s.event} numberOfLines={1}>{name}</Text>
+      <View style={s.seg}>
+        {(['scan', 'sell'] as const).map((t) => (
+          <Pressable key={t} style={[s.segBtn, tab === t && s.segOn]} onPress={() => setTab(t)}>
+            <Text style={[s.segText, tab === t && { color: colors.text }]}>{t === 'scan' ? 'Scan' : 'Sell'}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <View style={{ flex: 1 }}>
+        {/* Scan stays mounted so the camera, cache and offline queue keep running while selling. */}
+        <View style={[{ flex: 1 }, tab !== 'scan' && { display: 'none' }]}><ScanTab eventId={eventId} active={tab === 'scan'} /></View>
+        {tab === 'sell' ? <SellTab eventId={eventId} slug={slug} /> : null}
+      </View>
+    </SafeAreaView>
+  )
+}
+
+const s = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.bg },
+  center: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  muted: { color: colors.muted, fontSize: 13 },
+  event: { color: colors.text, fontWeight: '800', fontSize: 18, paddingHorizontal: 20, paddingTop: 8 },
+  seg: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: radius.pill, margin: 16, padding: 4 },
+  segBtn: { flex: 1, paddingVertical: 10, borderRadius: radius.pill, alignItems: 'center' },
+  segOn: { backgroundColor: colors.red },
+  segText: { color: colors.muted, fontWeight: '800' },
+})
