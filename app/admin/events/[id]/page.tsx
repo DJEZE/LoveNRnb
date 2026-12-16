@@ -397,6 +397,8 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
   const [spotifyError, setSpotifyError] = useState<string | null>(null)
   const [age, setAge] = useState<AgeMinimum>(ageMinimumFromStored(event.ageMinimum ?? event.agePolicy))
   const zone = event.venue?.timezone ?? 'America/Chicago'
+  const [startsLocal, setStartsLocal] = useState(utcToZonedInput(new Date(event.startsAt), zone))
+  const [doorsLocal, setDoorsLocal] = useState(event.doorsAt ? utcToZonedInput(new Date(event.doorsAt), zone) : '')
   const [cutoffLocal, setCutoffLocal] = useState(event.scanCutoffAt ? utcToZonedInput(new Date(event.scanCutoffAt), zone) : '')
   const [opensLocal, setOpensLocal] = useState(event.scanOpensAt ? utcToZonedInput(new Date(event.scanOpensAt), zone) : '')
   const [images, setImages] = useState<string[]>(() => parseImages(event))
@@ -417,12 +419,24 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
       setTimeout(() => setMsg(null), 3000)
       return
     }
+    const startsUtc = startsLocal ? zonedLocalToUtc(startsLocal, zone) : null
+    const doorsUtc = doorsLocal ? zonedLocalToUtc(doorsLocal, zone) : null
+    if (!startsUtc || (doorsLocal && !doorsUtc)) {
+      setMsg('Enter a valid start and doors time.')
+      setPending(false)
+      return
+    }
+    // Only send times that actually changed, so saving other fields never moves the event.
+    const timePatch: { startsAt?: string; doorsAt?: string } = {}
+    if (startsUtc.getTime() !== new Date(event.startsAt).getTime()) timePatch.startsAt = startsUtc.toISOString()
+    if (doorsUtc && doorsUtc.getTime() !== new Date(event.doorsAt).getTime()) timePatch.doorsAt = doorsUtc.toISOString()
     const [cover, ...extras] = images
     const res = await fetch(`/api/admin/events/${event.id}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         name: form.name,
+        ...timePatch,
         description: form.description,
         longDescription: form.longDescription,
         ageMinimum: age,
@@ -446,6 +460,15 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
     <form onSubmit={onSubmit} className="space-y-4 max-w-xl">
       <MultiImageUpload images={images} onChange={setImages} />
       <Field label="Event name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} required />
+      <div className="space-y-2 border border-zinc-800 p-3">
+        <p className="text-xs uppercase tracking-wider text-zinc-400">Event time ({zone})</p>
+        <label className="block text-xs text-zinc-400">Starts
+          <input type="datetime-local" value={startsLocal} onChange={(e) => setStartsLocal(e.target.value)} required className="mt-1 w-full bg-zinc-900 border border-zinc-700 px-3 py-2 text-sm text-white" />
+        </label>
+        <label className="block text-xs text-zinc-400">Doors open
+          <input type="datetime-local" value={doorsLocal} onChange={(e) => setDoorsLocal(e.target.value)} className="mt-1 w-full bg-zinc-900 border border-zinc-700 px-3 py-2 text-sm text-white" />
+        </label>
+      </div>
       <EventDescriptionFields
         description={form.description}
         longDescription={form.longDescription}
