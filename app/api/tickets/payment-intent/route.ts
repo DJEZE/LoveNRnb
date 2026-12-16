@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import { stripeCustomerForSave } from '@/lib/accounts/checkout-customer'
+import { syncBrevoContact } from '@/lib/accounts/brevo-contact'
 import { readClerkProfile } from '@/lib/accounts/session'
 import { ConfigError } from '@/lib/tickets/config'
 import { createEmbeddedPayment } from '@/lib/tickets/embedded-payment'
@@ -66,6 +67,18 @@ export async function POST(req: NextRequest) {
         { error: result.error, remaining: result.remaining },
         { status: result.status, headers },
       )
+    }
+    // The email was valid enough to start a payment. Send it to Brevo now, not only after the order is paid,
+    // so people who start checkout and leave are still on the list. Runs after the response, never blocks checkout.
+    const buyerEmail = (body.email ?? '').trim().toLowerCase()
+    if (buyerEmail) {
+      after(() => syncBrevoContact({
+        email: buyerEmail,
+        firstName: (body.firstName ?? '').trim(),
+        lastName: (body.lastName ?? '').trim(),
+        phone: body.phone ?? null,
+        marketingOptIn: true,
+      }, { apiKey: process.env.BREVO_API_KEY, listId: process.env.BREVO_LIST_ID }).then(() => undefined))
     }
     return NextResponse.json({
       clientSecret: result.clientSecret,
