@@ -81,6 +81,7 @@ type Event = {
   salesMode: string
   startsAt: string
   doorsAt: string
+  endsAt?: string | null
   agePolicy: string
   ageMinimum?: number
   heroImageUrl: string | null
@@ -399,6 +400,7 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
   const zone = event.venue?.timezone ?? 'America/Chicago'
   const [startsLocal, setStartsLocal] = useState(utcToZonedInput(new Date(event.startsAt), zone))
   const [doorsLocal, setDoorsLocal] = useState(event.doorsAt ? utcToZonedInput(new Date(event.doorsAt), zone) : '')
+  const [endsLocal, setEndsLocal] = useState(event.endsAt ? utcToZonedInput(new Date(event.endsAt), zone) : '')
   const [cutoffLocal, setCutoffLocal] = useState(event.scanCutoffAt ? utcToZonedInput(new Date(event.scanCutoffAt), zone) : '')
   const [opensLocal, setOpensLocal] = useState(event.scanOpensAt ? utcToZonedInput(new Date(event.scanOpensAt), zone) : '')
   const [images, setImages] = useState<string[]>(() => parseImages(event))
@@ -430,6 +432,13 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
     const timePatch: { startsAt?: string; doorsAt?: string } = {}
     if (startsUtc.getTime() !== new Date(event.startsAt).getTime()) timePatch.startsAt = startsUtc.toISOString()
     if (doorsUtc && doorsUtc.getTime() !== new Date(event.doorsAt).getTime()) timePatch.doorsAt = doorsUtc.toISOString()
+    const endsUtc = endsLocal ? zonedLocalToUtc(endsLocal, zone) : null
+    if (endsLocal && !endsUtc) {
+      setMsg('Enter a valid end time.')
+      setPending(false)
+      return
+    }
+    const endsChanged = (endsUtc?.getTime() ?? null) !== (event.endsAt ? new Date(event.endsAt).getTime() : null)
     const [cover, ...extras] = images
     const res = await fetch(`/api/admin/events/${event.id}`, {
       method: 'PATCH',
@@ -437,6 +446,7 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
       body: JSON.stringify({
         name: form.name,
         ...timePatch,
+        ...(endsChanged ? { endsAt: endsUtc ? endsUtc.toISOString() : null } : {}),
         description: form.description,
         longDescription: form.longDescription,
         ageMinimum: age,
@@ -464,6 +474,9 @@ function DetailsTab({ event, onSaved }: { event: Event; onSaved: (e: Event) => v
         <p className="text-xs uppercase tracking-wider text-zinc-400">Event time ({zone})</p>
         <label className="block text-xs text-zinc-400">Starts
           <input type="datetime-local" value={startsLocal} onChange={(e) => setStartsLocal(e.target.value)} required className="mt-1 w-full bg-zinc-900 border border-zinc-700 px-3 py-2 text-sm text-white" />
+        </label>
+        <label className="block text-xs text-zinc-400">Ends
+          <input type="datetime-local" value={endsLocal} onChange={(e) => setEndsLocal(e.target.value)} className="mt-1 w-full bg-zinc-900 border border-zinc-700 px-3 py-2 text-sm text-white" />
         </label>
         <label className="block text-xs text-zinc-400">Doors open
           <input type="datetime-local" value={doorsLocal} onChange={(e) => setDoorsLocal(e.target.value)} className="mt-1 w-full bg-zinc-900 border border-zinc-700 px-3 py-2 text-sm text-white" />
