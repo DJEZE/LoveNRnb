@@ -228,6 +228,56 @@ export default function ValentinesPage() {
                     className="object-cover object-center"
                   />
                 </div>
+                <div className="relative aspect-[3/4] overflow-hidden">
+                  <Image
+                    src="/images/valentines-heart-hands.webp"
+                    alt="Guest in a black dress making a heart with her hands at LoveNRnB Valentine's"
+                    fill
+                    sizes="(max-width: 768px) 100vw, 33vw"
+                    className="object-cover object-center"
+                    loading="lazy"
+                  />
+                </div>
+                <div className="relative aspect-[3/4] overflow-hidden md:mt-8">
+                  <Image
+                    src="/images/valentines-photo-booth-red-black.webp"
+                    alt="Four friends in red and black dresses smiling at the LoveNRnB Valentine's photo wall"
+                    fill
+                    sizes="(max-width: 768px) 100vw, 33vw"
+                    className="object-cover object-center"
+                    loading="lazy"
+                  />
+                </div>
+                <div className="relative aspect-[3/4] overflow-hidden">
+                  <Image
+                    src="/images/valentines-girls-drinks.webp"
+                    alt="Friends posing with drinks at LoveNRnB Valentine's"
+                    fill
+                    sizes="(max-width: 768px) 100vw, 33vw"
+                    className="object-cover object-center"
+                    loading="lazy"
+                  />
+                </div>
+                <div className="relative aspect-[3/4] overflow-hidden">
+                  <Image
+                    src="/images/valentines-group-guys.webp"
+                    alt="Group of friends dressed up in black and blue at LoveNRnB Valentine's"
+                    fill
+                    sizes="(max-width: 768px) 100vw, 33vw"
+                    className="object-cover object-center"
+                    loading="lazy"
+                  />
+                </div>
+                <div className="relative aspect-[3/4] overflow-hidden md:mt-8">
+                  <Image
+                    src="/images/valentines-dance-floor.webp"
+                    alt="Packed dance floor at LoveNRnB Valentine's"
+                    fill
+                    sizes="(max-width: 768px) 100vw, 33vw"
+                    className="object-cover object-center"
+                    loading="lazy"
+                  />
+                </div>
               </div>
             </AnimatedSection>
           </div>
