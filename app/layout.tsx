@@ -3,6 +3,7 @@ import { Barlow_Condensed, Inter, DM_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { ShopProviders } from '@/components/shop/ShopProviders'
 import { SiteAnalytics } from '@/components/SiteAnalytics'
+import { UtmCapture } from '@/components/UtmCapture'
 import { AppClerkProvider } from '@/components/AppClerkProvider'
 import './globals.css'
 
@@ -125,6 +126,7 @@ export default function RootLayout({
         </AppClerkProvider>
 
         <SiteAnalytics />
+        <UtmCapture />
         <Analytics />
       </body>
     </html>

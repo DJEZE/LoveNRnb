@@ -178,7 +178,7 @@ test('CAPI is skipped when the access token is missing and does not throw when t
 
     process.env.META_CONVERSIONS_API_ACCESS_TOKEN = 'test-token'
     await sendCapiPurchase(params)
-    assert.equal(calls, 1)
+    assert.equal(calls, 3, 'a failing request is tried 3 times')
 
     globalThis.fetch = async () => {
       throw new Error('network down')

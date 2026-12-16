@@ -7,6 +7,7 @@ import { heldAdmissions, lockTicketType, releaseExpiredEmbeddedHolds, releaseSig
 import { consumeRateLimit } from './rate-limit'
 import { stripePayments, type TicketPayments } from './payments'
 import { clerkUserMetadata } from '@/lib/accounts/clerk-id'
+import { utmMetadata, type Utm } from '@/lib/attribution/utm'
 import { checkoutBuyerMetadata } from './buyer'
 import { blockedEmailTldMessage } from './email-typo'
 import type { EmailSender } from './email'
@@ -38,6 +39,7 @@ export type MultiCheckoutInput = {
   rateSubject: string
   clerkUserId?: string | null
   promoCodeId?: string | null
+  utm?: Utm
 }
 
 export type MultiCheckoutResult =
@@ -273,6 +275,7 @@ export async function createMultiTicketCheckout(
       gender: input.gender,
     }),
     ...clerkUserMetadata(input.clerkUserId),
+    ...utmMetadata(input.utm),
   })
 }
 

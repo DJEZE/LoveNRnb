@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { readClerkUserId } from '@/lib/accounts/session'
+import { UTM_COOKIE, decodeUtmCookie } from '@/lib/attribution/utm'
 import { ConfigError } from '@/lib/tickets/config'
 import { createMultiTicketCheckout } from '@/lib/tickets/checkout-multi'
 import { parsePublicCheckout } from '@/lib/tickets/buyer'
@@ -40,6 +41,7 @@ export async function POST(req: NextRequest) {
       rateSubject,
       clerkUserId: await readClerkUserId(),
       promoCodeId: typeof body.promoCodeId === 'string' ? body.promoCodeId : null,
+      utm: decodeUtmCookie(req.cookies.get(UTM_COOKIE)?.value),
     })
 
     if (!result.ok) {
