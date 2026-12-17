@@ -44,7 +44,7 @@ export default async function CalendarPage() {
                 Upcoming<br />Dates
               </h1>
               <p className="font-body text-base lg:text-lg text-white/50 max-w-xl leading-relaxed">
-                Every LoveNRnB night, soonest first.
+                Your favorite nights start here.
               </p>
             </AnimatedSection>
           </div>
