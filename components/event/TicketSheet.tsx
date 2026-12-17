@@ -11,6 +11,7 @@ import { paymentContactGate, type CheckoutField, type CheckoutFieldErrors } from
 import { blockedEmailTldMessage, suggestEmail } from '@/lib/tickets/email-typo'
 import { feeUnitsPerPurchase, ticketsInBundle } from '@/lib/tickets/bundle'
 import { groupFromLabel, initialCollapsedGroups, publicSheetSections } from '@/lib/tickets/sheet-groups'
+import { purchaseAdmissions } from '@/lib/meta/admissions'
 import { continueBlockReason, quoteMatchesIssuedTickets, selectionLines, selectionTotals, stepBundleTickets, ticketButtonLabel } from '@/lib/tickets/sheet-quantity'
 import { GenderField } from '@/components/tickets/GenderField'
 import { MarketingConsentNotice } from '@/components/legal/MarketingConsentNotice'
@@ -354,6 +355,10 @@ export function TicketSheet({
     ticketTypeId: line.ticketTypeId,
     quantity: line.bundleQuantity,
   })), [lines])
+  const admissions = useMemo(() => purchaseAdmissions(apiItems.map((item) => {
+    const tier = tiers.find((t) => t.id === item.ticketTypeId)
+    return { quantity: item.quantity, bundleSize: tier?.bundleSize, admits: tier?.admits, isTable: tier?.isTable }
+  })), [apiItems, tiers])
   const selectionKey = JSON.stringify(apiItems)
   const quoteReady = quoteMatchesIssuedTickets(quote, totals, quoting)
   const currency = quote?.currency ?? tiers.find((tier) => (quantities[tier.id] ?? 0) > 0)?.currency ?? 'usd'
@@ -926,6 +931,7 @@ export function TicketSheet({
                       promoCodeId={promoApplied?.id}
                       savePaymentMethod={savePaymentMethod}
                       customerSessionClientSecret={customerSessionClientSecret}
+                      admissions={admissions}
                       onBuyer={(next) => {
                         setFirstName(next.firstName)
                         setLastName(next.lastName)

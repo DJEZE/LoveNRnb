@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { stripeCustomerForSave } from '@/lib/accounts/checkout-customer'
+import { UTM_COOKIE, decodeUtmCookie } from '@/lib/attribution/utm'
 import { readClerkProfile } from '@/lib/accounts/session'
 import { ConfigError } from '@/lib/tickets/config'
 import { createEmbeddedPayment } from '@/lib/tickets/embedded-payment'
@@ -50,6 +51,7 @@ export async function POST(req: NextRequest) {
       clerkUserId: profile?.clerkUserId ?? null,
       stripeCustomerId,
       savePaymentMethod: Boolean(stripeCustomerId),
+      utm: decodeUtmCookie(req.cookies.get(UTM_COOKIE)?.value),
       attribution: {
         fbp: typeof body.fbp === 'string' ? body.fbp : null,
         fbc: typeof body.fbc === 'string' ? body.fbc : null,

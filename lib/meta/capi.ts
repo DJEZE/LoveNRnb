@@ -101,25 +101,67 @@ export function buildCapiPurchasePayload(params: CapiPurchaseParams): Record<str
   return payload
 }
 
-export async function sendCapiPurchase(params: CapiPurchaseParams): Promise<void> {
+export type CapiSendResult =
+  | { ok: true; eventId: string; eventsReceived: number; fbtraceId: string | null; attempts: number }
+  | { ok: false; skipped: boolean; attempts: number }
+
+const CAPI_ATTEMPTS = 3
+const CAPI_BACKOFF_MS = [250, 750]
+
+type CapiFetch = typeof fetch
+
+/**
+ * Sends one Purchase. Up to 3 tries with a short wait between them.
+ * Logs carry only the event id, counts, Meta's trace id and status codes: never an email,
+ * phone, name, IP address or user agent. This never throws, so Meta being down cannot affect an order.
+ */
+export async function sendCapiPurchase(
+  params: CapiPurchaseParams,
+  deps: { fetchImpl?: CapiFetch; sleep?: (ms: number) => Promise<void> } = {},
+): Promise<CapiSendResult> {
   const accessToken = process.env.META_CONVERSIONS_API_ACCESS_TOKEN?.trim()
   const id = pixelId()
-  if (!accessToken || !id || !params.paymentIntentId.trim()) return
+  if (!accessToken || !id || !params.paymentIntentId.trim()) return { ok: false, skipped: true, attempts: 0 }
+  const fetchImpl = deps.fetchImpl ?? fetch
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
+  const eventId = purchaseEventId(params.paymentIntentId)
+  const body = JSON.stringify(buildCapiPurchasePayload(params))
 
-  try {
-    const res = await fetch(
-      `https://graph.facebook.com/v19.0/${id}/events?access_token=${encodeURIComponent(accessToken)}`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(buildCapiPurchasePayload(params)),
-      },
-    )
-    if (!res.ok) {
-      const body = await res.text()
-      console.error('[CAPI] Purchase event failed:', res.status, body.slice(0, 300))
+  for (let attempt = 1; attempt <= CAPI_ATTEMPTS; attempt += 1) {
+    try {
+      const res = await fetchImpl(
+        `https://graph.facebook.com/v19.0/${id}/events?access_token=${encodeURIComponent(accessToken)}`,
+        { method: 'POST', headers: { 'content-type': 'application/json' }, body },
+      )
+      const json = await res.json().catch(() => null) as {
+        events_received?: number
+        fbtrace_id?: string
+        error?: { code?: number; type?: string; fbtrace_id?: string }
+      } | null
+      if (res.ok && typeof json?.events_received === 'number' && json.events_received >= 1) {
+        console.info(JSON.stringify({
+          level: 'info',
+          msg: 'capi_purchase_sent',
+          event_id: eventId,
+          events_received: json.events_received,
+          fbtrace_id: json.fbtrace_id ?? null,
+        }))
+        return { ok: true, eventId, eventsReceived: json.events_received, fbtraceId: json.fbtrace_id ?? null, attempts: attempt }
+      }
+      console.error(JSON.stringify({
+        level: 'error',
+        msg: 'capi_purchase_failed',
+        event_id: eventId,
+        attempt,
+        status: res.status,
+        meta_code: json?.error?.code ?? null,
+        meta_type: json?.error?.type ?? null,
+        fbtrace_id: json?.error?.fbtrace_id ?? json?.fbtrace_id ?? null,
+      }))
+    } catch {
+      console.error(JSON.stringify({ level: 'error', msg: 'capi_purchase_failed', event_id: eventId, attempt, status: 0, reason: 'network' }))
     }
-  } catch (err) {
-    console.error('[CAPI] Purchase event error:', err instanceof Error ? err.message : 'request failed')
+    if (attempt < CAPI_ATTEMPTS) await sleep(CAPI_BACKOFF_MS[attempt - 1] ?? 750)
   }
+  return { ok: false, skipped: false, attempts: CAPI_ATTEMPTS }
 }

@@ -274,3 +274,23 @@ export function browserPurchase(input: {
     },
   }
 }
+
+/** sessionStorage key that makes the browser Purchase fire once per PaymentIntent, across the checkout and /buy/success pages. */
+export function purchaseGuardKey(paymentIntentId: string): string {
+  return `meta_purchase:${paymentIntentId.trim()}`
+}
+
+/** True when this tab has not sent the Purchase yet. Claims the slot. Storage blocked means a repeat is possible, and Meta dedupes by eventID. */
+export function takePurchaseSlot(
+  paymentIntentId: string,
+  storage: { getItem: (key: string) => string | null; setItem: (key: string, value: string) => void },
+): boolean {
+  const key = purchaseGuardKey(paymentIntentId)
+  try {
+    if (storage.getItem(key) === '1') return false
+    storage.setItem(key, '1')
+  } catch {
+    // Storage blocked: allow the send.
+  }
+  return true
+}

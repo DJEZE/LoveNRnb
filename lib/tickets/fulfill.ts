@@ -15,53 +15,46 @@ import { allocatePublicNumber } from './public-number'
 import { buyerForOrder, type StoredBuyer } from './buyer'
 import { syncBuyerToLaylo } from './laylo'
 import { syncBrevoContact } from '@/lib/accounts/brevo-contact'
-import { sendCapiPurchase } from '../meta/capi'
-import { pixelId } from '../meta/pixel'
-import type { PrismaClient } from '@prisma/client'
+import { sendOrderPurchaseOnce } from '../meta/capi-order'
+import { hasUtm, utmFromMetadata } from '@/lib/attribution/utm'
+import { after } from 'next/server'
+import { Prisma, type PrismaClient } from '@prisma/client'
 
 type FulfillKind = 'unpaid' | 'ignored' | 'issued' | 'oversell'
 
-async function fireCapiPurchase(orderId: string, session: {
+/**
+ * Meta server Purchase, off the request path. It runs after the response (so retries never delay a
+ * ticket email or the webhook reply) and never throws. Sending once is enforced in sendOrderPurchaseOnce.
+ */
+function fireCapiPurchase(orderId: string, session: {
   amount_total: number | null
   payment_intent: string | null
   metadata: Record<string, string>
-}): Promise<void> {
-  const paymentIntentId = session.payment_intent?.trim() ?? ''
-  if (!paymentIntentId) return
-  if (!process.env.META_CONVERSIONS_API_ACCESS_TOKEN?.trim() || !pixelId()) return
+}): void {
+  const run = () => sendOrderPurchaseOnce(orderId, session).then(() => undefined, () => undefined)
   try {
-    const prisma = getPrisma()
-    const order = await prisma.order.findUnique({
-      where: { id: orderId },
-      include: {
-        tickets: { take: 1, include: { ticketType: { include: { event: true } } } },
-      },
+    after(run)
+  } catch {
+    void run()
+  }
+}
+
+/** Copies the UTM values captured at checkout onto the order. Never fails fulfillment. */
+export async function recordOrderAttribution(orderId: string, metadata: Record<string, string>): Promise<void> {
+  const utm = utmFromMetadata(metadata)
+  if (!hasUtm(utm)) return
+  try {
+    await getPrisma().order.updateMany({
+      where: { id: orderId, utmSource: null, utmMedium: null, utmCampaign: null },
+      data: { utmSource: utm.utm_source ?? null, utmMedium: utm.utm_medium ?? null, utmCampaign: utm.utm_campaign ?? null },
     })
-    if (!order) return
-    const event = order.tickets[0]?.ticketType?.event
-    if (!event) return
-    const numItems = await prisma.ticket.count({ where: { orderId } })
-    await sendCapiPurchase({
-      paymentIntentId,
-      eventName: event.name,
-      eventSlug: event.slug,
-      contentIds: [event.id],
-      value: (session.amount_total ?? 0) / 100,
-      currency: 'USD',
-      numItems,
-      user: {
-        email: order.email,
-        phone: order.buyerPhone ?? order.phone,
-        firstName: order.buyerFirstName,
-        lastName: order.buyerLastName,
-        clientIpAddress: session.metadata.client_ip ?? null,
-        clientUserAgent: session.metadata.client_ua ?? null,
-        fbp: session.metadata.fbp ?? null,
-        fbc: session.metadata.fbc ?? null,
-      },
-    })
-  } catch (err) {
-    console.error('[CAPI] Purchase skipped:', err instanceof Error ? err.message : 'fulfillment continued')
+    // utm_content and utm_term are new columns (migration 20261216000000). Raw SQL so an order query can
+    // never break if the migration has not been applied yet.
+    await getPrisma().$executeRaw(Prisma.sql`
+      UPDATE orders SET utm_content = ${utm.utm_content ?? null}, utm_term = ${utm.utm_term ?? null}
+      WHERE id = ${orderId} AND utm_content IS NULL AND utm_term IS NULL`)
+  } catch (error) {
+    console.error(JSON.stringify({ level: 'error', msg: 'order_attribution_failed', error: error instanceof Error ? error.message.slice(0, 120) : 'unknown' }))
   }
 }
 
@@ -388,10 +381,11 @@ export async function fulfillPaidSession(
   if (result.kind === 'oversell') {
     if (paidCents > 0) await completeOversellRefund(result.orderId, deps.payments, deps.sender)
   } else {
+    await recordOrderAttribution(result.orderId, session.metadata)
     await ensureTicketEmail(result.orderId, 'tickets', deps.sender)
     void syncBuyerToLaylo({ email: hold.buyerEmail, name: hold.buyerName, phone: hold.buyerPhone })
     void syncBrevoContact({ email: hold.buyerEmail, firstName: hold.buyerName ?? '', lastName: '', phone: hold.buyerPhone, marketingOptIn: true }, { apiKey: process.env.BREVO_API_KEY, listId: process.env.BREVO_LIST_ID })
-    void fireCapiPurchase(result.orderId, session)
+    fireCapiPurchase(result.orderId, session)
   }
   return result
 }
@@ -559,11 +553,12 @@ export async function fulfillMultiTierSession(
   if (result.kind === 'oversell') {
     if (paidCents > 0) await completeOversellRefund(result.orderId, deps.payments, deps.sender)
   } else {
+    await recordOrderAttribution(result.orderId, session.metadata)
     if (isDoorPlaceholderEmail(holds[0].buyerEmail)) return result
     await ensureTicketEmail(result.orderId, 'tickets', deps.sender)
     void syncBuyerToLaylo({ email: holds[0].buyerEmail, name: holds[0].buyerName, phone: holds[0].buyerPhone })
     void syncBrevoContact({ email: holds[0].buyerEmail, firstName: holds[0].buyerName ?? '', lastName: '', phone: holds[0].buyerPhone, marketingOptIn: true }, { apiKey: process.env.BREVO_API_KEY, listId: process.env.BREVO_LIST_ID })
-    void fireCapiPurchase(result.orderId, session)
+    fireCapiPurchase(result.orderId, session)
   }
   return result
 }

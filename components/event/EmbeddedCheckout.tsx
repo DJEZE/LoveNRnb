@@ -10,7 +10,7 @@ import { checkoutErrorTarget, paymentAttemptKind, paymentContactGate, type Check
 import { formatCents } from '@/lib/tickets/money'
 import { ticketReturnPath } from '@/lib/tickets/return-path'
 import { CARD_PAYMENT_OPTIONS, WALLET_PAYER_REQUEST, checkoutPaymentMenu, keepWalletRequest, uaFamily, walletCheckingLabel } from '@/lib/tickets/wallet-ui'
-import { browserPurchase, centsToDollars, readBrowserMetaCookies } from '@/lib/meta/events'
+import { browserPurchase, centsToDollars, readBrowserMetaCookies, takePurchaseSlot } from '@/lib/meta/events'
 import { MarketingConsentNotice } from '@/components/legal/MarketingConsentNotice'
 import { trackAddPaymentInfo, trackPurchase } from '@/lib/meta/pixel'
 
@@ -56,6 +56,7 @@ export function EmbeddedCheckout({
   promoCodeId,
   savePaymentMethod,
   customerSessionClientSecret,
+  admissions,
 }: {
   publishableKey: string
   amountCents: number
@@ -73,6 +74,8 @@ export function EmbeddedCheckout({
   promoCodeId?: string
   savePaymentMethod?: boolean
   customerSessionClientSecret?: string | null
+  /** People admitted (a 2-pack counts 2). Same number the server sends to Meta. */
+  admissions?: number
 }) {
   const stripePromise = useMemo(() => stripeFor(publishableKey), [publishableKey])
   const options = useMemo(() => ({
@@ -111,6 +114,7 @@ export function EmbeddedCheckout({
         promoCodeId={promoCodeId}
         savePaymentMethod={savePaymentMethod}
         customerSessionClientSecret={customerSessionClientSecret}
+        admissions={admissions}
       />
     </Elements>
   )
@@ -131,6 +135,7 @@ function CheckoutFields({
   eventName,
   promoCodeId,
   savePaymentMethod,
+  admissions,
 }: {
   amountCents: number
   currency: string
@@ -147,6 +152,7 @@ function CheckoutFields({
   promoCodeId?: string
   savePaymentMethod?: boolean
   customerSessionClientSecret?: string | null
+  admissions?: number
 }) {
   const stripe = useStripe()
   const elements = useElements()
@@ -194,9 +200,11 @@ function CheckoutFields({
       totalCents: amountCents,
       contentName: eventName,
       contentId: eventId,
-      numItems: items.reduce((sum, item) => sum + item.quantity, 0),
+      numItems: admissions ?? items.reduce((sum, item) => sum + item.quantity, 0),
     })
     if (!purchase) return
+    // /buy/success checks the same guard, so the redirect page never repeats this Purchase.
+    try { if (!takePurchaseSlot(paymentIntentId, window.sessionStorage)) return } catch { /* storage blocked */ }
     trackPurchase(purchase.params, purchase.eventId)
   }
   const checkingLabel = walletCheckingLabel(typeof navigator === 'undefined' ? '' : navigator.userAgent)

@@ -7,6 +7,8 @@ import { ReadyReturn } from '@/components/tickets/ReadyReturn'
 import { ConfirmingNotice, UnauthorizedNotice } from '@/components/tickets/ReturnStates'
 import { TicketReturnPoller } from '@/components/tickets/TicketReturnPoller'
 import { SampleBanner } from '@/components/tickets/SampleBanner'
+import { BuySuccessPurchase } from '@/components/meta/BuySuccessPurchase'
+import { loadPurchasePixel } from '@/lib/meta/purchase-pixel'
 import { ConfigError } from '@/lib/tickets/config'
 import { brevoSender } from '@/lib/tickets/email'
 import { formatCents } from '@/lib/tickets/money'
@@ -61,9 +63,11 @@ export default async function BuySuccessPage({
     if (view.failureReason === 'sold_out_at_payment') {
       return <Shell sample={view.isSample}><SoldOut view={view} /></Shell>
     }
+    const purchase = view.isSample ? null : await loadPurchasePixel(result.orderId).catch(() => null)
     return (
       <Shell sample={view.isSample}>
         <ReadyReturn view={view} signedIn={Boolean(userId)} />
+        {purchase ? <BuySuccessPurchase purchase={purchase} paymentIntentId={purchase.paymentIntentId} /> : null}
       </Shell>
     )
   } catch (error) {
