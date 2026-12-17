@@ -1,7 +1,7 @@
 import './env'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { calendarMonths } from '../../lib/calendar'
+import { ANNOUNCED, calendarMonths } from '../../lib/calendar'
 import type { PublicEvent } from '../../lib/tickets/catalog'
 
 function event(over: Partial<PublicEvent> & { slug: string; startsAt: string }): PublicEvent {
@@ -21,7 +21,7 @@ test('calendar: upcoming only, soonest first, grouped by month with local date a
     event({ slug: 'feb-late', startsAt: '2027-02-27T02:00:00Z', venue: { name: 'Twins', address: '', city: 'Austin', state: 'TX', postalCode: '', timezone: 'America/Chicago' } }),
     event({ slug: 'feb-early', startsAt: '2027-02-13T02:00:00Z', endsAt: '2027-02-13T08:00:00Z' }),
     event({ slug: 'sample', startsAt: '2027-02-20T02:00:00Z', isSample: true }),
-  ], now)
+  ], now, [])
   assert.deepEqual(months.map((m) => m.label), ['February 2027', 'March 2027'])
   assert.deepEqual(months[0].rows.map((r) => r.slug), ['feb-early', 'feb-late'])
   // 02:00 UTC on Feb 13 is 8 PM Friday Feb 12 in Houston
@@ -35,7 +35,28 @@ test('calendar: upcoming only, soonest first, grouped by month with local date a
 
 test('calendar: tonight stays until it ends, empty list gives no months', () => {
   const during = new Date('2027-02-13T05:00:00Z')
-  assert.equal(calendarMonths([event({ slug: 'now', startsAt: '2027-02-13T02:00:00Z', endsAt: '2027-02-13T08:00:00Z' })], during).length, 1)
-  assert.equal(calendarMonths([event({ slug: 'done', startsAt: '2027-02-13T02:00:00Z', endsAt: '2027-02-13T08:00:00Z' })], new Date('2027-02-13T09:00:00Z')).length, 0)
-  assert.deepEqual(calendarMonths([], during), [])
+  assert.equal(calendarMonths([event({ slug: 'now', startsAt: '2027-02-13T02:00:00Z', endsAt: '2027-02-13T08:00:00Z' })], during, []).length, 1)
+  assert.equal(calendarMonths([event({ slug: 'done', startsAt: '2027-02-13T02:00:00Z', endsAt: '2027-02-13T08:00:00Z' })], new Date('2027-02-13T09:00:00Z'), []).length, 0)
+  assert.deepEqual(calendarMonths([], during, []), [])
+})
+
+test('calendar: announced dates with no tickets go to Laylo, and drop off once an event covers them', () => {
+  const now = new Date('2027-01-10T12:00:00Z')
+  const months = calendarMonths([], now)
+  const rows = months.flatMap((m) => m.rows)
+  assert.equal(rows.length, ANNOUNCED.length)
+  assert.deepEqual(rows.map((r) => r.dateLabel), ['Feb 26', 'Feb 27', 'Mar 15–21', 'Apr 3', 'Apr 15', 'Apr 17'])
+  for (const row of rows) {
+    assert.equal(row.external, true)
+    assert.match(row.href, /^https:\/\/laylo\.com\/lovenrnb_\//)
+    assert.equal(row.actionLabel, 'Early Access')
+  }
+  // a real Austin event on Feb 26 replaces the announced one and links to its ticket page
+  const live = event({ slug: 'austin-drake', startsAt: '2027-02-27T02:00:00Z', venue: { name: 'Twins', address: '', city: 'Austin', state: 'TX', postalCode: '', timezone: 'America/Chicago' } })
+  const merged = calendarMonths([live], now).flatMap((m) => m.rows)
+  assert.equal(merged.filter((r) => r.title === 'Drake vs. Chris Brown').length, 0)
+  assert.equal(merged.find((r) => r.slug === 'austin-drake')?.href, '/e/austin-drake')
+  assert.equal(merged.length, ANNOUNCED.length)
+  // past dates fall away
+  assert.equal(calendarMonths([], new Date('2027-04-20T12:00:00Z')).length, 0)
 })
