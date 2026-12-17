@@ -15,6 +15,7 @@ export const NAV_LINKS: NavLink[] = [
     ],
   },
   { label: 'Events', href: '/events' },
+  { label: 'Calendar', href: '/calendar' },
   { label: 'Recaps', href: '/recaps' },
   { label: 'Partnerships', href: '/partnerships' },
   { label: 'Shop', href: '/shop' },

@@ -1,0 +1,41 @@
+import './env'
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { calendarMonths } from '../../lib/calendar'
+import type { PublicEvent } from '../../lib/tickets/catalog'
+
+function event(over: Partial<PublicEvent> & { slug: string; startsAt: string }): PublicEvent {
+  return {
+    id: over.slug, name: over.slug.toUpperCase(), description: '', longDescription: null, agePolicy: '21+', heroImageUrl: null,
+    extraImages: [], isSample: false, salesMode: 'onsale', endsAt: null, doorsAt: over.startsAt, doorsLabel: '', showLabel: '',
+    venue: { name: 'Tribecca', address: '', city: 'Houston', state: 'TX', postalCode: '', timezone: 'America/Chicago' },
+    tiers: [], groups: [], lineup: [], spotifyTrackUrl: null, brand: 'lovenrnb', ...over,
+  }
+}
+
+test('calendar: upcoming only, soonest first, grouped by month with local date and time', () => {
+  const now = new Date('2027-01-10T12:00:00Z')
+  const months = calendarMonths([
+    event({ slug: 'mar', startsAt: '2027-03-05T02:00:00Z' }),
+    event({ slug: 'past', startsAt: '2026-12-01T02:00:00Z' }),
+    event({ slug: 'feb-late', startsAt: '2027-02-27T02:00:00Z', venue: { name: 'Twins', address: '', city: 'Austin', state: 'TX', postalCode: '', timezone: 'America/Chicago' } }),
+    event({ slug: 'feb-early', startsAt: '2027-02-13T02:00:00Z', endsAt: '2027-02-13T08:00:00Z' }),
+    event({ slug: 'sample', startsAt: '2027-02-20T02:00:00Z', isSample: true }),
+  ], now)
+  assert.deepEqual(months.map((m) => m.label), ['February 2027', 'March 2027'])
+  assert.deepEqual(months[0].rows.map((r) => r.slug), ['feb-early', 'feb-late'])
+  // 02:00 UTC on Feb 13 is 8 PM Friday Feb 12 in Houston
+  assert.equal(months[0].rows[0].dateLabel, 'Feb 12')
+  assert.equal(months[0].rows[0].weekday, 'Fri')
+  assert.equal(months[0].rows[0].timeLabel, '8 PM')
+  assert.equal(months[0].rows[0].location, 'Houston, TX')
+  assert.equal(months[0].rows[0].href, '/e/feb-early')
+  assert.equal(months[0].rows[0].actionLabel, 'Tickets')
+})
+
+test('calendar: tonight stays until it ends, empty list gives no months', () => {
+  const during = new Date('2027-02-13T05:00:00Z')
+  assert.equal(calendarMonths([event({ slug: 'now', startsAt: '2027-02-13T02:00:00Z', endsAt: '2027-02-13T08:00:00Z' })], during).length, 1)
+  assert.equal(calendarMonths([event({ slug: 'done', startsAt: '2027-02-13T02:00:00Z', endsAt: '2027-02-13T08:00:00Z' })], new Date('2027-02-13T09:00:00Z')).length, 0)
+  assert.deepEqual(calendarMonths([], during), [])
+})
