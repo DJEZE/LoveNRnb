@@ -31,6 +31,7 @@ const FOOTER_LINKS: Record<string, FooterLink[]> = {
     { label: 'LoveNRnB Fest', href: '/fest' },
     { label: 'LoveNRnB Live', href: '/live' },
     { label: 'OffTheWall', href: '/offthewall' },
+    { label: 'CloseQuarterz', href: '/closequarterz' },
     { label: 'Upcoming Events', href: '/events' },
     { label: 'Calendar', href: '/calendar' },
     { label: 'Past Events & Recaps', href: '/recaps' },
