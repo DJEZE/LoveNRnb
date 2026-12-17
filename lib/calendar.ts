@@ -42,7 +42,7 @@ type Announced = {
  */
 export const ANNOUNCED: Announced[] = [
   { title: 'Drake vs. Chris Brown', brandLabel: 'LoveNRnB Live', city: 'Austin', state: 'TX', venueName: 'Twins Rooftop', startsAt: '2027-02-26T18:00:00Z', laylo: LAYLO },
-  { title: 'The Concert & Party Experience', brandLabel: 'LoveNRnB Live', city: 'New Orleans', state: 'LA', venueName: 'Venue TBA', startsAt: '2027-02-27T18:00:00Z', laylo: 'https://laylo.com/lovenrnb_/m/MzCxxJ' },
+  { title: 'The Concert & Party Experience', brandLabel: 'LoveNRnB Live', city: 'New Orleans', state: 'LA', venueName: 'Empire', startsAt: '2027-02-27T18:00:00Z', laylo: 'https://laylo.com/lovenrnb_/m/MzCxxJ' },
   { title: 'LoveNRnB at SXSW 2027', brandLabel: 'LoveNRnB', city: 'Austin', state: 'TX', venueName: 'Official SXSW Music Showcase', startsAt: '2027-03-15T18:00:00Z', dateLabelOverride: 'Mar 15–21', endsAt: '2027-03-21T23:00:00Z', laylo: LAYLO },
   { title: 'Road to LoveNRnB Fest', brandLabel: 'LoveNRnB Live', city: 'Houston', state: 'TX', venueName: 'NOTO Houston', startsAt: '2027-04-03T18:00:00Z', laylo: LAYLO },
   { title: 'Drake vs. Kanye West', brandLabel: 'LoveNRnB Live', city: 'Philadelphia', state: 'PA', venueName: 'NOTO Philadelphia', startsAt: '2027-04-15T18:00:00Z', laylo: LAYLO },
