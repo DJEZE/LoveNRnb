@@ -4,23 +4,28 @@ import type { Event, PastEvent, Sponsor, NavLink } from './types'
 // Navigation
 // ---------------------------------------------------------------------------
 export const NAV_LINKS: NavLink[] = [
+  { label: 'Calendar', href: '/calendar' },
+  {
+    label: 'Experiences',
+    href: '/live',
+    children: [
+      { label: 'LoveNRnB Live', href: '/live' },
+      { label: 'LoveNRnB Fest', href: '/fest' },
+      { label: 'OffTheWall', href: '/offthewall' },
+      { label: 'CloseQuarterz', href: '/closequarterz' },
+    ],
+  },
+  { label: 'Shop', href: '/shop' },
   {
     label: 'About',
     href: '/about',
     children: [
       { label: 'About LoveNRnB', href: '/about' },
-      { label: 'LoveNRnB Fest', href: '/fest' },
-      { label: 'LoveNRnB Live', href: '/live' },
+      { label: 'Recaps', href: '/recaps' },
+      { label: 'Partnerships', href: '/partnerships' },
       { label: 'Contact', href: 'mailto:eze@lovenrnb.com' },
     ],
   },
-  { label: 'Events', href: '/events' },
-  { label: 'Calendar', href: '/calendar' },
-  { label: 'Recaps', href: '/recaps' },
-  { label: 'Partnerships', href: '/partnerships' },
-  { label: 'Shop', href: '/shop' },
-  { label: 'OffTheWall', href: '/offthewall' },
-  { label: 'CloseQuarterz', href: '/closequarterz' },
 ]
 
 // ---------------------------------------------------------------------------
