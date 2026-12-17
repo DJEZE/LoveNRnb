@@ -13,9 +13,6 @@
       "supportsTablet": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
-      },
-      "entitlements": {
-        "com.apple.developer.proximity-reader.payment.acceptance": true
       }
     },
     "android": {
@@ -103,8 +100,7 @@
       "siteUrl": "https://www.lovenrnb.com",
       "eas": {
         "projectId": "30bcef47-494b-4858-8d84-990a00840568"
-      },
-      "tapToPay": true
+      }
     },
     "runtimeVersion": {
       "policy": "fingerprint"
