@@ -163,3 +163,56 @@ export async function sendCapiPurchase(
   }
   return { ok: false, skipped: false, attempts: CAPI_ATTEMPTS }
 }
+
+export interface CapiLeadParams {
+  eventId: string
+  contentName: string
+  /** Site path only, never a query string. */
+  path: string
+  user: CapiUserData
+  eventTime?: number
+}
+
+export function buildCapiLeadPayload(params: CapiLeadParams): Record<string, unknown> {
+  return {
+    data: [
+      {
+        event_name: 'Lead',
+        event_time: params.eventTime ?? Math.floor(Date.now() / 1000),
+        event_id: params.eventId,
+        action_source: 'website',
+        user_data: buildCapiUserData(params.user),
+        custom_data: { content_name: params.contentName },
+        event_source_url: `${process.env.NEXT_PUBLIC_SITE_URL ?? 'https://lovenrnb.com'}${params.path}`,
+      },
+    ],
+  }
+}
+
+/**
+ * Server copy of a browser Lead (same event_id, so Meta dedupes the pair). One try, never throws.
+ * Logs only the event id, counts and Meta's trace id. No personal data.
+ */
+export async function sendCapiLead(
+  params: CapiLeadParams,
+  deps: { fetchImpl?: CapiFetch } = {},
+): Promise<boolean> {
+  const accessToken = process.env.META_CONVERSIONS_API_ACCESS_TOKEN?.trim()
+  const id = pixelId()
+  if (!accessToken || !id) return false
+  try {
+    const res = await (deps.fetchImpl ?? fetch)(
+      `https://graph.facebook.com/v19.0/${id}/events?access_token=${encodeURIComponent(accessToken)}`,
+      { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(buildCapiLeadPayload(params)) },
+    )
+    const json = await res.json().catch(() => null) as { events_received?: number; fbtrace_id?: string } | null
+    if (res.ok && (json?.events_received ?? 0) >= 1) {
+      console.info(JSON.stringify({ level: 'info', msg: 'capi_lead_sent', event_id: params.eventId, events_received: json?.events_received, fbtrace_id: json?.fbtrace_id ?? null }))
+      return true
+    }
+    console.error(JSON.stringify({ level: 'error', msg: 'capi_lead_failed', event_id: params.eventId, status: res.status }))
+  } catch {
+    console.error(JSON.stringify({ level: 'error', msg: 'capi_lead_failed', event_id: params.eventId, status: 0 }))
+  }
+  return false
+}

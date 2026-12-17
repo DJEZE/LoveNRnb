@@ -294,3 +294,20 @@ export function takePurchaseSlot(
   }
   return true
 }
+
+/** True for a link that leaves the site for Laylo (laylo.com or a subdomain). */
+export function isLayloUrl(href: string | null | undefined): boolean {
+  if (!href) return false
+  try {
+    const host = new URL(href, 'https://www.lovenrnb.com').hostname.toLowerCase()
+    return host === 'laylo.com' || host.endsWith('.laylo.com')
+  } catch {
+    return false
+  }
+}
+
+const LEAD_EVENT_ID = /^lead_[0-9a-f-]{36}$/
+
+export function isLeadEventId(value: unknown): value is string {
+  return typeof value === 'string' && LEAD_EVENT_ID.test(value)
+}

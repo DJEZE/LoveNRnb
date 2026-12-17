@@ -4,6 +4,7 @@ import { Analytics } from '@vercel/analytics/next'
 import { ShopProviders } from '@/components/shop/ShopProviders'
 import { SiteAnalytics } from '@/components/SiteAnalytics'
 import { UtmCapture } from '@/components/UtmCapture'
+import { MetaLayloClicks } from '@/components/meta/MetaLayloClicks'
 import { AppClerkProvider } from '@/components/AppClerkProvider'
 import './globals.css'
 
@@ -127,6 +128,7 @@ export default function RootLayout({
 
         <SiteAnalytics />
         <UtmCapture />
+        <MetaLayloClicks />
         <Analytics />
       </body>
     </html>
