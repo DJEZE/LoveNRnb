@@ -96,8 +96,6 @@ export function buildCapiPurchasePayload(params: CapiPurchaseParams): Record<str
       },
     ],
   }
-  const testEventCode = process.env.META_TEST_EVENT_CODE?.trim()
-  if (testEventCode) payload.test_event_code = testEventCode
   return payload
 }
 
