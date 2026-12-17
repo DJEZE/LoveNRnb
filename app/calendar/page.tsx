@@ -85,13 +85,25 @@ export default async function CalendarPage() {
                             {row.timeLabel ? ` · ${row.timeLabel}` : ''}
                           </p>
                         </div>
-                        <Link
-                          href={row.href}
-                          className="inline-flex items-center justify-center px-8 font-body text-xs font-bold uppercase tracking-[0.2em] text-white bg-[#CC0000] hover:bg-[#a80000] transition-colors duration-200 md:flex-shrink-0"
-                          style={{ height: '44px' }}
-                        >
-                          {row.actionLabel}
-                        </Link>
+                        {row.external ? (
+                          <a
+                            href={row.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center justify-center px-8 font-body text-xs font-bold uppercase tracking-[0.2em] text-white bg-[#CC0000] hover:bg-[#a80000] transition-colors duration-200 md:flex-shrink-0"
+                            style={{ height: '44px' }}
+                          >
+                            {row.actionLabel}
+                          </a>
+                        ) : (
+                          <Link
+                            href={row.href}
+                            className="inline-flex items-center justify-center px-8 font-body text-xs font-bold uppercase tracking-[0.2em] text-white bg-[#CC0000] hover:bg-[#a80000] transition-colors duration-200 md:flex-shrink-0"
+                            style={{ height: '44px' }}
+                          >
+                            {row.actionLabel}
+                          </Link>
+                        )}
                       </li>
                     ))}
                   </ul>
