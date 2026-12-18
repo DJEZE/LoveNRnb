@@ -1,7 +1,9 @@
 import { router } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native'
+import { TapToPaySetup } from '@/components/door/TapToPaySetup'
 import { api, formatDate, type DoorEvent } from '@/lib/api'
+import { useTapToPay } from '@/lib/tap-to-pay'
 import { useTokenGetter } from '@/lib/auth'
 import { useStaffRole } from '@/lib/staff'
 import { colors, radius } from '@/lib/theme'
@@ -10,6 +12,7 @@ import { colors, radius } from '@/lib/theme'
 export default function DoorEvents() {
   const getToken = useTokenGetter()
   const role = useStaffRole()
+  const tapToPay = useTapToPay()
   const [events, setEvents] = useState<DoorEvent[] | null>(null)
   const [error, setError] = useState('')
 
@@ -17,6 +20,10 @@ export default function DoorEvents() {
     if (role === 'fan') return
     api.doorEvents(getToken).then(setEvents).catch((e) => { setError(e instanceof Error ? e.message : 'Could not load events.'); setEvents([]) })
   }, [role, getToken])
+
+  // Opening Door mode gets Tap to Pay ready, so Apple's tap sheet opens fast at checkout.
+  const { connect } = tapToPay
+  useEffect(() => { if (role !== 'fan') void connect() }, [role, connect])
 
   if (role === 'fan') return <View style={s.center}><Text style={s.muted}>Door mode is for LoveNRnB staff.</Text></View>
   if (!events) return <View style={s.center}><ActivityIndicator color={colors.text} /></View>
@@ -26,7 +33,7 @@ export default function DoorEvents() {
       data={events}
       keyExtractor={(e) => e.id}
       contentContainerStyle={{ padding: 20, gap: 12 }}
-      ListHeaderComponent={<Text style={s.muted}>Choose the event you are working.</Text>}
+      ListHeaderComponent={<View style={{ gap: 12 }}><TapToPaySetup /><Text style={s.muted}>Choose the event you are working.</Text></View>}
       ListEmptyComponent={<Text style={s.muted}>{error || 'No upcoming events.'}</Text>}
       renderItem={({ item }) => (
         <Pressable style={s.card} onPress={() => router.push({ pathname: '/door/[eventId]', params: { eventId: item.id, slug: item.slug, name: item.name } })}>

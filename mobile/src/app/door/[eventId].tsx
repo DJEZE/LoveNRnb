@@ -1,9 +1,10 @@
 import { useLocalSearchParams } from 'expo-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ScanTab } from '@/components/door/ScanTab'
 import { SellTab } from '@/components/door/SellTab'
+import { useTapToPay } from '@/lib/tap-to-pay'
 import { useStaffRole } from '@/lib/staff'
 import { colors, radius } from '@/lib/theme'
 
@@ -11,6 +12,8 @@ import { colors, radius } from '@/lib/theme'
 export default function DoorEvent() {
   const { eventId, slug, name } = useLocalSearchParams<{ eventId: string; slug: string; name: string }>()
   const role = useStaffRole()
+  const { connect } = useTapToPay()
+  useEffect(() => { if (role !== 'fan') void connect() }, [role, connect])
   const [tab, setTab] = useState<'scan' | 'sell'>('scan')
   if (role === 'fan') return <View style={s.center}><Text style={s.muted}>Door mode is for LoveNRnB staff.</Text></View>
   return (
@@ -26,7 +29,7 @@ export default function DoorEvent() {
       <View style={{ flex: 1 }}>
         {/* Scan stays mounted so the camera, cache and offline queue keep running while selling. */}
         <View style={[{ flex: 1 }, tab !== 'scan' && { display: 'none' }]}><ScanTab eventId={eventId} active={tab === 'scan'} /></View>
-        {tab === 'sell' ? <SellTab eventId={eventId} slug={slug} /> : null}
+        {tab === 'sell' ? <SellTab eventId={eventId} slug={slug} eventName={name} /> : null}
       </View>
     </SafeAreaView>
   )

@@ -5,7 +5,9 @@ import { Stack } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { Text, View } from 'react-native'
 import { useAutoUpdate } from '@/lib/updates'
+import { TapToPayEducationHost } from '@/components/door/TapToPayEducationHost'
 import { EventsProvider } from '@/lib/events'
+import { TapToPayProvider } from '@/lib/tap-to-pay'
 import { colors } from '@/lib/theme'
 
 const clerkKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? ''
@@ -26,6 +28,7 @@ export default function RootLayout() {
     <ClerkProvider publishableKey={clerkKey} tokenCache={tokenCache}>
       <StripeProvider publishableKey={stripeKey} merchantIdentifier="merchant.com.lovenrnb.app" urlScheme="lovenrnb">
         <EventsProvider>
+          <TapToPayProvider>
           <StatusBar style="light" />
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, headerBackTitle: 'Back', headerBackButtonDisplayMode: 'minimal' }}>
             <Stack.Screen name="(tabs)" options={{ title: 'Home' }} />
@@ -37,6 +40,8 @@ export default function RootLayout() {
             <Stack.Screen name="checkout/[slug]" options={{ presentation: 'modal', headerShown: false, }} />
             <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
           </Stack>
+          <TapToPayEducationHost />
+          </TapToPayProvider>
         </EventsProvider>
       </StripeProvider>
     </ClerkProvider>
