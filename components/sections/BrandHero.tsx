@@ -88,10 +88,10 @@ export function BrandHero() {
           style={{ animation: 'heroFadeUp 0.6s ease 0.55s both' }}
         >
           <a
-            href="#experiences"
+            href="/calendar"
             className="inline-flex items-center justify-center h-14 px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
           >
-            Explore Our Experiences
+            Get Tickets
           </a>
           <a
             href="#contact"
