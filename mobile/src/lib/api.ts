@@ -220,6 +220,8 @@ export const api = {
     request<{ results: DoorSyncResult[] }>('/api/mobile/door/sync', t, { method: 'POST', body: JSON.stringify({ eventId, scans }) }),
   terminalToken: (t: TokenGetter) =>
     request<{ secret: string; locationId: string }>('/api/terminal/connection-token', t, { method: 'POST', body: '{}' }),
+  terminalReceipt: (t: TokenGetter, body: { paymentIntentId: string; email: string; status: 'approved' | 'declined'; eventName: string }) =>
+    request<{ ok: boolean }>('/api/terminal/receipt', t, { method: 'POST', body: JSON.stringify(body) }),
   terminalPayment: (t: TokenGetter, body: { eventId: string; items: CartItem[]; email: string; phone: string; idempotencyKey: string }) =>
     request<DoorPayment>('/api/terminal/payment-intent', t, { method: 'POST', body: JSON.stringify(body) }),
   brandTiles: () => request<{ brands: BrandTile[] }>('/api/mobile/brands').then((r) => r.brands),

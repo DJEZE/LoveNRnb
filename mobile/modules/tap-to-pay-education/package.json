@@ -1,0 +1,1 @@
+{ "name": "tap-to-pay-education", "version": "1.0.0", "description": "Presents Apple's official Tap to Pay on iPhone education (ProximityReaderDiscovery)", "main": "src/index.ts", "license": "UNLICENSED" }
