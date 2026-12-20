@@ -57,6 +57,7 @@ type Order = {
   status: string
   totalCents: number
   createdAt: string
+  items?: { quantity: number; admits: number; ticketType: { name: string } }[]
 }
 
 type Analytics = {
@@ -1329,6 +1330,7 @@ function OrdersTab({ orders }: { orders: Order[] }) {
           <tr className="border-b border-zinc-800 text-zinc-400 text-xs uppercase tracking-wider">
             <th className="pb-2 pr-6 text-left">Order #</th>
             <th className="pb-2 pr-6 text-left">Name</th>
+            <th className="pb-2 pr-6 text-left">Tickets</th>
             <th className="pb-2 pr-6 text-left">Email</th>
             <th className="pb-2 pr-6 text-left">Phone</th>
             <th className="pb-2 pr-6 text-left">Gender</th>
@@ -1341,6 +1343,18 @@ function OrdersTab({ orders }: { orders: Order[] }) {
             <tr key={order.id}>
               <td className="py-2.5 pr-6 font-mono text-zinc-300 text-xs">{order.publicNumber}</td>
               <td className="py-2.5 pr-6 text-white">{order.name}</td>
+              <td className="py-2.5 pr-6 text-xs">
+                {order.items && order.items.length > 0 ? (
+                  <>
+                    {order.items.map((item, index) => (
+                      <div key={index} className="text-white">{item.quantity} × {item.ticketType.name}</div>
+                    ))}
+                    <div className="mt-0.5 text-zinc-500">
+                      {order.items.reduce((sum, item) => sum + item.quantity * Math.max(item.admits, 1), 0)} ticket{order.items.reduce((sum, item) => sum + item.quantity * Math.max(item.admits, 1), 0) === 1 ? '' : 's'}
+                    </div>
+                  </>
+                ) : '—'}
+              </td>
               <td className="py-2.5 pr-6 text-zinc-400 text-xs">{order.email}</td>
               <td className="py-2.5 pr-6 text-zinc-300 text-xs">{order.buyerPhone || order.phone || '—'}</td>
               <td className="py-2.5 pr-6 text-zinc-300 text-xs">{order.buyerGender ? GENDER_LABELS[order.buyerGender] : '—'}</td>
