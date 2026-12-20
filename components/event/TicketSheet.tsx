@@ -12,7 +12,7 @@ import { blockedEmailTldMessage, suggestEmail } from '@/lib/tickets/email-typo'
 import { feeUnitsPerPurchase, ticketsInBundle } from '@/lib/tickets/bundle'
 import { groupFromLabel, initialCollapsedGroups, publicSheetSections } from '@/lib/tickets/sheet-groups'
 import { purchaseAdmissions } from '@/lib/meta/admissions'
-import { continueBlockReason, quoteMatchesIssuedTickets, selectionLines, selectionTotals, stepBundleTickets, ticketButtonLabel } from '@/lib/tickets/sheet-quantity'
+import { continueBlockReason, quoteMatchesIssuedTickets, selectionIsFree, selectionLines, selectionTotals, stepBundleTickets, ticketButtonLabel } from '@/lib/tickets/sheet-quantity'
 import { GenderField } from '@/components/tickets/GenderField'
 import { MarketingConsentNotice } from '@/components/legal/MarketingConsentNotice'
 import { formatCents } from '@/lib/tickets/money'
@@ -481,7 +481,7 @@ export function TicketSheet({
     : baseQuote
       ? { feeCents: baseQuote.feeCents, totalCents: baseQuote.totalCents, discountCents: 0 }
       : null
-  const freeOrder = promoApplied != null && due?.totalCents === 0
+  const freeOrder = due?.totalCents === 0 && (promoApplied != null || selectionIsFree(totals))
   const localTotalLabel = promoApplied
     ? formatCents(promoApplied.totalCents, currency)
     : localQuote
@@ -695,7 +695,7 @@ export function TicketSheet({
   }
 
   async function claimFreeOrder() {
-    if (!enabled || !agreed || !freeOrder || !promoApplied) return
+    if (!enabled || !agreed || !freeOrder) return
     const parsed = parsePublicCheckout(buyer)
     if (!parsed.ok) {
       setError(parsed.error)
@@ -719,7 +719,7 @@ export function TicketSheet({
           email: parsed.buyer.email,
           phone: parsed.buyer.phone,
           gender: parsed.buyer.gender,
-          promoCodeId: promoApplied.id,
+          ...(promoApplied ? { promoCodeId: promoApplied.id } : {}),
         }),
       })
       const data = await res.json().catch(() => ({})) as { error?: string; paymentIntentId?: string; clientSecret?: string }
