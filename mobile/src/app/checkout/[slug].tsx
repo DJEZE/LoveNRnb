@@ -175,7 +175,10 @@ export default function Checkout() {
 
   const feeCents = promo ? promo.feeCents : quote?.feeCents
   const totalCents = promo ? promo.totalCents : quote?.totalCents
-  const isFree = promo !== null && promo.totalCents === 0
+  // Free when a promo brings the total to $0, or when every ticket picked is already $0 (like "Ladies free").
+  // The server decides; this only picks the free checkout (no card) instead of the card sheet.
+  const allTicketsFree = !!quote && quote.ticketCount > 0 && quote.subtotalCents === 0
+  const isFree = totalCents === 0 && (promo !== null || allTicketsFree)
 
   const change = (tier: SheetTier, dir: 'add' | 'remove') => {
     setError('')
@@ -349,6 +352,14 @@ export default function Checkout() {
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
           {sections.length === 0 ? <Text style={[s.muted, { paddingVertical: 24, textAlign: 'left' }]}>No public tickets are on sale.</Text> : null}
           {sections.map((section) => {
+            // Tickets that are not in a group stand on their own, with no group bubble around them.
+            if (section.id === 'tickets') {
+              return (
+                <View key={section.id} style={{ gap: 8, marginBottom: 12 }}>
+                  {section.tiers.map((tier) => <TierCard key={tier.id} tier={tier} qty={qty[tier.id] ?? 0} onStep={(d) => change(tier, d)} />)}
+                </View>
+              )
+            }
             const isOpen = open[section.id] === true
             return (
               <View key={section.id} style={s.group}>
