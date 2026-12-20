@@ -1,3 +1,4 @@
+import { revalidatePath, revalidateTag } from 'next/cache'
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
 import { getPrisma } from '@/lib/tickets/db'
@@ -31,6 +32,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       data: { status: 'draft', salesMode: 'off', publishedAt: null },
       include: { venue: true, ticketTypes: { orderBy: { sortOrder: 'asc' } } },
     })
+    refreshPublicPages(event.slug)
     return NextResponse.json(event)
   }
 
@@ -55,5 +57,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     include: { venue: true, ticketTypes: { orderBy: { sortOrder: 'asc' } } },
   })
 
+  refreshPublicPages(event.slug)
   return NextResponse.json(event)
+}
+
+/** Publishing or unpublishing shows up on the event page, /calendar and /events right away, not after the cache expires. */
+function refreshPublicPages(slug: string) {
+  revalidateTag('public-events')
+  revalidateTag('public-event-by-slug')
+  revalidatePath(`/e/${slug}`)
+  revalidatePath('/calendar')
+  revalidatePath('/events')
 }

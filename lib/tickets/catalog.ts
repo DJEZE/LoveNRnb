@@ -309,7 +309,7 @@ async function _listPublicEvents(now: Date): Promise<PublicEvent[]> {
 const _listPublicEventsCached = unstable_cache(
   () => _listPublicEvents(new Date()),
   ['public-events'],
-  { revalidate: 30 },
+  { revalidate: 30, tags: ['public-events'] },
 )
 
 export function listPublicEvents(now?: Date): Promise<PublicEvent[]> {
@@ -343,7 +343,7 @@ async function loadEventBySlug(
 const _getPublicEventBySlugCached = unstable_cache(
   (slug: string) => loadEventBySlug({ slug, ...publicEventWhere }, new Date()),
   ['public-event-by-slug'],
-  { revalidate: 30 },
+  { revalidate: 30, tags: ['public-event-by-slug'] },
 )
 
 export function getPublicEventBySlug(slug: string, now?: Date): Promise<PublicEvent | null> {
