@@ -17,7 +17,23 @@ function DateLines({ rows }: { rows: CalendarRow[] }) {
 }
 
 export async function Experiences() {
-  const [houston, austin] = await Promise.all([loadCityDates('Houston'), loadCityDates('Austin')])
+  const [houston, austin, nola, philly] = await Promise.all([
+    loadCityDates('Houston'),
+    loadCityDates('Austin'),
+    loadCityDates('New Orleans'),
+    loadCityDates('Philadelphia'),
+  ])
+  const datesText = (rows: CalendarRow[]) => rows.map((row) => row.dateLabel).join(' · ')
+  // The tour line under "LoveNRnB Live": every city with its real dates, in date order.
+  const tourLine = [
+    ...(
+      [['Houston', houston], ['Austin', austin], ['New Orleans', nola], ['Philadelphia', philly]] as [string, CalendarRow[]][]
+    )
+      .filter(([, rows]) => rows.length > 0)
+      .sort(([, a], [, b]) => new Date(a[0].startsAt).getTime() - new Date(b[0].startsAt).getTime())
+      .map(([city, rows]) => `${city} · ${rows.map((row) => row.dateLabel).join(' & ')}`),
+    'More cities to be announced',
+  ].join(' · ')
   return (
     <section id="experiences" className="bg-black">
       <div className="w-full h-px bg-white/10" />
@@ -35,7 +51,7 @@ export async function Experiences() {
 
         <div className="w-full h-px bg-white/10 mb-12 lg:mb-16" />
 
-        {/* Houston — Valentine's Feb 12 & Road to Fest Apr 3 */}
+        {/* Houston: dates come from the live catalog */}
         <div className="mb-6">
           <AnimatedSection>
             <div
@@ -72,7 +88,7 @@ export async function Experiences() {
           </AnimatedSection>
         </div>
 
-        {/* Austin — Feb 26 & Apr 17 */}
+        {/* Austin: dates come from the live catalog */}
         <div className="mb-6">
           <AnimatedSection>
             <div
@@ -109,7 +125,7 @@ export async function Experiences() {
           </AnimatedSection>
         </div>
 
-        {/* New Orleans — Feb 27 */}
+        {/* New Orleans: dates come from the live catalog */}
         <div className="mb-6">
           <AnimatedSection>
             <div
@@ -120,13 +136,14 @@ export async function Experiences() {
                 <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse flex-shrink-0" />
                 <span className="font-body text-2xs text-gold uppercase tracking-[0.25em]">Just Announced</span>
               </div>
-              <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-3">New Orleans, Louisiana · Feb 27, 2027</p>
+              <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-3">New Orleans, Louisiana{nola.length ? ` · ${datesText(nola)}` : ''}</p>
               <h3
                 className="font-display font-black uppercase text-white leading-none mb-5"
                 style={{ fontSize: 'clamp(2rem, 4vw, 4rem)', letterSpacing: '-0.03em' }}
               >
                 LoveNRnB Live<br />New Orleans
               </h3>
+              <DateLines rows={nola} />
               <p className="font-body text-base text-white/50 leading-relaxed mb-8">
                 The Concert &amp; Party Experience comes to New Orleans. Sign up for exclusive early access.
               </p>
@@ -140,7 +157,7 @@ export async function Experiences() {
           </AnimatedSection>
         </div>
 
-        {/* Philadelphia — Drake vs. Kanye West — Apr 15 */}
+        {/* Philadelphia: Drake vs. Kanye West, date from the live catalog */}
         <div className="mb-12 lg:mb-16">
           <AnimatedSection>
             <div
@@ -151,7 +168,7 @@ export async function Experiences() {
                 <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse flex-shrink-0" />
                 <span className="font-body text-2xs text-gold uppercase tracking-[0.25em]">Philadelphia, PA · NOTO Philadelphia</span>
               </div>
-              <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-3">LoveNRnB Live · Philadelphia, PA · April 15, 2027</p>
+              <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-3">LoveNRnB Live · Philadelphia, PA{philly.length ? ` · ${datesText(philly)}` : ''}</p>
               <h3
                 className="font-display font-black uppercase text-white leading-none mb-5"
                 style={{ fontSize: 'clamp(2rem, 4vw, 4.5rem)', letterSpacing: '-0.03em' }}
@@ -200,7 +217,7 @@ export async function Experiences() {
             <p className="font-body text-base text-white/50 leading-relaxed mb-3 flex-1">
               The Concert &amp; Party Experience. A traveling R&amp;B experience bringing live performances and nightlife together in cities across the country.
             </p>
-            <p className="font-body text-xs text-white/30 uppercase tracking-[0.2em] mb-10">Austin · Feb 26 &amp; Apr 17 · New Orleans · Feb 27, 2027 · More cities to be announced</p>
+            <p className="font-body text-xs text-white/30 uppercase tracking-[0.2em] mb-10">{tourLine}</p>
             <a
               href="/live"
               className="inline-flex items-center justify-center h-12 px-8 font-body text-xs font-semibold uppercase tracking-[0.15em] text-gold border border-gold/40 hover:bg-gold/10 transition-colors duration-200 w-fit"

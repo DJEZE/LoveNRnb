@@ -11,6 +11,8 @@ export type CalendarRow = {
   monthLabel: string
   dateLabel: string
   weekday: string
+  /** ISO start time, for sorting. */
+  startsAt: string
   city: string
   location: string
   venueName: string
@@ -94,6 +96,7 @@ export function calendarMonths(events: PublicEvent[], now: Date, announced: Anno
         ...monthParts(start, zone),
         dateLabel: part(start, { month: 'short', day: 'numeric' }, zone),
         weekday: part(start, { weekday: 'short' }, zone),
+        startsAt: event.startsAt,
         city: event.venue.city,
         location: [event.venue.city, event.venue.state].filter(Boolean).join(', '),
         venueName: event.venue.name,
@@ -121,6 +124,7 @@ export function calendarMonths(events: PublicEvent[], now: Date, announced: Anno
         ...monthParts(start, zone),
         dateLabel: item.dateLabelOverride ?? part(start, { month: 'short', day: 'numeric' }, zone),
         weekday: item.dateLabelOverride ? '' : part(start, { weekday: 'short' }, zone),
+        startsAt: item.startsAt,
         city: item.city,
         location: `${item.city}, ${item.state}`,
         venueName: item.venueName,
