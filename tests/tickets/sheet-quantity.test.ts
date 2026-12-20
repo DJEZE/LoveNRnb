@@ -146,3 +146,10 @@ test('typed checkout fields win over the wallet sheet', () => {
   )
   assert.equal(missingGender.ok, false)
 })
+
+test('a selection of only $0 tickets is a free order that needs no card and no promo', async () => {
+  const { selectionIsFree } = await import('../../lib/tickets/sheet-quantity')
+  assert.equal(selectionIsFree({ faceCents: 0, issuedTickets: 2 }), true)
+  assert.equal(selectionIsFree({ faceCents: 0, issuedTickets: 0 }), false)
+  assert.equal(selectionIsFree({ faceCents: 2000, issuedTickets: 1 }), false)
+})

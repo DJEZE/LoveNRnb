@@ -45,7 +45,6 @@ export async function completeFreePromoOrder(
 
   const buyer = parsePublicCheckout(input)
   if (!buyer.ok) return { ok: false, status: 400, error: buyer.error }
-  if (!input.promoCodeId?.trim()) return { ok: false, status: 400, error: 'Enter a promo code.' }
 
   const replay = await replayFreeOrder(input.idempotencyKey, input.items)
   if (replay) return { ok: true, ...replay }
@@ -82,20 +81,37 @@ export async function completeFreePromoOrder(
   const event = tiers[0].event
   const tierById = new Map(tiers.map((tier) => [tier.id, tier]))
   const lines = holdLines(holds, (id) => tierById.get(id))
-  if (cartIsFreeOnly(lines)) {
+  // A cart where every ticket is already $0 (like "Ladies free") needs no promo code. Any other cart reaches
+  // $0 only through a promo code, and a promo code never applies to a cart that is already free.
+  const freeOnly = cartIsFreeOnly(lines)
+  const promoCodeId = input.promoCodeId?.trim() ?? ''
+  if (freeOnly && promoCodeId) {
     await releaseUnstampedHolds(holdIds)
     return { ok: false, status: 409, error: FREE_TICKET_PROMO_ERROR }
   }
-
-  const promo = await loadRedeemablePromo(input.promoCodeId, event.id, now)
-  if (!promo.ok) {
+  if (!freeOnly && !promoCodeId) {
     await releaseUnstampedHolds(holdIds)
-    return { ok: false, status: promo.status, error: promo.error }
+    return { ok: false, status: 400, error: 'Enter a promo code.' }
   }
-  const charge = priceLines(lines, promo.promo)
-  if (charge.totalCents !== 0 || !charge.promoCodeId) {
-    await releaseUnstampedHolds(holdIds)
-    return { ok: false, status: 409, error: 'This order still has a balance. Pay the total to get your tickets.' }
+
+  let charge: ReturnType<typeof priceLines>
+  if (freeOnly) {
+    charge = priceLines(lines, null)
+    if (charge.totalCents !== 0) {
+      await releaseUnstampedHolds(holdIds)
+      return { ok: false, status: 409, error: 'This order still has a balance. Pay the total to get your tickets.' }
+    }
+  } else {
+    const promo = await loadRedeemablePromo(promoCodeId, event.id, now)
+    if (!promo.ok) {
+      await releaseUnstampedHolds(holdIds)
+      return { ok: false, status: promo.status, error: promo.error }
+    }
+    charge = priceLines(lines, promo.promo)
+    if (charge.totalCents !== 0 || !charge.promoCodeId) {
+      await releaseUnstampedHolds(holdIds)
+      return { ok: false, status: 409, error: 'This order still has a balance. Pay the total to get your tickets.' }
+    }
   }
 
   const result = await fulfillFreeHolds({

@@ -309,7 +309,7 @@ async function openMultiStripeSession(
   }
   const charge = priceLines(lines, promo.promo)
   if (charge.totalCents === 0) {
-    if (!charge.promoCodeId) {
+    if (!charge.promoCodeId && !cartIsFreeOnly(lines)) {
       await releaseUnstampedHolds(holdIds)
       return { ok: false, status: 409, error: 'This order is below the minimum card charge.' }
     }

@@ -108,3 +108,8 @@ export function quoteMatchesIssuedTickets(
     && quote.ticketCount === units,
   )
 }
+
+/** Every ticket picked is $0 (like "Ladies free"). That order needs no card and no promo code. */
+export function selectionIsFree(totals: { faceCents: number; issuedTickets: number }): boolean {
+  return totals.issuedTickets > 0 && totals.faceCents === 0
+}
