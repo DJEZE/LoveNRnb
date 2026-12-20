@@ -5,6 +5,7 @@ import { assertTestStripeKey, holdWindow, randomSuffix, requireEnv, siteOrigin }
 import { getPrisma, isUniqueConflict } from './db'
 import { heldAdmissions, lockTicketType, releaseExpiredEmbeddedHolds, releaseSignaledHolds } from './inventory'
 import { consumeRateLimit } from './rate-limit'
+import { loadPerPersonLimits, perPersonLimitError } from './per-person'
 import { stripePayments, type TicketPayments } from './payments'
 import { clerkUserMetadata } from '@/lib/accounts/clerk-id'
 import { utmMetadata, type Utm } from '@/lib/attribution/utm'
@@ -95,6 +96,7 @@ export async function reserveMultiHolds(
 
   const holds: HoldRecord[] = []
   const prisma = getPrisma()
+  const personLimits = await loadPerPersonLimits(prisma, input.items.map((item) => item.ticketTypeId))
 
   for (let i = 0; i < input.items.length; i++) {
     const item = input.items[i]
@@ -123,6 +125,8 @@ export async function reserveMultiHolds(
       email,
       phone,
       idempotencyKey: itemKey,
+      clerkUserId: input.clerkUserId ?? null,
+      personLimit: personLimits.get(item.ticketTypeId),
       now,
     })
     if (!('hold' in reserved)) return reserved
@@ -142,6 +146,9 @@ async function reserveSingleHold(input: {
   email: string
   phone: string | null
   idempotencyKey: string
+  clerkUserId?: string | null
+  /** "Limit per person", read before the transaction so a missing column can never abort it. */
+  personLimit?: number
   now: Date
 }): Promise<{ hold: HoldRecord } | Exclude<MultiCheckoutResult, { ok: true }>> {
   const prisma = getPrisma()
@@ -160,6 +167,22 @@ async function reserveSingleHold(input: {
       const tier = await tx.ticketType.findUnique({ where: { id: input.ticketTypeId }, include: { event: true } })
       if (!tier || !tier.isActive || tier.presaleOnly || !publicVisible(tier.kind)) {
         return { ok: false, status: 404, error: 'Ticket not found' } as Exclude<MultiCheckoutResult, { ok: true }>
+      }
+      // One person, one free ticket: a "limit per person" on the ticket type counts everything this email
+      // (or signed-in account) already bought or is holding. Same check for the website, the app and the door.
+      const personLimit = input.personLimit
+      if (personLimit) {
+        const tooMany = await perPersonLimitError(tx, {
+          ticketTypeId: tier.id,
+          ticketName: tier.name,
+          limit: personLimit,
+          quantity: input.quantity,
+          email: input.email,
+          clerkUserId: input.clerkUserId,
+          ownHoldKey: input.idempotencyKey,
+          now: input.now,
+        })
+        if (tooMany) return { ok: false, status: 409, error: tooMany } as Exclude<MultiCheckoutResult, { ok: true }>
       }
       const event = tier.event
       if (event.status !== 'published' || event.confirmation !== 'founder_confirmed') {

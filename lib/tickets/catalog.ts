@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import { unstable_cache } from 'next/cache'
 import { withPhotoOverrides } from './event-photo-overrides'
+import { loadPerPersonLimits } from './per-person'
 import { formatWhen } from './money'
 import { EVENT_TIME_ZONE } from './zoned-time'
 import { publicVisible } from './visibility'
@@ -290,6 +291,18 @@ function publicGroups(
     .filter((group) => group.tiers.length > 0)
 }
 
+/** A "limit per person" also caps how many one order can pick, so the sheet never offers more than they may buy. */
+function withPersonCap<E extends { ticketTypes: { id: string; maxPerOrder: number }[] }>(event: E, limits: Map<string, number>): E {
+  if (limits.size === 0) return event
+  return {
+    ...event,
+    ticketTypes: event.ticketTypes.map((tier) => {
+      const limit = limits.get(tier.id)
+      return limit ? { ...tier, maxPerOrder: Math.min(tier.maxPerOrder, limit) } : tier
+    }),
+  }
+}
+
 async function _listPublicEvents(now: Date): Promise<PublicEvent[]> {
   const prisma = getPrisma()
   const events = await prisma.event.findMany({
@@ -306,7 +319,8 @@ async function _listPublicEvents(now: Date): Promise<PublicEvent[]> {
     Promise.all(events.map((event) => sweepEvent(event.id))),
   ])
   const heldByTier = new Map(holds.map((row) => [row.ticketTypeId, row._sum.admissions ?? 0]))
-  return events.map((event) => toPublicEvent(event, heldByTier, now))
+  const limits = await loadPerPersonLimits(prisma, events.flatMap((event) => event.ticketTypes.map((tier) => tier.id)))
+  return events.map((event) => toPublicEvent(withPersonCap(event, limits), heldByTier, now))
 }
 
 const _listPublicEventsCached = unstable_cache(
@@ -340,7 +354,8 @@ async function loadEventBySlug(
     sweepEvent(event.id),
   ])
   const heldByTier = new Map(holds.map((row) => [row.ticketTypeId, row._sum.admissions ?? 0]))
-  return toPublicEvent(event, heldByTier, now)
+  const limits = await loadPerPersonLimits(prisma, event.ticketTypes.map((tier) => tier.id))
+  return toPublicEvent(withPersonCap(event, limits), heldByTier, now)
 }
 
 const _getPublicEventBySlugCached = unstable_cache(
