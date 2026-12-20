@@ -3,6 +3,7 @@ import Image from 'next/image'
 import { Navigation } from '@/components/Navigation'
 import { Footer } from '@/components/Footer'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
+import { CityDates } from '@/components/sections/CityDates'
 
 export const metadata: Metadata = {
   title: 'LoveNRnB Live: Drake vs. Kanye West — Philadelphia, PA · Apr 15, 2027',
@@ -20,6 +21,9 @@ export const metadata: Metadata = {
     images: ['/images/hero-concert.jpg'],
   },
 }
+
+// New Philadelphia events show up here within a minute of publishing.
+export const revalidate = 60
 
 export default function PhiladelphiaPage() {
   return (
@@ -68,6 +72,9 @@ export default function PhiladelphiaPage() {
             </AnimatedSection>
           </div>
         </section>
+
+        {/* Every Philadelphia date, live from the event catalog and always in date order. */}
+        <CityDates city="Philadelphia" />
 
         <div className="w-full h-px bg-white/10" />
 

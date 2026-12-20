@@ -3,6 +3,7 @@ import Image from 'next/image'
 import { Navigation } from '@/components/Navigation'
 import { Footer } from '@/components/Footer'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
+import { CityDates } from '@/components/sections/CityDates'
 import { NewOrleansCountdown } from '@/components/sections/NewOrleansCountdown'
 
 export const metadata: Metadata = {
@@ -31,6 +32,9 @@ export const metadata: Metadata = {
 }
 
 const FEATURES = ['Early Access to Tickets', 'Event Announcements', 'Exclusive Updates']
+
+// New New Orleans events show up here within a minute of publishing.
+export const revalidate = 60
 
 export default function NewOrleansPage() {
   return (
@@ -128,6 +132,9 @@ export default function NewOrleansPage() {
             </AnimatedSection>
           </div>
         </section>
+
+        {/* Every New Orleans date, live from the event catalog and always in date order. */}
+        <CityDates city="New Orleans" />
 
         {/* ── Announcement Bar ── */}
         <section className="bg-black">

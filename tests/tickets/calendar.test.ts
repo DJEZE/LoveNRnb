@@ -1,7 +1,7 @@
 import './env'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { ANNOUNCED, calendarMonths } from '../../lib/calendar'
+import { ANNOUNCED, calendarMonths, cityDates } from '../../lib/calendar'
 import type { PublicEvent } from '../../lib/tickets/catalog'
 
 function event(over: Partial<PublicEvent> & { slug: string; startsAt: string }): PublicEvent {
@@ -59,4 +59,20 @@ test('calendar: announced dates with no tickets go to Laylo, and drop off once a
   assert.equal(merged.length, ANNOUNCED.length)
   // past dates fall away
   assert.equal(calendarMonths([], new Date('2027-04-20T12:00:00Z')).length, 0)
+})
+
+test('city pages: a new event in the city lands in date order with the announced dates', () => {
+  const now = new Date('2027-01-10T12:00:00Z')
+  const houston = (slug: string, startsAt: string, name: string) =>
+    event({ slug, name, startsAt })
+  const rows = cityDates([
+    houston('late', '2027-05-01T02:00:00Z', 'Late Night'),
+    houston('valentines', '2027-02-13T02:00:00Z', "Valentine's"),
+    houston('bey-rih', '2027-03-06T02:00:00Z', 'Beyonce v Rihanna'),
+    event({ slug: 'atx', startsAt: '2027-02-20T02:00:00Z', venue: { name: 'Twins', address: '', city: 'Austin', state: 'TX', postalCode: '', timezone: 'America/Chicago' } }),
+  ], now, 'houston')
+  assert.deepEqual(rows.map((r) => r.title.toUpperCase()), ["VALENTINE'S", 'BEYONCE V RIHANNA', 'ROAD TO LOVENRNB FEST', 'LATE NIGHT'])
+  assert.deepEqual(rows.map((r) => r.slug).filter((slug) => !slug.startsWith('announced')), ['valentines', 'bey-rih', 'late'])
+  assert.ok(rows.every((r) => r.city === 'Houston'))
+  assert.deepEqual(cityDates([], now, 'Nowhere'), [])
 })

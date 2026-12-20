@@ -3,7 +3,7 @@ import Image from 'next/image'
 import { Navigation } from '@/components/Navigation'
 import { Footer } from '@/components/Footer'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
-import { UpcomingEvents } from '@/components/sections/UpcomingEvents'
+import { CityDates } from '@/components/sections/CityDates'
 
 export const metadata: Metadata = {
   title: 'LoveNRnB Live: Houston, TX — 2027',
@@ -73,8 +73,8 @@ export default function HoustonPage() {
           </div>
         </section>
 
-        {/* Live from the event catalog: any other published Houston event (the Feb 12 and Apr 3 nights are below by hand). */}
-        <UpcomingEvents city="Houston" excludeDays={['2027-02-12', '2027-04-03']} heading="More Houston Nights" />
+        {/* Every Houston date, live from the event catalog and always in date order. */}
+        <CityDates city="Houston" />
 
         <div className="w-full h-px bg-white/10" />
 

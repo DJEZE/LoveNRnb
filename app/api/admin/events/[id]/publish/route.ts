@@ -68,5 +68,6 @@ function refreshPublicPages(slug: string) {
   revalidatePath(`/e/${slug}`)
   revalidatePath('/calendar')
   revalidatePath('/')
+  for (const city of ['houston', 'austin', 'new-orleans', 'philadelphia']) revalidatePath(`/live/${city}`)
   revalidatePath('/events')
 }
