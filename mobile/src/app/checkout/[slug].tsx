@@ -134,7 +134,7 @@ export default function Checkout() {
     if (loose) {
       return event.sections.map((s) => (s === loose ? { ...s, tiers: [...s.tiers, ...add], count: s.count + add.length } : s))
     }
-    return [...event.sections, { id: 'tickets', label: 'Tickets', count: add.length, fromLabel: null, tiers: add }]
+    return [{ id: 'tickets', label: 'Tickets', count: add.length, fromLabel: null, tiers: add }, ...event.sections]
   }, [event, extra])
 
   const tierById = useMemo(() => {
