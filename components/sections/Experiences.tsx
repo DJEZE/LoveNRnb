@@ -34,14 +34,14 @@ export function Experiences() {
               <div className="relative z-10">
                 <div className="inline-flex items-center gap-2 border border-gold/40 px-4 py-2 mb-8">
                   <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse flex-shrink-0" />
-                  <span className="font-body text-2xs text-gold uppercase tracking-[0.25em]">Houston, TX · Two Nights</span>
+                  <span className="font-body text-2xs text-gold uppercase tracking-[0.25em]">Houston, TX · 2027</span>
                 </div>
                 <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-3">LoveNRnB Live · Houston, Texas · 2027</p>
                 <h3
                   className="font-display font-black uppercase text-white leading-none mb-5"
                   style={{ fontSize: 'clamp(2rem, 4vw, 4.5rem)', letterSpacing: '-0.03em' }}
                 >
-                  Houston.<br /><span className="text-gold">Two Nights.</span>
+                  Houston.<br /><span className="text-gold">Live 2027.</span>
                 </h3>
                 <p className="font-body text-base text-white/50 leading-relaxed mb-2">
                   Feb 12 — The Valentine&apos;s Experience.
@@ -76,14 +76,14 @@ export function Experiences() {
               <div className="relative z-10">
                 <div className="inline-flex items-center gap-2 border border-gold/40 px-4 py-2 mb-8">
                   <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse flex-shrink-0" />
-                  <span className="font-body text-2xs text-gold uppercase tracking-[0.25em]">Just Announced · Austin, TX · Two Nights</span>
+                  <span className="font-body text-2xs text-gold uppercase tracking-[0.25em]">Just Announced · Austin, TX · 2027</span>
                 </div>
                 <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-3">LoveNRnB Live · Austin, TX · 2027</p>
                 <h3
                   className="font-display font-black uppercase text-white leading-none mb-5"
                   style={{ fontSize: 'clamp(2rem, 4vw, 4.5rem)', letterSpacing: '-0.03em' }}
                 >
-                  Austin.<br /><span className="text-gold">Two Nights.</span>
+                  Austin.<br /><span className="text-gold">Live 2027.</span>
                 </h3>
                 <p className="font-body text-base text-white/50 leading-relaxed mb-2">
                   Feb 26 — Drake vs. Chris Brown at Twins Rooftop.

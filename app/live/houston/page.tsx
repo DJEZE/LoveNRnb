@@ -8,16 +8,16 @@ import { CityDates } from '@/components/sections/CityDates'
 export const metadata: Metadata = {
   title: 'LoveNRnB Live: Houston, TX — 2027',
   description:
-    'LoveNRnB Live comes to Houston twice in 2027. Feb 12: The Valentine\'s Experience. Apr 3: Road to LoveNRnB Fest — 2000s vs. 2010s at NOTO Houston.',
+    'LoveNRnB Live in Houston, TX — 2027. See every upcoming date and get tickets.',
   openGraph: {
     title: 'LoveNRnB Live: Houston, TX — 2027',
-    description: 'Two nights in Houston. Feb 12: The Valentine\'s Experience. Apr 3: Road to LoveNRnB Fest.',
+    description: 'Every LoveNRnB Live date in Houston. See the dates and get tickets.',
     images: [{ url: '/images/hero-concert.jpg', width: 2000, height: 1333, alt: 'LoveNRnB Live — Houston 2027' }],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'LoveNRnB Live · Houston, TX · 2027',
-    description: 'Feb 12: The Valentine\'s Experience · Apr 3: Road to LoveNRnB Fest',
+    description: 'Every LoveNRnB Live date in Houston',
     images: ['/images/hero-concert.jpg'],
   },
 }
@@ -64,10 +64,10 @@ export default function HoustonPage() {
                 className="font-display font-black uppercase text-white leading-none mb-6"
                 style={{ fontSize: 'clamp(3rem, 9vw, 9rem)', letterSpacing: '-0.03em' }}
               >
-                Houston.<br /><span className="text-gold">Two Nights.</span>
+                Houston.<br /><span className="text-gold">Live 2027.</span>
               </h1>
               <p className="font-body text-base lg:text-xl text-white/60 max-w-xl leading-relaxed">
-                LoveNRnB Live comes to Houston twice in 2027 with two unforgettable nights.
+                LoveNRnB Live in Houston, 2027. Every date is listed below.
               </p>
             </AnimatedSection>
           </div>
@@ -208,7 +208,7 @@ export default function HoustonPage() {
                 Get On<br /><span className="text-gold">The List.</span>
               </h3>
               <p className="font-body text-base text-white/45 leading-relaxed mb-10">
-                The list hears first and gets first access to tickets for both nights.
+                The list hears first and gets first access to tickets for every date.
               </p>
               <a
                 href="https://laylo.com/lovenrnb_/m/sIogWr"
