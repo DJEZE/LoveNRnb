@@ -18,7 +18,7 @@ import { MarketingConsentNotice } from '@/components/legal/MarketingConsentNotic
 import { formatCents } from '@/lib/tickets/money'
 import { tierSaleLabel, tierSaleState } from '@/lib/tickets/offer'
 import { centsToDollars, purchaseEventId, readBrowserMetaCookies, takePurchaseSlot } from '@/lib/meta/events'
-import { trackAddToCart, trackInitiateCheckout, trackPurchase } from '@/lib/meta/pixel'
+import { setAdvancedMatching, trackAddToCart, trackInitiateCheckout, trackPurchase } from '@/lib/meta/pixel'
 import { ticketReturnPath } from '@/lib/tickets/return-path'
 
 const EmbeddedCheckout = dynamic(
@@ -520,6 +520,7 @@ export function TicketSheet({
     setContinueHint(null)
     if (eventId && eventName) {
       const dueCents = due?.totalCents ?? totals.faceCents
+      setAdvancedMatching(buyer)
       trackInitiateCheckout({
         content_name: eventName,
         content_ids: [eventId],
@@ -750,6 +751,7 @@ export function TicketSheet({
       if (eventId && eventName) {
         try {
           if (takePurchaseSlot(data.paymentIntentId, window.sessionStorage)) {
+            setAdvancedMatching(parsed.buyer)
             trackPurchase({
               content_name: eventName,
               content_ids: [eventId],

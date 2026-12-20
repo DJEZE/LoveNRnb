@@ -12,7 +12,7 @@ import { ticketReturnPath } from '@/lib/tickets/return-path'
 import { CARD_PAYMENT_OPTIONS, WALLET_PAYER_REQUEST, checkoutPaymentMenu, keepWalletRequest, uaFamily, walletCheckingLabel } from '@/lib/tickets/wallet-ui'
 import { browserPurchase, centsToDollars, readBrowserMetaCookies, takePurchaseSlot } from '@/lib/meta/events'
 import { MarketingConsentNotice } from '@/components/legal/MarketingConsentNotice'
-import { trackAddPaymentInfo, trackPurchase } from '@/lib/meta/pixel'
+import { setAdvancedMatching, trackAddPaymentInfo, trackPurchase } from '@/lib/meta/pixel'
 
 const stripeCache = new Map<string, Promise<Stripe | null>>()
 
@@ -183,6 +183,7 @@ function CheckoutFields({
     if (!eventId || !eventName || !method) return
     if (lastPaymentMethod.current === method) return
     lastPaymentMethod.current = method
+    setAdvancedMatching(buyerRef.current)
     trackAddPaymentInfo({
       content_name: eventName,
       content_ids: [eventId],
@@ -205,6 +206,7 @@ function CheckoutFields({
     if (!purchase) return
     // /buy/success checks the same guard, so the redirect page never repeats this Purchase.
     try { if (!takePurchaseSlot(paymentIntentId, window.sessionStorage)) return } catch { /* storage blocked */ }
+    setAdvancedMatching(buyerRef.current)
     trackPurchase(purchase.params, purchase.eventId)
   }
   const checkingLabel = walletCheckingLabel(typeof navigator === 'undefined' ? '' : navigator.userAgent)

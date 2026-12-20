@@ -5,7 +5,7 @@
  * wait briefly and then run, so the first ViewContent is not dropped.
  */
 
-import { EXISTING_META_PIXEL_ID } from './events'
+import { EXISTING_META_PIXEL_ID, normalizeEmail, normalizePhone } from './events'
 
 declare global {
   interface Window {
@@ -124,4 +124,36 @@ export function trackSearch(params: { search_string: string }): void {
 
 export function trackCompleteRegistration(params?: Record<string, unknown>): void {
   fbq('track', 'CompleteRegistration', params ?? {})
+}
+
+let lastMatchKey = ''
+
+/**
+ * Advanced Matching: tells the pixel who the buyer is, so Meta can match the event to their Facebook or
+ * Instagram account. Uses Meta's documented fbq('init', pixelId, { em, ph, fn, ln }) call: the pixel hashes
+ * the values with SHA-256 in the browser before anything is sent. Only called on the checkout, with what the
+ * buyer typed, right before the checkout events fire. Sends nothing when there is nothing to match.
+ */
+export function setAdvancedMatching(user: {
+  email?: string | null
+  phone?: string | null
+  firstName?: string | null
+  lastName?: string | null
+}): void {
+  const id = pixelId()
+  if (typeof window === 'undefined' || !id) return
+  const data: Record<string, string> = {}
+  const email = user.email ? normalizeEmail(user.email) : ''
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) data.em = email
+  const phone = user.phone ? normalizePhone(user.phone) : ''
+  if (phone.length >= 10) data.ph = phone
+  const fn = user.firstName?.trim().toLowerCase() ?? ''
+  if (fn) data.fn = fn
+  const ln = user.lastName?.trim().toLowerCase() ?? ''
+  if (ln) data.ln = ln
+  if (Object.keys(data).length === 0) return
+  const key = JSON.stringify(data)
+  if (key === lastMatchKey) return
+  lastMatchKey = key
+  fbq('init', id, data)
 }
