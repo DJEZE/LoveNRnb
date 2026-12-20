@@ -32,6 +32,10 @@ type Tier = {
   visibility: string
   sortOrder: number
   groupId: string | null
+  description?: string | null
+  minPerOrder?: number
+  maxPerOrder?: number
+  maxPerPerson?: number | null
 }
 
 type TicketGroupRow = {
@@ -699,6 +703,83 @@ function GroupNameEditor({
   )
 }
 
+function TierLimitsEditor({ tier, onSaved }: { tier: Tier; onSaved: () => Promise<void> }) {
+  const [editing, setEditing] = useState(false)
+  const [desc, setDesc] = useState(tier.description ?? '')
+  const [perOrder, setPerOrder] = useState(String(tier.maxPerOrder ?? 8))
+  const [perPerson, setPerPerson] = useState(tier.maxPerPerson ? String(tier.maxPerPerson) : '')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const summary = [
+    `Per order: ${tier.maxPerOrder ?? 8}`,
+    tier.maxPerPerson ? `Per person: ${tier.maxPerPerson}` : 'Per person: no limit',
+  ].join(' · ')
+
+  if (!editing) {
+    return (
+      <div className="mt-2 text-[11px] text-zinc-500">
+        {tier.description ? <p className="mb-0.5 text-zinc-400">{tier.description}</p> : null}
+        <button
+          type="button"
+          onClick={() => {
+            setDesc(tier.description ?? ''); setPerOrder(String(tier.maxPerOrder ?? 8)); setPerPerson(tier.maxPerPerson ? String(tier.maxPerPerson) : ''); setError(null); setEditing(true)
+          }}
+          className="underline decoration-dotted underline-offset-2 hover:text-white"
+        >
+          {summary} · Edit description &amp; limits
+        </button>
+      </div>
+    )
+  }
+
+  async function save() {
+    const order = parseInt(perOrder, 10)
+    if (isNaN(order) || order < 1) { setError('Per order must be 1 or more'); return }
+    const person = perPerson.trim() === '' ? null : parseInt(perPerson, 10)
+    if (person !== null && (isNaN(person) || person < 1)) { setError('Per person must be 1 or more, or blank'); return }
+    setSaving(true)
+    setError(null)
+    try {
+      const res = await fetch(`/api/admin/ticket-types/${tier.id}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ description: desc, maxPerOrder: order, maxPerPerson: person }),
+      })
+      const body = await res.json().catch(() => ({})) as { error?: string }
+      if (!res.ok) { setError(body.error ?? 'Could not save'); return }
+      await onSaved()
+      setEditing(false)
+    } catch {
+      setError('Could not save')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const inputClass = 'w-full bg-zinc-800 border border-zinc-600 text-white text-sm px-2 py-1.5'
+  return (
+    <div className="mt-2 space-y-2 border border-zinc-700 p-2">
+      <label className="block text-[11px] text-zinc-400">Description
+        <input value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={300} className={inputClass} />
+      </label>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="block text-[11px] text-zinc-400">Max per order
+          <input type="number" min="1" value={perOrder} onChange={(e) => setPerOrder(e.target.value)} className={inputClass} />
+        </label>
+        <label className="block text-[11px] text-zinc-400">Limit per person (blank = none)
+          <input type="number" min="1" value={perPerson} onChange={(e) => setPerPerson(e.target.value)} placeholder="1 for free tickets" className={inputClass} />
+        </label>
+      </div>
+      {error && <p className="text-red-400 text-xs">{error}</p>}
+      <div className="flex gap-3">
+        <button type="button" onClick={() => void save()} disabled={saving} className="text-xs text-green-400 hover:text-green-300 disabled:opacity-40">{saving ? 'Saving…' : 'Save'}</button>
+        <button type="button" onClick={() => setEditing(false)} disabled={saving} className="text-xs text-zinc-500 hover:text-white disabled:opacity-40">Cancel</button>
+      </div>
+    </div>
+  )
+}
+
 function TierCapEditor({
   tier,
   onSaved,
@@ -851,7 +932,7 @@ function TicketsTab({
 }) {
   const [showNew, setShowNew] = useState(false)
   const [groupName, setGroupName] = useState('')
-  const [form, setForm] = useState({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND, groupId: '', isTable: false })
+  const [form, setForm] = useState({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', maxPerPerson: '', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND, groupId: '', isTable: false })
   const [pending, setPending] = useState(false)
   const [ordering, setOrdering] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -887,6 +968,7 @@ function TicketsTab({
         bundleSize: Number(form.admits),
         minPerOrder: Number(form.minPerOrder),
         maxPerOrder: Number(form.maxPerOrder),
+        maxPerPerson: form.maxPerPerson.trim() === '' ? null : Number(form.maxPerPerson),
         kind: form.kind,
         visibility: form.visibility,
         description: optionalText(form.description),
@@ -897,7 +979,7 @@ function TicketsTab({
     const body = await res.json().catch(() => ({})) as Tier & { error?: string }
     if (!res.ok) { setError(body.error ?? 'Failed'); setPending(false); return }
     setShowNew(false)
-    setForm({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND, groupId: form.groupId, isTable: false })
+    setForm({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', maxPerPerson: '', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND, groupId: form.groupId, isTable: false })
     setPending(false)
     await onReload()
   }
@@ -1150,6 +1232,7 @@ function TicketsTab({
             </span>
           </label>
           <Field label="Description (optional)" value={form.description} onChange={(v) => setForm({ ...form, description: v })} />
+          <Field label="Limit per person (optional): 1 = one ticket per email/account, ever" value={form.maxPerPerson} onChange={(v) => setForm({ ...form, maxPerPerson: v })} type="number" />
           {error && <p className="text-red-400 text-xs">{error}</p>}
           <div className="flex gap-2">
             <button type="submit" disabled={pending} className="bg-[#CC0000] text-white px-4 py-2 text-xs uppercase tracking-wider disabled:opacity-40">
@@ -1220,6 +1303,7 @@ function TicketsTab({
                       ))}
                     </select>
                   </div>
+                  <TierLimitsEditor tier={tier} onSaved={onReload} />
                 </td>
                 <td className="py-2.5 pr-6 text-zinc-400 text-xs">
                   {tier.visibility === 'hidden' ? <span className="text-amber-400">hidden</span> : tier.visibility}

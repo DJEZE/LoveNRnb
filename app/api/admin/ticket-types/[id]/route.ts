@@ -4,6 +4,7 @@ import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
 import { isTicketKind, optionalText, parseInventoryCap } from '@/lib/admin/tickets'
 import { parseBundleSize } from '@/lib/tickets/bundle'
 import { getPrisma } from '@/lib/tickets/db'
+import { parsePerPersonLimit, savePerPersonLimit } from '@/lib/tickets/per-person'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -21,6 +22,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!body) return NextResponse.json({ error: 'Bad request' }, { status: 400 })
 
   const updateData: Record<string, unknown> = {}
+  let perPersonLimit: number | null | undefined
+  if ('maxPerPerson' in body) {
+    const parsed = parsePerPersonLimit(body.maxPerPerson)
+    if (!parsed.ok) return NextResponse.json({ error: 'Limit per person must be a whole number from 1 to 100, or blank for no limit.' }, { status: 400 })
+    perPersonLimit = parsed.limit
+  }
   if ('name' in body) updateData.name = String(body.name).trim()
   if ('description' in body) updateData.description = optionalText(body.description)
   if ('kind' in body) {
@@ -65,6 +72,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     data: updateData as never,
     include: { event: { select: { slug: true } } },
   })
+  if (perPersonLimit !== undefined) {
+    try {
+      await savePerPersonLimit(getPrisma(), id, perPersonLimit)
+    } catch {
+      return NextResponse.json({ error: 'Could not save the per-person limit. Run the ticket_limits SQL in Neon first.' }, { status: 500 })
+    }
+  }
 
   revalidatePath(`/e/${ticketType.event.slug}`)
   revalidateTag('public-events')

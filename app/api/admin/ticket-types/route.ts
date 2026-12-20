@@ -4,6 +4,7 @@ import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
 import { isTicketKind, optionalText, parseInventoryCap } from '@/lib/admin/tickets'
 import { parseBundleSize } from '@/lib/tickets/bundle'
 import { getPrisma } from '@/lib/tickets/db'
+import { parsePerPersonLimit, savePerPersonLimit } from '@/lib/tickets/per-person'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -32,6 +33,9 @@ export async function POST(req: NextRequest) {
   if (inventoryCap === null) {
     return NextResponse.json({ error: 'Capacity must be a whole number of at least 1.' }, { status: 400 })
   }
+
+  const perPerson = parsePerPersonLimit(body.maxPerPerson)
+  if (!perPerson.ok) return NextResponse.json({ error: 'Limit per person must be a whole number from 1 to 100, or blank for no limit.' }, { status: 400 })
 
   const event = await getPrisma().event.findUnique({ where: { id: String(body.eventId) }, select: { slug: true } })
   const ticketType = await getPrisma().ticketType.create({
@@ -62,11 +66,19 @@ export async function POST(req: NextRequest) {
     },
   })
 
+  let limitSaved = true
+  if (perPerson.limit !== null) {
+    try { await savePerPersonLimit(getPrisma(), ticketType.id, perPerson.limit) } catch { limitSaved = false }
+  }
+
   if (event) {
     revalidatePath(`/e/${event.slug}`)
     revalidateTag('public-events')
     revalidateTag('public-event-by-slug')
   }
 
+  if (!limitSaved) {
+    return NextResponse.json({ ...ticketType, warning: 'The ticket was added, but the per-person limit was not saved. Run the ticket_limits SQL first.' }, { status: 201 })
+  }
   return NextResponse.json(ticketType, { status: 201 })
 }

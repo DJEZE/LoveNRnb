@@ -6,6 +6,7 @@ import { formatAgePolicy, parseAgeMinimum } from '@/lib/tickets/age'
 import { parseSpotifyTrackUrl } from '@/lib/spotify'
 import { zonedLocalToUtc } from '@/lib/tickets/zoned-time'
 import { getPrisma } from '@/lib/tickets/db'
+import { loadPerPersonLimits } from '@/lib/tickets/per-person'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -30,7 +31,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     },
   })
   if (!event) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  return NextResponse.json(event)
+  const limits = await loadPerPersonLimits(getPrisma(), event.ticketTypes.map((tier) => tier.id))
+  return NextResponse.json({
+    ...event,
+    ticketTypes: event.ticketTypes.map((tier) => ({ ...tier, maxPerPerson: limits.get(tier.id) ?? null })),
+  })
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
