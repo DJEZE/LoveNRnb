@@ -119,6 +119,10 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={`${barlowCondensed.variable} ${inter.variable} ${dmMono.variable}`}>
+      <head>
+        {/* Meta (Facebook) domain verification for lovenrnb.com. Static in the server HTML head, as Meta requires. */}
+        <meta name="facebook-domain-verification" content="ioxy2e5m13p02txheahdkc0l2nje1a" />
+      </head>
       <body>
         <AppClerkProvider>
           <ShopProviders>
