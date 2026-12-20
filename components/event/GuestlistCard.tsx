@@ -118,11 +118,7 @@ export function GuestlistCard({
               </button>
             </div>
             <ul className="min-h-0 flex-1 overflow-y-auto">
-              {listed.length === 0 ? (
-                <li className="px-4 py-8 font-body text-sm text-zinc-500">
-                  Guests with accounts show up here.
-                </li>
-              ) : listed.map((person, index) => (
+              {listed.map((person, index) => (
                 <li key={`${person.name}-${index}`} className="flex items-center gap-3 border-b border-white/10 px-4 py-3" data-testid="guestlist-person">
                   <GuestAvatar imageUrl={person.imageUrl} size="md" />
                   <span className="font-body text-sm text-white">{person.name}</span>

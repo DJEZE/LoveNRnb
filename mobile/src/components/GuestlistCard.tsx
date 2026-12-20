@@ -75,7 +75,6 @@ function GuestlistSheet({ slug, first, open, onClose }: { slug: string; first: G
         <FlatList
           data={people}
           keyExtractor={(p, i) => `${p.name}-${i}`}
-          ListEmptyComponent={<Text style={s.empty}>Guests with accounts show up here.</Text>}
           renderItem={({ item }) => (
             <View style={s.row}>
               <Avatar url={item.imageUrl} name={item.name} size={40} />
