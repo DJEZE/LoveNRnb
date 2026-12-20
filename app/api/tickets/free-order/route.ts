@@ -20,6 +20,8 @@ export async function POST(req: NextRequest) {
       phone?: string | null
       gender?: string | null
       promoCodeId?: string | null
+      fbp?: string | null
+      fbc?: string | null
     } | null
 
     if (!body || !Array.isArray(body.items) || body.items.length === 0) {
@@ -37,6 +39,12 @@ export async function POST(req: NextRequest) {
       idempotencyKey,
       rateSubject,
       clerkUserId: await readClerkUserId(),
+      attribution: {
+        fbp: typeof body.fbp === 'string' ? body.fbp : null,
+        fbc: typeof body.fbc === 'string' ? body.fbc : null,
+        clientIp: rateSubject,
+        clientUserAgent: req.headers.get('user-agent'),
+      },
     })
 
     if (!result.ok) {
