@@ -224,7 +224,7 @@ function EventLinks({ event }: { event: Event }) {
   const onPublicPage = event.status === 'published' && event.confirmation === 'founder_confirmed'
   if (!onPublicPage) {
     return (
-      <a href={`/e/${event.slug}?preview=1`} target="_blank" rel="noopener noreferrer" className={headerActionClass}>
+      <a href={`/e/${event.slug}/preview`} target="_blank" rel="noopener noreferrer" className={headerActionClass}>
         Preview
       </a>
     )

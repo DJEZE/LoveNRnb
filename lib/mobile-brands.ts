@@ -157,11 +157,6 @@ export function brandContent(key: BrandKey, origin: string): BrandContent {
             ],
           },
           {
-            id: 'recap-beyonce-vs-rihanna',
-            kicker: 'Recap · Beyoncé vs. Rihanna',
-            images: ['01', '02', '03', '04'].map((n) => img(`/images/offthewall/beyonce-vs-rihanna/img-${n}.jpg`)),
-          },
-          {
             id: 'recap-drake-vs-kanye',
             kicker: 'Recap · Drake vs. Kanye · The Battle Night',
             images: ['01', '02', '03', '04', '05', '06', '07'].map((n) => img(`/images/offthewall/drake-vs-kanye/img-${n}.jpg`)),
