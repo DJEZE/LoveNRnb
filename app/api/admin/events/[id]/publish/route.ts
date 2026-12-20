@@ -67,5 +67,6 @@ function refreshPublicPages(slug: string) {
   revalidateTag('public-event-by-slug')
   revalidatePath(`/e/${slug}`)
   revalidatePath('/calendar')
+  revalidatePath('/')
   revalidatePath('/events')
 }
