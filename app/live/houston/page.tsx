@@ -3,6 +3,7 @@ import Image from 'next/image'
 import { Navigation } from '@/components/Navigation'
 import { Footer } from '@/components/Footer'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
+import { UpcomingEvents } from '@/components/sections/UpcomingEvents'
 
 export const metadata: Metadata = {
   title: 'LoveNRnB Live: Houston, TX — 2027',
@@ -20,6 +21,9 @@ export const metadata: Metadata = {
     images: ['/images/hero-concert.jpg'],
   },
 }
+
+// New Houston events show up here within a minute of publishing.
+export const revalidate = 60
 
 export default function HoustonPage() {
   return (
@@ -68,6 +72,9 @@ export default function HoustonPage() {
             </AnimatedSection>
           </div>
         </section>
+
+        {/* Live from the event catalog: any other published Houston event (the Feb 12 and Apr 3 nights are below by hand). */}
+        <UpcomingEvents city="Houston" excludeDays={['2027-02-12', '2027-04-03']} heading="More Houston Nights" />
 
         <div className="w-full h-px bg-white/10" />
 
