@@ -158,6 +158,21 @@ function TierGroups({
   return (
     <div className="space-y-3">
       {sections.map((group) => {
+        // Tickets that are not in a group stand on their own, with no group bubble around them.
+        if (group.id === 'tickets') {
+          return (
+            <div key={group.id} className="space-y-2">
+              {group.tiers.map((tier) => (
+                <TierCard
+                  key={tier.id}
+                  tier={tier}
+                  qty={quantities[tier.id] ?? 0}
+                  onChange={(qty) => onChange(tier.id, qty)}
+                />
+              ))}
+            </div>
+          )
+        }
         const open = collapsed[group.id] === false
         const fromLabel = groupFromLabel(group.tiers, group.tiers[0]?.currency ?? 'usd')
         return (
