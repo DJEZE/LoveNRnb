@@ -17,8 +17,8 @@ import { GenderField } from '@/components/tickets/GenderField'
 import { MarketingConsentNotice } from '@/components/legal/MarketingConsentNotice'
 import { formatCents } from '@/lib/tickets/money'
 import { tierSaleLabel, tierSaleState } from '@/lib/tickets/offer'
-import { centsToDollars } from '@/lib/meta/events'
-import { trackAddToCart, trackInitiateCheckout } from '@/lib/meta/pixel'
+import { centsToDollars, purchaseEventId, readBrowserMetaCookies, takePurchaseSlot } from '@/lib/meta/events'
+import { trackAddToCart, trackInitiateCheckout, trackPurchase } from '@/lib/meta/pixel'
 import { ticketReturnPath } from '@/lib/tickets/return-path'
 
 const EmbeddedCheckout = dynamic(
@@ -735,6 +735,8 @@ export function TicketSheet({
           phone: parsed.buyer.phone,
           gender: parsed.buyer.gender,
           ...(promoApplied ? { promoCodeId: promoApplied.id } : {}),
+          // Facebook click cookies, so Meta can match the free order to the ad click (server event).
+          ...readBrowserMetaCookies(),
         }),
       })
       const data = await res.json().catch(() => ({})) as { error?: string; paymentIntentId?: string; clientSecret?: string }
@@ -743,6 +745,23 @@ export function TicketSheet({
         setError(data.error ?? 'Could not complete that order.')
         setPending(false)
         return
+      }
+      // Free orders are a Purchase worth $0. Same event id as the server event, so Meta counts it once.
+      if (eventId && eventName) {
+        try {
+          if (takePurchaseSlot(data.paymentIntentId, window.sessionStorage)) {
+            trackPurchase({
+              content_name: eventName,
+              content_ids: [eventId],
+              content_type: 'product',
+              currency: 'USD',
+              value: 0,
+              num_items: admissions,
+            }, purchaseEventId(data.paymentIntentId))
+          }
+        } catch {
+          // Tracking never blocks the tickets.
+        }
       }
       window.location.assign(ticketReturnPath(data.paymentIntentId, data.clientSecret))
     } catch {
