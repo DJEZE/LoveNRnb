@@ -11,6 +11,7 @@ export type CalendarRow = {
   monthLabel: string
   dateLabel: string
   weekday: string
+  city: string
   location: string
   venueName: string
   timeLabel: string
@@ -93,6 +94,7 @@ export function calendarMonths(events: PublicEvent[], now: Date, announced: Anno
         ...monthParts(start, zone),
         dateLabel: part(start, { month: 'short', day: 'numeric' }, zone),
         weekday: part(start, { weekday: 'short' }, zone),
+        city: event.venue.city,
         location: [event.venue.city, event.venue.state].filter(Boolean).join(', '),
         venueName: event.venue.name,
         timeLabel: shortTime(start, zone),
@@ -119,6 +121,7 @@ export function calendarMonths(events: PublicEvent[], now: Date, announced: Anno
         ...monthParts(start, zone),
         dateLabel: item.dateLabelOverride ?? part(start, { month: 'short', day: 'numeric' }, zone),
         weekday: item.dateLabelOverride ? '' : part(start, { weekday: 'short' }, zone),
+        city: item.city,
         location: `${item.city}, ${item.state}`,
         venueName: item.venueName,
         timeLabel: '',
@@ -144,4 +147,12 @@ function monthParts(date: Date, zone: string): { monthKey: string; monthLabel: s
     monthKey: `${part(date, { year: 'numeric' }, zone)}-${part(date, { month: '2-digit' }, zone)}`,
     monthLabel: part(date, { month: 'long', year: 'numeric' }, zone),
   }
+}
+
+/** Every upcoming date in one city, soonest first: published events plus announced dates without tickets yet. */
+export function cityDates(events: PublicEvent[], now: Date, city: string): CalendarRow[] {
+  const wanted = city.trim().toLowerCase()
+  return calendarMonths(events, now)
+    .flatMap((month) => month.rows)
+    .filter((row) => row.city.trim().toLowerCase() === wanted)
 }
