@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import { unstable_cache } from 'next/cache'
+import { withPhotoOverrides } from './event-photo-overrides'
 import { formatWhen } from './money'
 import { EVENT_TIME_ZONE } from './zoned-time'
 import { publicVisible } from './visibility'
@@ -224,6 +225,8 @@ function toPublicEvent(
     } catch { /* stored as plain string — ignore */ }
   }
 
+  const photos = withPhotoOverrides(event.name, usableExternalUrl(event.heroImageUrl), extraImages)
+
   return {
     id: event.id,
     slug: event.slug,
@@ -231,8 +234,8 @@ function toPublicEvent(
     description: stripPoshUrls(event.description),
     longDescription: shownOptional(event.longDescription),
     agePolicy: shownText(event.agePolicy, ''),
-    heroImageUrl: usableExternalUrl(event.heroImageUrl),
-    extraImages,
+    heroImageUrl: photos.cover,
+    extraImages: photos.extra,
     isSample: event.isSample,
     salesMode: event.salesMode,
     startsAt: event.startsAt.toISOString(),
