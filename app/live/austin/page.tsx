@@ -6,19 +6,19 @@ import { AnimatedSection } from '@/components/ui/AnimatedSection'
 import { CityDates } from '@/components/sections/CityDates'
 
 export const metadata: Metadata = {
-  title: 'LoveNRnB Live: Austin, TX — Feb 26 & Apr 17, 2027',
+  title: 'LoveNRnB Live: Austin, TX — 2027',
   description:
-    'LoveNRnB Live comes to Austin twice in 2027. Feb 26: Drake vs. Chris Brown at Twins Rooftop. Apr 17: US vs. UK R&B at Riviere Austin. Sign up for exclusive early access.',
+    'LoveNRnB Live in Austin, TX — 2027. See every upcoming date and sign up for exclusive early access.',
   openGraph: {
-    title: 'LoveNRnB Live: Austin, TX — Feb 26 & Apr 17, 2027',
+    title: 'LoveNRnB Live: Austin, TX — 2027',
     description:
-      'Two nights. Feb 26: Drake vs. Chris Brown at Twins Rooftop. Apr 17: US vs. UK R&B at Riviere Austin.',
+      'Every LoveNRnB Live date in Austin. See the dates and get tickets.',
     images: [{ url: '/images/hero-concert.jpg', width: 2000, height: 1333, alt: 'LoveNRnB Live — Austin 2027' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'LoveNRnB Live · Austin, TX · Two Nights 2027',
-    description: 'Feb 26: Drake vs. Chris Brown · Apr 17: US vs. UK R&B',
+    title: 'LoveNRnB Live · Austin, TX · 2027',
+    description: 'Every LoveNRnB Live date in Austin',
     images: ['/images/hero-concert.jpg'],
   },
 }
@@ -65,10 +65,10 @@ export default function AustinPage() {
                 className="font-display font-black uppercase text-white leading-none mb-6"
                 style={{ fontSize: 'clamp(3rem, 9vw, 9rem)', letterSpacing: '-0.03em' }}
               >
-                Austin.<br /><span className="text-gold">Two Nights.</span>
+                Austin.<br /><span className="text-gold">Live 2027.</span>
               </h1>
               <p className="font-body text-base lg:text-xl text-white/60 max-w-xl leading-relaxed">
-                LoveNRnB Live returns to Austin in 2027 with two unforgettable nights.
+                LoveNRnB Live returns to Austin in 2027. Every date is listed below.
               </p>
             </AnimatedSection>
           </div>
@@ -212,7 +212,7 @@ export default function AustinPage() {
                 Get On<br /><span className="text-gold">The List.</span>
               </h3>
               <p className="font-body text-base text-white/45 leading-relaxed mb-10">
-                The list hears first and gets first access to tickets for both nights.
+                The list hears first and gets first access to tickets for every date.
               </p>
               <a
                 href="https://laylo.com/lovenrnb_/m/ruezuV"
