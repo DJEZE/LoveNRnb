@@ -1,7 +1,23 @@
 import Image from 'next/image'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
+import { nightsHeadline, type CalendarRow } from '@/lib/calendar'
+import { loadCityDates } from '@/lib/city-dates'
 
-export function Experiences() {
+/** Up to four real dates for a city card, in date order. */
+function DateLines({ rows }: { rows: CalendarRow[] }) {
+  return (
+    <>
+      {rows.slice(0, 4).map((row, index) => (
+        <p key={row.slug} className={`font-body text-base ${index === 0 ? 'text-white/50' : 'text-white/40'} leading-relaxed mb-2`}>
+          {row.dateLabel} — {row.title}{row.venueName ? ` at ${row.venueName}` : ''}.
+        </p>
+      ))}
+    </>
+  )
+}
+
+export async function Experiences() {
+  const [houston, austin] = await Promise.all([loadCityDates('Houston'), loadCityDates('Austin')])
   return (
     <section id="experiences" className="bg-black">
       <div className="w-full h-px bg-white/10" />
@@ -41,14 +57,9 @@ export function Experiences() {
                   className="font-display font-black uppercase text-white leading-none mb-5"
                   style={{ fontSize: 'clamp(2rem, 4vw, 4.5rem)', letterSpacing: '-0.03em' }}
                 >
-                  Houston.<br /><span className="text-gold">Live 2027.</span>
+                  Houston.<br /><span className="text-gold">{nightsHeadline(houston.length) || 'Live 2027'}.</span>
                 </h3>
-                <p className="font-body text-base text-white/50 leading-relaxed mb-2">
-                  Feb 12 — The Valentine&apos;s Experience.
-                </p>
-                <p className="font-body text-base text-white/40 leading-relaxed mb-2">
-                  Apr 3 — Road to LoveNRnB Fest at NOTO Houston.
-                </p>
+                <DateLines rows={houston} />
                 <p className="font-body text-xs text-white/25 uppercase tracking-[0.15em] mb-8">DJ-Led Experiences</p>
                 <a
                   href="/live/houston"
@@ -83,14 +94,9 @@ export function Experiences() {
                   className="font-display font-black uppercase text-white leading-none mb-5"
                   style={{ fontSize: 'clamp(2rem, 4vw, 4.5rem)', letterSpacing: '-0.03em' }}
                 >
-                  Austin.<br /><span className="text-gold">Live 2027.</span>
+                  Austin.<br /><span className="text-gold">{nightsHeadline(austin.length) || 'Live 2027'}.</span>
                 </h3>
-                <p className="font-body text-base text-white/50 leading-relaxed mb-2">
-                  Feb 26 — Drake vs. Chris Brown at Twins Rooftop.
-                </p>
-                <p className="font-body text-base text-white/40 leading-relaxed mb-2">
-                  Apr 17 — US vs. UK R&amp;B at Riviere Austin.
-                </p>
+                <DateLines rows={austin} />
                 <p className="font-body text-xs text-white/25 uppercase tracking-[0.15em] mb-8">DJ-Led Experiences</p>
                 <a
                   href="/live/austin"
