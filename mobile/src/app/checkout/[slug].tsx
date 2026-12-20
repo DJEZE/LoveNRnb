@@ -175,7 +175,10 @@ export default function Checkout() {
 
   const feeCents = promo ? promo.feeCents : quote?.feeCents
   const totalCents = promo ? promo.totalCents : quote?.totalCents
-  const isFree = promo !== null && promo.totalCents === 0
+  // Free when a promo brings the total to $0, or when every ticket picked is already $0 (like "Ladies free").
+  // The server decides; this only picks the free checkout (no card) instead of the card sheet.
+  const allTicketsFree = !!quote && quote.ticketCount > 0 && quote.subtotalCents === 0
+  const isFree = totalCents === 0 && (promo !== null || allTicketsFree)
 
   const change = (tier: SheetTier, dir: 'add' | 'remove') => {
     setError('')
