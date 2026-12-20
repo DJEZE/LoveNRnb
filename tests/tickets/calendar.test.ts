@@ -76,3 +76,12 @@ test('city pages: a new event in the city lands in date order with the announced
   assert.ok(rows.every((r) => r.city === 'Houston'))
   assert.deepEqual(cityDates([], now, 'Nowhere'), [])
 })
+
+test('night count headline always matches the real number of dates', async () => {
+  const { nightsHeadline } = await import('../../lib/calendar')
+  assert.equal(nightsHeadline(0), '')
+  assert.equal(nightsHeadline(1), 'One Night')
+  assert.equal(nightsHeadline(2), 'Two Nights')
+  assert.equal(nightsHeadline(3), 'Three Nights')
+  assert.equal(nightsHeadline(12), '12 Nights')
+})

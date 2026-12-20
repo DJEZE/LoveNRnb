@@ -4,6 +4,8 @@ import { Navigation } from '@/components/Navigation'
 import { Footer } from '@/components/Footer'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
 import { CityDates } from '@/components/sections/CityDates'
+import { nightsHeadline } from '@/lib/calendar'
+import { loadCityDates } from '@/lib/city-dates'
 
 export const metadata: Metadata = {
   title: 'LoveNRnB Live: Houston, TX — 2027',
@@ -25,7 +27,9 @@ export const metadata: Metadata = {
 // New Houston events show up here within a minute of publishing.
 export const revalidate = 60
 
-export default function HoustonPage() {
+export default async function HoustonPage() {
+  const dates = await loadCityDates('Houston')
+  const nights = nightsHeadline(dates.length)
   return (
     <>
       <Navigation />
@@ -64,7 +68,7 @@ export default function HoustonPage() {
                 className="font-display font-black uppercase text-white leading-none mb-6"
                 style={{ fontSize: 'clamp(3rem, 9vw, 9rem)', letterSpacing: '-0.03em' }}
               >
-                Houston.<br /><span className="text-gold">Live 2027.</span>
+                Houston.<br /><span className="text-gold">{nights || 'Live 2027'}.</span>
               </h1>
               <p className="font-body text-base lg:text-xl text-white/60 max-w-xl leading-relaxed">
                 LoveNRnB Live in Houston, 2027. Every date is listed below.

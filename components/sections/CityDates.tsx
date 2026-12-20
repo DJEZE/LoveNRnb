@@ -1,7 +1,6 @@
 import Link from 'next/link'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
-import { cityDates } from '@/lib/calendar'
-import { listPublicEvents, type PublicEvent } from '@/lib/tickets/catalog'
+import { loadCityDates } from '@/lib/city-dates'
 
 /**
  * Every upcoming date in a city, always in date order. It reads the same live catalog as the calendar, so an
@@ -9,13 +8,7 @@ import { listPublicEvents, type PublicEvent } from '@/lib/tickets/catalog'
  * Hidden when the city has nothing coming up.
  */
 export async function CityDates({ city }: { city: string }) {
-  let events: PublicEvent[] = []
-  try {
-    events = await listPublicEvents()
-  } catch (error) {
-    console.error(JSON.stringify({ level: 'error', msg: 'city_dates_failed', city, error: error instanceof Error ? error.message.slice(0, 160) : 'unknown' }))
-  }
-  const rows = cityDates(events, new Date(), city)
+  const rows = await loadCityDates(city)
   if (rows.length === 0) return null
 
   const buttonClass = 'inline-flex items-center justify-center px-8 font-body text-xs font-bold uppercase tracking-[0.2em] text-white bg-[#CC0000] hover:bg-[#a80000] transition-colors duration-200 md:flex-shrink-0'

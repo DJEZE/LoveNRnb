@@ -156,3 +156,12 @@ export function cityDates(events: PublicEvent[], now: Date, city: string): Calen
     .flatMap((month) => month.rows)
     .filter((row) => row.city.trim().toLowerCase() === wanted)
 }
+
+const NUMBER_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
+
+/** "One Night", "Two Nights", ... always matches how many dates the city really has. Empty for none. */
+export function nightsHeadline(count: number): string {
+  if (!Number.isFinite(count) || count < 1) return ''
+  const word = count <= 10 ? NUMBER_WORDS[count] : String(count)
+  return `${word} ${count === 1 ? 'Night' : 'Nights'}`
+}
