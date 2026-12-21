@@ -117,8 +117,14 @@ export function ScanTab({ eventId, active }: { eventId: string; active: boolean 
           show({ tone: 'good', title: 'VALID', detail: `${res.ticket.name}\n${res.ticket.tier}` })
           void flush()
         } else {
-          const text = res.reason === 'scan_closed' && res.message ? res.message : (REASONS[res.reason] ?? 'Not valid')
-          show({ tone: res.reason === 'checked_in' ? 'used' : 'bad', title: res.reason === 'checked_in' ? 'ALREADY USED' : res.reason === 'wrong_event' ? 'WRONG EVENT' : 'NOT VALID', detail: text })
+          const base = res.message ?? REASONS[res.reason] ?? 'Not valid'
+          const extra = [res.ticketType, res.window ? `Entry window: ${res.window}` : null, res.scanTime ? `Scanned at ${res.scanTime}` : null].filter(Boolean).join('\n')
+          const title = res.reason === 'checked_in' ? 'ALREADY USED'
+            : res.reason === 'wrong_event' ? 'WRONG EVENT'
+              : res.reason === 'entry_expired' ? 'ENTRY WINDOW EXPIRED'
+                : res.reason === 'entry_not_open' ? 'NOT YET OPEN'
+                  : 'NOT VALID'
+          show({ tone: res.reason === 'checked_in' ? 'used' : 'bad', title, detail: extra ? `${base}\n${extra}` : base })
         }
       } catch (e) {
         // A real HTTP answer (401/403) is not "offline". Only network failures and timeouts are.
@@ -129,7 +135,9 @@ export function ScanTab({ eventId, active }: { eventId: string; active: boolean 
         setOffline(true)
         const hash = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, data)
         const d = offlineDecision(hash, byHash.current)
-        if (d.kind === 'invalid') {
+        if (d.kind === 'needs_online') {
+          show({ tone: 'bad', title: 'CONNECTION NEEDED', detail: `${d.ticket.tier} has a timed entry window. Reconnect to check this ticket.` })
+        } else if (d.kind === 'invalid') {
           show({ tone: 'bad', title: 'NOT VALID', detail: 'Not a valid ticket for this event (checked offline)' })
         } else if (d.kind === 'used') {
           show({ tone: 'used', title: 'ALREADY USED', detail: `${d.ticket.name}\n${d.ticket.tier}` })

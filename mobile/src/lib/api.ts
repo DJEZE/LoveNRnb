@@ -199,10 +199,10 @@ export type Guestlist = {
 
 export type StaffRole = 'admin' | 'door_staff' | 'fan'
 export type DoorEvent = { id: string; slug: string; name: string; startsAt: string; city: string | null }
-export type DoorTicket = { id: string; hash: string; name: string; tier: string; orderNumber: string; checkedIn: boolean }
+export type DoorTicket = { id: string; hash: string; name: string; tier: string; orderNumber: string; checkedIn: boolean; restricted?: boolean }
 export type DoorScanResult =
   | { ok: true; ticket: { id: string; name: string; tier: string; orderNumber: string } }
-  | { ok: false; reason: string; message?: string }
+  | { ok: false; reason: string; message?: string; ticketType?: string; window?: string; scanTime?: string }
 export type DoorSyncResult = { ticketId: string; outcome: 'synced' | 'already_checked_in' | 'not_valid' }
 export type DoorPayment = { clientSecret: string; paymentIntentId: string; amountCents: number; faceCents: number; feeCents: number }
 
