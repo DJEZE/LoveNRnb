@@ -23,7 +23,7 @@ function when(event: PublicEvent): { date: string; time: string; place: string }
 export async function UpcomingEvents({
   city,
   excludeDays = [],
-  heading = 'Upcoming Events',
+  heading = 'Upcoming Shows',
 }: {
   /** Only events whose venue is in this city (case-insensitive). Omit for every city. */
   city?: string
