@@ -50,7 +50,8 @@ export function decorateTier(tier: PublicTier): MobileSheetTier {
     description: tier.description,
     currency: tier.currency,
     priceCents: tier.priceCents,
-    allInLabel: formatCents(pack.totalCents, tier.currency),
+    // A $0 ticket just says "Free" (no "$0.00 incl. $0.00 fees").
+    allInLabel: pack.totalCents === 0 ? 'Free' : formatCents(pack.totalCents, tier.currency),
     feeLabel: formatCents(pack.feeCents, tier.currency),
     size,
     canAdd,

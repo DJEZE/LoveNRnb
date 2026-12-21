@@ -31,5 +31,6 @@ export function initialCollapsedGroups(sections: { id: string }[]): Record<strin
 export function groupFromLabel(tiers: readonly FromPriceTier[], currency = 'usd'): string | null {
   const cents = publicFromCents(tiers)
   if (cents === null) return null
+  if (cents === 0) return 'Free'
   return `from ${formatCents(cents, currency)}`
 }
