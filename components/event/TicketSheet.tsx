@@ -122,8 +122,12 @@ function TierCard({
       </div>
       <div className="my-3 border-t border-white/10" />
       <p className="font-body text-sm text-white" data-testid={`all-in-${tier.id}`}>
-        {formatCents(pack.totalCents, tier.currency)}
-        <span className="text-white/45"> incl. {formatCents(pack.feeCents, tier.currency)} fees</span>
+        {pack.totalCents === 0 ? 'Free' : (
+          <>
+            {formatCents(pack.totalCents, tier.currency)}
+            <span className="text-white/45"> incl. {formatCents(pack.feeCents, tier.currency)} fees</span>
+          </>
+        )}
       </p>
       {size > 1 ? (
         <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 font-body text-[11px] text-white/70" data-testid={`pack-${tier.id}`}>

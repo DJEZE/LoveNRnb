@@ -44,6 +44,7 @@ export function unitFromCents(tier: FeeTier): number {
 export function tierFeeLabel(tier: FeeTier): string {
   const quote = tierFeeQuote(tier)
   const currency = tier.currency ?? 'usd'
+  if (quote.totalCents === 0) return 'Free'
   if (quote.feeCents <= 0) return formatCents(quote.totalCents, currency)
   return `${formatCents(quote.totalCents, currency)} incl. ${formatCents(quote.feeCents, currency)} fees`
 }
