@@ -567,7 +567,7 @@ function TierCard({ tier, qty, onStep }: { tier: SheetTier; qty: number; onStep:
       <View style={s.tierDivider} />
       <Text style={s.price}>
         {tier.allInLabel}
-        <Text style={{ color: C.w45, fontWeight: '400' }}> incl. {tier.feeLabel} fees</Text>
+        {tier.allInLabel === 'Free' ? null : <Text style={{ color: C.w45, fontWeight: '400' }}> incl. {tier.feeLabel} fees</Text>}
       </Text>
       {tier.size > 1 ? (
         <View style={s.pack}><Ionicons name="cart-outline" size={12} color={C.w70} /><Text style={s.packText}>{tier.size} pack</Text></View>
