@@ -45,7 +45,7 @@ export async function Experiences() {
             className="font-display font-black uppercase text-white leading-none"
             style={{ fontSize: 'clamp(3rem, 8vw, 8rem)', letterSpacing: '-0.03em' }}
           >
-            Upcoming<br /><span className="text-gold">Events.</span>
+            Upcoming<br /><span className="text-gold">Shows.</span>
           </h2>
         </AnimatedSection>
 
