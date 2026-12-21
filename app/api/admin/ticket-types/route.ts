@@ -5,6 +5,7 @@ import { isTicketKind, optionalText, parseInventoryCap } from '@/lib/admin/ticke
 import { parseBundleSize } from '@/lib/tickets/bundle'
 import { getPrisma } from '@/lib/tickets/db'
 import { parsePerPersonLimit, savePerPersonLimit } from '@/lib/tickets/per-person'
+import { parseTypeScanRule, saveTypeScanRule } from '@/lib/tickets/type-scan-window'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -34,6 +35,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Capacity must be a whole number of at least 1.' }, { status: 400 })
   }
 
+  const scanRule = body.scanRestriction ? parseTypeScanRule(body.scanRestriction) : null
+  if (scanRule && !scanRule.ok) return NextResponse.json({ error: scanRule.error }, { status: 400 })
   const perPerson = parsePerPersonLimit(body.maxPerPerson)
   if (!perPerson.ok) return NextResponse.json({ error: 'Limit per person must be a whole number from 1 to 100, or blank for no limit.' }, { status: 400 })
 
@@ -70,6 +73,9 @@ export async function POST(req: NextRequest) {
   if (perPerson.limit !== null) {
     try { await savePerPersonLimit(getPrisma(), ticketType.id, perPerson.limit) } catch { limitSaved = false }
   }
+  if (scanRule?.ok && scanRule.rule.restricted) {
+    try { await saveTypeScanRule(getPrisma(), ticketType.id, scanRule.rule) } catch { limitSaved = false }
+  }
 
   if (event) {
     revalidatePath(`/e/${event.slug}`)
@@ -78,7 +84,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (!limitSaved) {
-    return NextResponse.json({ ...ticketType, warning: 'The ticket was added, but the per-person limit was not saved. Run the ticket_limits SQL first.' }, { status: 201 })
+    return NextResponse.json({ ...ticketType, warning: 'The ticket was added, but its limits or scan restrictions were not saved. Run the ticket SQL migrations first.' }, { status: 201 })
   }
   return NextResponse.json(ticketType, { status: 201 })
 }

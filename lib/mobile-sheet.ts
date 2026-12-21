@@ -47,7 +47,8 @@ export function decorateTier(tier: PublicTier): MobileSheetTier {
   return {
     id: tier.id,
     name: tier.name,
-    description: tier.description,
+    // The app shows the entry-window note through the description, so it needs no app update.
+    description: [tier.entryNote, tier.description].filter(Boolean).join('\n\n') || null,
     currency: tier.currency,
     priceCents: tier.priceCents,
     // A $0 ticket just says "Free" (no "$0.00 incl. $0.00 fees").

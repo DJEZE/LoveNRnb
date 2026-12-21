@@ -7,6 +7,7 @@ import { parseSpotifyTrackUrl } from '@/lib/spotify'
 import { zonedLocalToUtc } from '@/lib/tickets/zoned-time'
 import { getPrisma } from '@/lib/tickets/db'
 import { loadPerPersonLimits } from '@/lib/tickets/per-person'
+import { loadTypeScanRules } from '@/lib/tickets/type-scan-window'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -31,10 +32,20 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     },
   })
   if (!event) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  const limits = await loadPerPersonLimits(getPrisma(), event.ticketTypes.map((tier) => tier.id))
+  const tierIds = event.ticketTypes.map((tier) => tier.id)
+  const [limits, scanRules] = await Promise.all([loadPerPersonLimits(getPrisma(), tierIds), loadTypeScanRules(getPrisma(), tierIds)])
   return NextResponse.json({
     ...event,
-    ticketTypes: event.ticketTypes.map((tier) => ({ ...tier, maxPerPerson: limits.get(tier.id) ?? null })),
+    ticketTypes: event.ticketTypes.map((tier) => {
+      const rule = scanRules.get(tier.id)
+      return {
+        ...tier,
+        maxPerPerson: limits.get(tier.id) ?? null,
+        scanRestriction: rule
+          ? { enabled: rule.restricted, opensAt: rule.opensAt?.toISOString() ?? null, cutoffAt: rule.cutoffAt?.toISOString() ?? null, overrideAllowed: rule.overrideAllowed, message: rule.message }
+          : null,
+      }
+    }),
   })
 }
 

@@ -4,6 +4,8 @@ import { getPrisma } from '@/lib/tickets/db'
 import { decideEntry, markCheckedIn } from '@/lib/tickets/entry'
 import { loadSigningKeys, signTicketToken } from '@/lib/tickets/qr'
 import { scanWindowStatus } from '@/lib/tickets/scan-window'
+import { typeWindowGate } from '@/lib/tickets/entry-gate'
+import { checkTypeScanWindow, loadTypeScanRules } from '@/lib/tickets/type-scan-window'
 
 export { DOOR_PLACEHOLDER_DOMAIN, doorPlaceholderEmail, isDoorPlaceholderEmail } from './door-email'
 
@@ -38,6 +40,8 @@ export type DoorCacheTicket = {
   tier: string
   orderNumber: string
   checkedIn: boolean
+  /** Ticket type has its own entry window: the phone must not approve it offline. */
+  restricted?: boolean
 }
 
 /**
@@ -55,6 +59,7 @@ export async function doorTicketCache(eventId: string): Promise<{ tickets: DoorC
     take: 20000,
   })
   const keys = loadSigningKeys()
+  const rules = await loadTypeScanRules(getPrisma(), Array.from(new Set(rows.map((row) => row.ticketTypeId))))
   const tickets: DoorCacheTicket[] = []
   for (const row of rows) {
     let token: string
@@ -70,6 +75,7 @@ export async function doorTicketCache(eventId: string): Promise<{ tickets: DoorC
       tier: row.ticketType.name,
       orderNumber: row.order.publicNumber,
       checkedIn: row.status === 'checked_in',
+      ...(rules.has(row.ticketTypeId) ? { restricted: true } : {}),
     })
   }
   return { tickets, generatedAt: new Date().toISOString() }
@@ -77,7 +83,7 @@ export async function doorTicketCache(eventId: string): Promise<{ tickets: DoorC
 
 export type DoorScanResult =
   | { ok: true; ticket: { id: string; name: string; tier: string; orderNumber: string } }
-  | { ok: false; reason: string; message?: string }
+  | { ok: false; reason: string; message?: string; ticketType?: string; window?: string; scanTime?: string; canOverride?: boolean }
 
 /** Online scan: the same signature + state checks as the website scanner, plus a wrong-event check. */
 export async function doorScan(input: {
@@ -86,10 +92,20 @@ export async function doorScan(input: {
   staffEmail: string | null
   canOverride: boolean
   override?: boolean
+  reason?: string
 }): Promise<DoorScanResult> {
   const decision = await decideEntry(input.token)
   if (!decision.ok) return { ok: false, reason: decision.reason }
   if (decision.eventId !== input.eventId) return { ok: false, reason: 'wrong_event' }
+
+  const gate = await typeWindowGate({
+    ticketId: decision.ticketId,
+    scannedBy: input.staffEmail,
+    isAdmin: input.canOverride,
+    override: input.override === true,
+    reason: input.reason,
+  })
+  if (!gate.ok) return { ...gate }
 
   const prisma = getPrisma()
   const event = await prisma.event.findUnique({
@@ -110,6 +126,7 @@ export async function doorScan(input: {
     checkedInBy: input.staffEmail,
   })
   if (!claimed) return { ok: false, reason: 'checked_in' }
+  await gate.afterCheckIn()
   if (!window.open && override && input.staffEmail) {
     await prisma.scanOverride.create({
       data: { ticketId: decision.ticketId, eventId: decision.eventId, adminEmail: input.staffEmail },
@@ -130,7 +147,7 @@ export async function doorScan(input: {
   }
 }
 
-export type SyncOutcome = 'synced' | 'already_checked_in' | 'not_valid'
+export type SyncOutcome = 'synced' | 'already_checked_in' | 'not_valid' | 'entry_window_closed'
 
 /** Replays check-ins that were scanned offline. Same one-winner update as a live scan. */
 export async function syncOfflineScans(input: {
@@ -140,7 +157,22 @@ export async function syncOfflineScans(input: {
 }): Promise<{ ticketId: string; outcome: SyncOutcome }[]> {
   const prisma = getPrisma()
   const out: { ticketId: string; outcome: SyncOutcome }[] = []
+  const now = new Date()
+  const ids = input.scans.slice(0, 500).map((s) => s.ticketId)
+  const types = await prisma.ticket.findMany({
+    where: { id: { in: ids }, eventId: input.eventId },
+    select: { id: true, ticketTypeId: true, event: { select: { venue: { select: { timezone: true } } } } },
+  })
+  const typeOf = new Map(types.map((t) => [t.id, t]))
+  const rules = await loadTypeScanRules(prisma, Array.from(new Set(types.map((t) => t.ticketTypeId))))
   for (const scan of input.scans.slice(0, 500)) {
+    // A ticket type with its own entry window is judged by the server's clock, never the phone's.
+    const typed = typeOf.get(scan.ticketId)
+    const rule = typed ? rules.get(typed.ticketTypeId) ?? null : null
+    if (typed && rule && !checkTypeScanWindow(rule, now, typed.event.venue?.timezone || 'America/Chicago').ok) {
+      out.push({ ticketId: scan.ticketId, outcome: 'entry_window_closed' })
+      continue
+    }
     const updated = await prisma.ticket.updateMany({
       where: { id: scan.ticketId, eventId: input.eventId, status: 'issued' },
       data: {

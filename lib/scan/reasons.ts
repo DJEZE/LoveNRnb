@@ -10,6 +10,9 @@ const LABELS: Record<string, string> = {
   transferred: 'Ticket transferred',
   checked_in: 'Already checked in',
   scan_closed: 'Scanning closed',
+  entry_expired: 'Entry window expired',
+  entry_not_open: 'Entry window not yet open',
+  override_reason_required: 'Enter a reason to override',
 }
 
 export function scanReasonLabel(reason: string, httpStatus?: number): string {

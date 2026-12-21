@@ -1,3 +1,4 @@
+import { entryLabels, withEntryLabel } from './type-scan-window'
 import { ConfigError, siteOrigin } from './config'
 import { getPrisma } from './db'
 import { emailsMatch } from './access-code'
@@ -30,7 +31,7 @@ export async function listOwnedTickets(email: string, now = new Date()): Promise
       status: { in: ['issued', 'checked_in'] },
     },
     include: {
-      event: { select: { name: true, startsAt: true } },
+      event: { select: { name: true, startsAt: true, venue: { select: { timezone: true } } } },
       order: { select: { publicNumber: true } },
       ticketType: { select: { name: true, admits: true } },
     },
@@ -63,6 +64,8 @@ export async function listOwnedTickets(email: string, now = new Date()): Promise
   }
   const appleEnabled = applePassConfigured()
   const origin = siteOrigin()
+  // "Valid until 10:30 PM" on ticket types with their own entry window.
+  const labels = await entryLabels(prisma, tickets.map((ticket) => ({ ticketTypeId: ticket.ticketTypeId, timeZone: ticket.event.venue?.timezone })))
   return tickets.map((ticket) => {
     const signedToken = sign(ticket.id, ticket.eventId, ticket.tokenVersion)
     const applePassUrl = signedToken && appleEnabled && ticket.status === 'issued'
@@ -73,7 +76,7 @@ export async function listOwnedTickets(email: string, now = new Date()): Promise
       orderPublicNumber: ticket.order.publicNumber,
       eventName: ticket.event.name,
       eventDate: ticket.event.startsAt?.toISOString() ?? null,
-      ticketTypeName: ticket.ticketType.name,
+      ticketTypeName: withEntryLabel(ticket.ticketType.name, labels.get(ticket.ticketTypeId)),
       admits: ticket.ticketType.admits,
       checkedIn: ticket.status === 'checked_in',
       signedToken,

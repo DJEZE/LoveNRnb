@@ -8,7 +8,7 @@ import { formatWallTime } from '@/lib/tickets/zoned-time'
 
 type ScanResult =
   | { ok: true; name: string; publicNumber: string; tierName: string }
-  | { ok: false; reason: string; message?: string }
+  | { ok: false; reason: string; message?: string; ticketType?: string; window?: string; scanTime?: string; canOverride?: boolean }
   | null
 
 type CameraState = 'starting' | 'live' | 'need-gesture' | 'denied' | 'insecure' | 'missing' | 'failed'
@@ -63,7 +63,7 @@ export function DoorScanner({
     timerRef.current = null
   }, [])
 
-  const submitToken = useCallback(async (token: string, override = false) => {
+  const submitToken = useCallback(async (token: string, override = false, reason?: string) => {
     const trimmed = token.trim()
     if (!trimmed || cooldownRef.current) return
     lastToken.current = trimmed
@@ -74,7 +74,7 @@ export function DoorScanner({
       const res = await fetch('/api/tickets/scan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: trimmed, override }),
+        body: JSON.stringify({ token: trimmed, override, ...(reason ? { reason } : {}) }),
       })
       if (res.status === 401) {
         setResult({ ok: false, reason: 'unauthorized' })
@@ -84,12 +84,24 @@ export function DoorScanner({
         ok?: boolean
         reason?: string
         message?: string
+        ticketType?: string
+        window?: string
+        scanTime?: string
+        canOverride?: boolean
         ticket?: { name: string; publicNumber: string; tierName: string }
       }
       if (data.ok && data.ticket) setResult({ ok: true, ...data.ticket })
       else {
-        if (data.reason === 'scan_closed') holdCooldown = false
-        setResult({ ok: false, reason: data.reason ?? 'unknown', message: data.message })
+        if (data.reason === 'scan_closed' || data.canOverride) holdCooldown = false
+        setResult({
+          ok: false,
+          reason: data.reason ?? 'unknown',
+          message: data.message,
+          ticketType: data.ticketType,
+          window: data.window,
+          scanTime: data.scanTime,
+          canOverride: data.canOverride,
+        })
       }
     } catch {
       setResult({ ok: false, reason: 'Network error' })
@@ -296,11 +308,37 @@ export function DoorScanner({
             onClick={(event) => event.stopPropagation()}
           >
             <p className={`text-2xl font-bold ${result.ok ? 'text-green-300' : 'text-red-300'}`}>
-              {result.ok ? 'Admitted' : 'Denied'}
+              {result.ok
+                ? 'Valid Ticket — Entry Approved'
+                : result.reason === 'entry_expired' ? 'Entry Window Expired'
+                  : result.reason === 'entry_not_open' ? 'Entry Window Not Yet Open'
+                    : result.reason === 'checked_in' ? 'Ticket Already Used'
+                      : result.reason === 'scan_closed' ? 'Scanning Closed'
+                        : result.reason === 'unauthorized' ? 'Sign In Again'
+                          : 'Invalid Ticket'}
             </p>
             <p className="mt-1 text-sm text-zinc-300">
               {result.ok ? result.tierName : (result.message || scanReasonLabel(result.reason))}
             </p>
+            {!result.ok && result.ticketType ? (
+              <div className="mt-3 space-y-0.5 text-xs text-zinc-400">
+                <p>Ticket type: <span className="text-zinc-200">{result.ticketType}</span></p>
+                {result.window ? <p>Entry window: <span className="text-zinc-200">{result.window}</span></p> : null}
+                {result.scanTime ? <p>Scanned at: <span className="text-zinc-200">{result.scanTime}</span></p> : null}
+              </div>
+            ) : null}
+            {!result.ok && result.canOverride && allowOverride ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const reason = window.prompt('Reason for letting this ticket in (saved with your name):')?.trim()
+                  if (reason) void submitToken(lastToken.current, true, reason)
+                }}
+                className="mt-4 h-12 w-full bg-white text-sm font-semibold text-black"
+              >
+                Admin override: let in
+              </button>
+            ) : null}
             {!result.ok && result.reason === 'scan_closed' && allowOverride ? (
               <button
                 type="button"

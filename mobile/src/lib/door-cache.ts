@@ -30,9 +30,11 @@ export async function saveQueue(eventId: string, queue: QueuedScan[]) {
 export function offlineDecision(
   hash: string,
   byHash: Map<string, DoorTicket>,
-): { kind: 'invalid' } | { kind: 'used'; ticket: DoorTicket } | { kind: 'valid'; ticket: DoorTicket } {
+): { kind: 'invalid' } | { kind: 'used'; ticket: DoorTicket } | { kind: 'valid'; ticket: DoorTicket } | { kind: 'needs_online'; ticket: DoorTicket } {
   const ticket = byHash.get(hash)
   if (!ticket) return { kind: 'invalid' }
   if (ticket.checkedIn) return { kind: 'used', ticket }
+  // A ticket with its own entry window is only checked by the server's clock, never approved offline.
+  if (ticket.restricted) return { kind: 'needs_online', ticket }
   return { kind: 'valid', ticket }
 }

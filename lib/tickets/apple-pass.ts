@@ -1,5 +1,6 @@
 import { PKPass } from 'passkit-generator'
 import { getPrisma } from './db'
+import { entryLabelsForTickets, withEntryLabel } from './type-scan-window'
 import { loadSigningKeys, signTicketToken } from './qr'
 import { SAMPLE_BANNER } from './config'
 
@@ -179,6 +180,7 @@ export async function generateApplePass(
   const timeLabel = formatPassTime(order.event.startsAt, tz)
   const doorsLabel = formatPassTime(order.event.doorsAt, tz)
   const venue = order.event.venue
+  const entry = (await entryLabelsForTickets(getPrisma(), [ticket.id], tz)).get(ticket.id)
 
   const passJson = {
     formatVersion: 1,
@@ -206,9 +208,10 @@ export async function generateApplePass(
       auxiliaryFields: [
         { key: 'doors', label: 'DOORS', value: doorsLabel },
         { key: 'venue', label: 'VENUE', value: venue.name },
-        { key: 'type', label: 'TICKET', value: ticket.ticketType.name },
+        { key: 'type', label: 'TICKET', value: withEntryLabel(ticket.ticketType.name, entry) },
       ],
       backFields: [
+        ...(entry ? [{ key: 'entry', label: 'Entry Window', value: `${entry}. You must arrive and have your ticket scanned by then. Admission is not guaranteed after the cutoff; a new ticket may be required.` }] : []),
         { key: 'holder', label: 'Ticket Holder', value: ticket.ownerName },
         { key: 'age', label: 'Age Policy', value: order.event.agePolicy },
         { key: 'address', label: 'Address', value: `${venue.address}, ${venue.city}, ${venue.state} ${venue.postalCode}` },

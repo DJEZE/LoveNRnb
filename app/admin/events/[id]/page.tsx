@@ -18,6 +18,7 @@ import { SpotifyTrackField } from '@/components/admin/SpotifyTrackField'
 import { parseSpotifyTrackUrl } from '@/lib/spotify'
 import { publicEventUrl } from '@/lib/tickets/public-url'
 import { PromoCodesPanel } from '@/components/admin/PromoCodesPanel'
+import { ScanRestrictionFields, emptyScanDraft, scanDraftFrom, scanDraftPayload, type ScanRestrictionSaved } from '@/components/admin/ScanRestrictionFields'
 
 type Tier = {
   id: string
@@ -36,6 +37,7 @@ type Tier = {
   minPerOrder?: number
   maxPerOrder?: number
   maxPerPerson?: number | null
+  scanRestriction?: ScanRestrictionSaved
 }
 
 type TicketGroupRow = {
@@ -68,7 +70,10 @@ type Analytics = {
   refundedCents: number
   checkIns: number
   remainingCapacity: number
-  byTier: { id: string; name: string; sold: number; capacity: number; remaining: number; checkedIn: number }[]
+  byTier: {
+    id: string; name: string; sold: number; capacity: number; remaining: number; checkedIn: number
+    issued?: number; unredeemed?: number; expiredUnused?: number; expiredAttempts?: number; notOpenAttempts?: number; overrides?: number; restricted?: boolean
+  }[]
   sales?: {
     door: { orders: number; tickets: number; revenueCents: number }
     online: { orders: number; tickets: number; revenueCents: number }
@@ -207,6 +212,7 @@ function AdminEventScreen() {
           eventId={id}
           tiers={event.ticketTypes}
           groups={event.ticketGroups ?? []}
+          timeZone={event.venue?.timezone ?? 'America/Chicago'}
           onReload={async () => {
             const data = await fetch(`/api/admin/events/${id}`).then((r) => r.json()) as Event
             setEvent(data)
@@ -781,6 +787,60 @@ function TierLimitsEditor({ tier, onSaved }: { tier: Tier; onSaved: () => Promis
   )
 }
 
+function TierScanEditor({ tier, timeZone, onSaved }: { tier: Tier; timeZone: string; onSaved: () => Promise<void> }) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(() => scanDraftFrom(tier.scanRestriction, timeZone))
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const saved = tier.scanRestriction
+  const summary = saved?.enabled && saved.cutoffAt
+    ? `Entry ${saved.opensAt ? `from ${new Date(saved.opensAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone })} ` : ''}until ${new Date(saved.cutoffAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone })}${saved.overrideAllowed ? ' · admin override on' : ''}`
+    : 'No entry time limit'
+
+  if (!editing) {
+    return (
+      <div className="mt-1 text-[11px] text-zinc-500">
+        <button type="button" onClick={() => { setDraft(scanDraftFrom(tier.scanRestriction, timeZone)); setError(null); setEditing(true) }} className="underline decoration-dotted underline-offset-2 hover:text-white">
+          {summary} · Edit scan restrictions
+        </button>
+      </div>
+    )
+  }
+
+  async function save() {
+    const payload = scanDraftPayload(draft, timeZone)
+    if (!payload.ok) { setError(payload.error); return }
+    setSaving(true)
+    setError(null)
+    try {
+      const res = await fetch(`/api/admin/ticket-types/${tier.id}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ scanRestriction: payload.value }),
+      })
+      const body = await res.json().catch(() => ({})) as { error?: string }
+      if (!res.ok) { setError(body.error ?? 'Could not save'); return }
+      await onSaved()
+      setEditing(false)
+    } catch {
+      setError('Could not save')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="mt-2 space-y-2">
+      <ScanRestrictionFields draft={draft} onChange={setDraft} timeZone={timeZone} />
+      {error && <p className="text-red-400 text-xs">{error}</p>}
+      <div className="flex gap-3">
+        <button type="button" onClick={() => void save()} disabled={saving} className="text-xs text-green-400 hover:text-green-300 disabled:opacity-40">{saving ? 'Saving…' : 'Save'}</button>
+        <button type="button" onClick={() => setEditing(false)} disabled={saving} className="text-xs text-zinc-500 hover:text-white disabled:opacity-40">Cancel</button>
+      </div>
+    </div>
+  )
+}
+
 function TierCapEditor({
   tier,
   onSaved,
@@ -924,14 +984,17 @@ function TicketsTab({
   eventId,
   tiers,
   groups,
+  timeZone,
   onReload,
 }: {
   eventId: string
   tiers: Tier[]
   groups: TicketGroupRow[]
+  timeZone: string
   onReload: () => Promise<void>
 }) {
   const [showNew, setShowNew] = useState(false)
+  const [scanDraft, setScanDraft] = useState(emptyScanDraft())
   const [groupName, setGroupName] = useState('')
   const [form, setForm] = useState({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', maxPerPerson: '', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND, groupId: '', isTable: false })
   const [pending, setPending] = useState(false)
@@ -957,6 +1020,8 @@ function TicketsTab({
       setPending(false)
       return
     }
+    const scan = scanDraftPayload(scanDraft, timeZone)
+    if (!scan.ok) { setError(scan.error); setPending(false); return }
     const res = await fetch('/api/admin/ticket-types', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -970,6 +1035,7 @@ function TicketsTab({
         minPerOrder: Number(form.minPerOrder),
         maxPerOrder: Number(form.maxPerOrder),
         maxPerPerson: form.maxPerPerson.trim() === '' ? null : Number(form.maxPerPerson),
+        scanRestriction: scan.value,
         kind: form.kind,
         visibility: form.visibility,
         description: optionalText(form.description),
@@ -980,6 +1046,7 @@ function TicketsTab({
     const body = await res.json().catch(() => ({})) as Tier & { error?: string }
     if (!res.ok) { setError(body.error ?? 'Failed'); setPending(false); return }
     setShowNew(false)
+    setScanDraft(emptyScanDraft())
     setForm({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', maxPerPerson: '', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND, groupId: form.groupId, isTable: false })
     setPending(false)
     await onReload()
@@ -1234,6 +1301,7 @@ function TicketsTab({
           </label>
           <Field label="Description (optional)" value={form.description} onChange={(v) => setForm({ ...form, description: v })} />
           <Field label="Limit per person (optional): 1 = one ticket per email/account, ever" value={form.maxPerPerson} onChange={(v) => setForm({ ...form, maxPerPerson: v })} type="number" />
+          <ScanRestrictionFields draft={scanDraft} onChange={setScanDraft} timeZone={timeZone} />
           {error && <p className="text-red-400 text-xs">{error}</p>}
           <div className="flex gap-2">
             <button type="submit" disabled={pending} className="bg-[#CC0000] text-white px-4 py-2 text-xs uppercase tracking-wider disabled:opacity-40">
@@ -1305,6 +1373,7 @@ function TicketsTab({
                     </select>
                   </div>
                   <TierLimitsEditor tier={tier} onSaved={onReload} />
+                  <TierScanEditor tier={tier} timeZone={timeZone} onSaved={onReload} />
                 </td>
                 <td className="py-2.5 pr-6 text-zinc-400 text-xs">
                   {tier.visibility === 'hidden' ? <span className="text-amber-400">hidden</span> : tier.visibility}
@@ -1395,7 +1464,12 @@ function AnalyticsTab({ analytics }: { analytics: Analytics | null }) {
             <th className="pb-2 pr-6 text-left">Tier</th>
             <th className="pb-2 pr-6 text-right">Sold</th>
             <th className="pb-2 pr-6 text-right">Remaining</th>
-            <th className="pb-2 text-right">Check-ins</th>
+            <th className="pb-2 pr-6 text-right">Issued</th>
+            <th className="pb-2 pr-6 text-right">Check-ins</th>
+            <th className="pb-2 pr-6 text-right">Unredeemed</th>
+            <th className="pb-2 pr-6 text-right">Expired unused</th>
+            <th className="pb-2 pr-6 text-right">Expired scans</th>
+            <th className="pb-2 text-right">Overrides</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-zinc-800">
@@ -1404,7 +1478,12 @@ function AnalyticsTab({ analytics }: { analytics: Analytics | null }) {
               <td className="py-2.5 pr-6 text-white">{tier.name}</td>
               <td className="py-2.5 pr-6 text-right text-zinc-300">{tier.sold}</td>
               <td className="py-2.5 pr-6 text-right text-zinc-400">{tier.remaining}</td>
-              <td className="py-2.5 text-right text-zinc-400">{tier.checkedIn}</td>
+              <td className="py-2.5 pr-6 text-right text-zinc-400">{tier.issued ?? '—'}</td>
+              <td className="py-2.5 pr-6 text-right text-zinc-400">{tier.checkedIn}</td>
+              <td className="py-2.5 pr-6 text-right text-zinc-400">{tier.unredeemed ?? '—'}</td>
+              <td className="py-2.5 pr-6 text-right text-zinc-400">{tier.restricted ? tier.expiredUnused ?? 0 : '—'}</td>
+              <td className="py-2.5 pr-6 text-right text-zinc-400">{tier.restricted ? (tier.expiredAttempts ?? 0) + (tier.notOpenAttempts ?? 0) : '—'}</td>
+              <td className="py-2.5 text-right text-zinc-400">{tier.restricted ? tier.overrides ?? 0 : '—'}</td>
             </tr>
           ))}
         </tbody>
