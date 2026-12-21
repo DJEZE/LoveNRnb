@@ -5,6 +5,7 @@ import { isTicketKind, optionalText, parseInventoryCap } from '@/lib/admin/ticke
 import { parseBundleSize } from '@/lib/tickets/bundle'
 import { getPrisma } from '@/lib/tickets/db'
 import { parsePerPersonLimit, savePerPersonLimit } from '@/lib/tickets/per-person'
+import { parseTypeScanRule, saveTypeScanRule, type TypeScanRule } from '@/lib/tickets/type-scan-window'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -23,6 +24,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const updateData: Record<string, unknown> = {}
   let perPersonLimit: number | null | undefined
+  let scanRule: TypeScanRule | undefined
+  if ('scanRestriction' in body) {
+    const parsed = parseTypeScanRule(body.scanRestriction)
+    if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
+    scanRule = parsed.rule
+  }
   if ('maxPerPerson' in body) {
     const parsed = parsePerPersonLimit(body.maxPerPerson)
     if (!parsed.ok) return NextResponse.json({ error: 'Limit per person must be a whole number from 1 to 100, or blank for no limit.' }, { status: 400 })
@@ -72,6 +79,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     data: updateData as never,
     include: { event: { select: { slug: true } } },
   })
+  if (scanRule) {
+    try {
+      await saveTypeScanRule(getPrisma(), id, scanRule)
+    } catch {
+      return NextResponse.json({ error: 'Could not save the scan restrictions. Run the ticket_scan_restrictions SQL in Neon first.' }, { status: 500 })
+    }
+  }
   if (perPersonLimit !== undefined) {
     try {
       await savePerPersonLimit(getPrisma(), id, perPersonLimit)

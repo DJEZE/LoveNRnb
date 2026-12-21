@@ -1,3 +1,4 @@
+import { entryLabels, withEntryLabel } from './type-scan-window'
 import QRCode from 'qrcode'
 import { orderVisibleTo, type AccountViewer } from '@/lib/accounts/access'
 import { getPrisma } from './db'
@@ -261,6 +262,7 @@ export async function loadReturnTickets(orderId: string): Promise<ReturnOrderVie
   }
 
   const tickets: ReturnTicketView[] = []
+  const labels = await entryLabels(getPrisma(), order.tickets.map((ticket) => ({ ticketTypeId: ticket.ticketTypeId, timeZone: order.event.venue.timezone })))
   for (const ticket of order.tickets) {
     let qrSvg: string | null = null
     if (keys && ticket.status === 'issued') {
@@ -295,7 +297,7 @@ export async function loadReturnTickets(orderId: string): Promise<ReturnOrderVie
       dateLabel,
       venueName: order.event.venue.name,
       holderName: ticket.ownerName,
-      ticketTypeName: ticket.ticketType.name,
+      ticketTypeName: withEntryLabel(ticket.ticketType.name, labels.get(ticket.ticketTypeId)),
       orderNumber: order.publicNumber,
       qrSvg,
       walletUrl,

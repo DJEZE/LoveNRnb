@@ -12,6 +12,7 @@ import { eventHidesAddress } from './event-display'
 import { loadSigningKeys, signTicketToken } from './qr'
 import { ticketQrPng, ticketQrUrl } from './qr-image'
 import { googleWalletSaveUrl, type WalletOrder } from './wallet'
+import { entryLabelsForTickets, withEntryLabel } from './type-scan-window'
 import { applePassConfigured, buildApplePassToken } from './apple-pass'
 
 export type OutboundEmail = {
@@ -101,6 +102,7 @@ async function renderTickets(order: LoadedOrder): Promise<OutboundEmail> {
   const attachments: OutboundEmail['attachments'] = []
   const issued = order.tickets.filter((ticket) => ticket.status === 'issued')
   const cards = []
+  const labels = await entryLabelsForTickets(getPrisma(), issued.map((ticket) => ticket.id), order.event.venue?.timezone)
 
   for (let index = 0; index < issued.length; index += 1) {
     const ticket = issued[index]
@@ -113,7 +115,7 @@ async function renderTickets(order: LoadedOrder): Promise<OutboundEmail> {
     const filename = `ticket-${index + 1}.png`
     attachments.push({ name: filename, content: await ticketQrPng(token) })
     cards.push({
-      ticketTypeName: ticket.ticketType.name,
+      ticketTypeName: withEntryLabel(ticket.ticketType.name, labels.get(ticket.id)),
       holderName: ticket.ownerName,
       passUrl: `${origin}/pass/${encodeURIComponent(token)}`,
       qrSrc: ticketQrUrl(origin, token),

@@ -12,6 +12,7 @@ import { TicketPassCard } from '@/components/tickets/TicketPassCard'
 import { googleWalletSaveUrl } from '@/lib/tickets/wallet'
 import { applePassConfigured, buildApplePassToken } from '@/lib/tickets/apple-pass'
 import { siteOrigin } from '@/lib/tickets/config'
+import { entryLabelsForTickets, withEntryLabel } from '@/lib/tickets/type-scan-window'
 
 export const dynamic = 'force-dynamic'
 
@@ -54,6 +55,7 @@ export default async function PassPage({ params }: { params: Promise<{ token: st
       ? `${siteOrigin()}/api/tickets/apple-pass/${encodeURIComponent(appleToken)}`
       : null
 
+    const entry = (await entryLabelsForTickets(getPrisma(), [ticket.id], ticket.event.venue?.timezone)).get(ticket.id)
     const dateLabel = formatChicagoDate(new Date(ticket.event.startsAt), {
       weekday: 'short', month: 'short', day: 'numeric', year: 'numeric',
     })
@@ -69,7 +71,7 @@ export default async function PassPage({ params }: { params: Promise<{ token: st
               dateLabel={dateLabel}
               venueName={ticket.event.venue.name}
               holderName={ticket.ownerName}
-              ticketTypeName={ticket.ticketType.name}
+              ticketTypeName={withEntryLabel(ticket.ticketType.name, entry)}
               orderNumber={ticket.order.publicNumber}
               qrSvg={svg}
               walletUrl={wallet}

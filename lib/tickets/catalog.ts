@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import { unstable_cache } from 'next/cache'
 import { withPhotoOverrides } from './event-photo-overrides'
 import { loadPerPersonLimits } from './per-person'
+import { customerValidLabel, customerValidNote, loadTypeScanRules, type TypeScanRule } from './type-scan-window'
 import { formatWhen } from './money'
 import { EVENT_TIME_ZONE } from './zoned-time'
 import { publicVisible } from './visibility'
@@ -38,6 +39,10 @@ export type PublicTier = {
   requiresAccessCode: boolean
   groupId: string | null
   sortOrder: number
+  /** Customer note when this ticket type has its own entry window: "Valid until 10:30 PM. You must arrive..." */
+  entryNote?: string | null
+  /** Short form: "Valid until 10:30 PM". */
+  entryLabel?: string | null
 }
 
 export type PublicTicketGroup = {
@@ -291,6 +296,17 @@ function publicGroups(
     .filter((group) => group.tiers.length > 0)
 }
 
+/** Adds the entry-window note to each ticket type that has one, in the venue's time zone. */
+function withEntryNotes(event: PublicEvent, rules: Map<string, TypeScanRule>): PublicEvent {
+  if (rules.size === 0) return event
+  const zone = event.venue.timezone || 'America/Chicago'
+  const add = (tier: PublicTier): PublicTier => {
+    const rule = rules.get(tier.id)
+    return rule ? { ...tier, entryNote: customerValidNote(rule, zone) || null, entryLabel: customerValidLabel(rule, zone) || null } : tier
+  }
+  return { ...event, tiers: event.tiers.map(add), groups: event.groups.map((group) => ({ ...group, tiers: group.tiers.map(add) })) }
+}
+
 /** A "limit per person" also caps how many one order can pick, so the sheet never offers more than they may buy. */
 function withPersonCap<E extends { ticketTypes: { id: string; maxPerOrder: number }[] }>(event: E, limits: Map<string, number>): E {
   if (limits.size === 0) return event
@@ -319,8 +335,9 @@ async function _listPublicEvents(now: Date): Promise<PublicEvent[]> {
     Promise.all(events.map((event) => sweepEvent(event.id))),
   ])
   const heldByTier = new Map(holds.map((row) => [row.ticketTypeId, row._sum.admissions ?? 0]))
-  const limits = await loadPerPersonLimits(prisma, events.flatMap((event) => event.ticketTypes.map((tier) => tier.id)))
-  return events.map((event) => toPublicEvent(withPersonCap(event, limits), heldByTier, now))
+  const allTierIds = events.flatMap((event) => event.ticketTypes.map((tier) => tier.id))
+  const [limits, rules] = await Promise.all([loadPerPersonLimits(prisma, allTierIds), loadTypeScanRules(prisma, allTierIds)])
+  return events.map((event) => withEntryNotes(toPublicEvent(withPersonCap(event, limits), heldByTier, now), rules))
 }
 
 const _listPublicEventsCached = unstable_cache(
@@ -354,8 +371,9 @@ async function loadEventBySlug(
     sweepEvent(event.id),
   ])
   const heldByTier = new Map(holds.map((row) => [row.ticketTypeId, row._sum.admissions ?? 0]))
-  const limits = await loadPerPersonLimits(prisma, event.ticketTypes.map((tier) => tier.id))
-  return toPublicEvent(withPersonCap(event, limits), heldByTier, now)
+  const tierIds = event.ticketTypes.map((tier) => tier.id)
+  const [limits, rules] = await Promise.all([loadPerPersonLimits(prisma, tierIds), loadTypeScanRules(prisma, tierIds)])
+  return withEntryNotes(toPublicEvent(withPersonCap(event, limits), heldByTier, now), rules)
 }
 
 const _getPublicEventBySlugCached = unstable_cache(

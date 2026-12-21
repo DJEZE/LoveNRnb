@@ -135,6 +135,7 @@ function TierCard({
           {size} pack
         </p>
       ) : null}
+      {tier.entryNote ? <p className="mt-2 font-body text-xs text-gold" data-testid={`entry-${tier.id}`}>{tier.entryNote}</p> : null}
       {tier.description ? <p className="mt-2 font-body text-xs text-white/45">{tier.description}</p> : null}
       {!tier.onSale && tier.reason ? <p className="mt-2 font-body text-xs text-white/40">{tier.reason}</p> : null}
     </div>
@@ -923,6 +924,15 @@ export function TicketSheet({
                       <span>Service fee (incl. sales tax)</span>
                       <span className="tabular-nums">{due ? formatCents(due.feeCents, quote?.currency ?? currency) : '—'}</span>
                     </div>
+                    {/* Entry windows for the tickets in this order (e.g. "Valid until 10:30 PM"). */}
+                    {lines.map((line) => {
+                      const tier = tiers.find((item) => item.id === line.ticketTypeId)
+                      return tier?.entryNote ? (
+                        <p key={`entry-${line.ticketTypeId}`} className="mt-2 font-body text-xs text-gold">
+                          {tier.name}: {tier.entryNote}
+                        </p>
+                      ) : null
+                    })}
                   </div>
 
                   <BuyerFields
