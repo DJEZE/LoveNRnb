@@ -188,7 +188,7 @@ export default function RecapsPage() {
                 href="/events"
                 className="inline-flex items-center justify-center h-12 px-10 font-body text-xs font-semibold uppercase tracking-[0.15em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
               >
-                See Upcoming Events
+                See Upcoming Shows
               </a>
             </AnimatedSection>
           </div>

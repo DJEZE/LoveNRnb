@@ -80,7 +80,7 @@ export default async function OffTheWallPage() {
                   href="/offthewall/events"
                   className="inline-flex items-center justify-center h-12 px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-otw hover:bg-otw-light transition-colors duration-200"
                 >
-                  Upcoming Events
+                  Upcoming Shows
                 </a>
                 <a
                   href="https://laylo.com/lovenrnb_/X16P9f"
