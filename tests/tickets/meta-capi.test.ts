@@ -139,7 +139,7 @@ test('/buy/success: one browser Purchase, matching eventID, no secrets, once per
   assert.ok(purchase)
   assert.equal(purchase!.eventId, purchaseEventId(PI))
   assert.deepEqual(purchase!.params, {
-    content_name: 'Valentines', content_ids: ['e1'], content_type: 'product', currency: 'USD', value: 23.49, num_items: 2,
+    content_name: 'Valentines', content_ids: ['e1'], content_type: 'product', contents: [{ id: 'e1', quantity: 2 }], currency: 'USD', value: 23.49, num_items: 2,
   })
   assert.ok(!JSON.stringify(purchase).includes('secret'))
   // once only, even on refresh or after the checkout page already sent it

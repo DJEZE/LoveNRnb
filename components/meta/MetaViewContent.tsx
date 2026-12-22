@@ -21,6 +21,7 @@ export function MetaViewContent({
     trackViewContent({
       content_name: eventName,
       content_ids: [eventId],
+      contents: [{ id: eventId, quantity: 1 }],
       content_type: 'product',
       currency: 'USD',
       ...(valueCents != null ? { value: centsToDollars(valueCents) } : {}),
