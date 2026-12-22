@@ -45,6 +45,8 @@ export async function sendOrderPurchaseOnce(
 ): Promise<'sent' | 'skipped' | 'duplicate' | 'failed'> {
   const paymentIntentId = session.payment_intent?.trim() ?? ''
   if (!paymentIntentId) return 'skipped'
+  // Door sales (Tap to Pay at the venue) are not website conversions, so they are not sent to Meta as such.
+  if (session.metadata.source === 'door' || session.metadata.channel === 'door') return 'skipped'
   if (!process.env.META_CONVERSIONS_API_ACCESS_TOKEN?.trim() || !pixelId()) return 'skipped'
   const send = deps.send ?? sendCapiPurchase
   try {
