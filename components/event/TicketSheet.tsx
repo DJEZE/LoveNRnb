@@ -12,6 +12,7 @@ import { blockedEmailTldMessage, suggestEmail } from '@/lib/tickets/email-typo'
 import { feeUnitsPerPurchase, ticketsInBundle } from '@/lib/tickets/bundle'
 import { groupFromLabel, initialCollapsedGroups, publicSheetSections } from '@/lib/tickets/sheet-groups'
 import { purchaseAdmissions } from '@/lib/meta/admissions'
+import { addToCartFigures } from '@/lib/meta/cart'
 import { continueBlockReason, quoteMatchesIssuedTickets, selectionIsFree, selectionLines, selectionTotals, stepBundleTickets, ticketButtonLabel } from '@/lib/tickets/sheet-quantity'
 import { GenderField } from '@/components/tickets/GenderField'
 import { MarketingConsentNotice } from '@/components/legal/MarketingConsentNotice'
@@ -481,14 +482,15 @@ export function TicketSheet({
     setPromoError(null)
     if (qty > 0 && prev === 0 && eventId && eventName) {
       const tier = tiers.find((t) => t.id === id)
+      const figures = tier ? addToCartFigures(tier, qty) : { valueCents: 0, admissions: qty }
       trackAddToCart({
         content_name: eventName,
         content_ids: [eventId],
         content_type: 'product',
-        contents: [{ id: eventId, quantity: qty }],
+        contents: [{ id: eventId, quantity: figures.admissions }],
         currency: 'USD',
-        value: tier ? (tier.priceCents / 100) * qty : 0,
-        num_items: qty,
+        value: centsToDollars(figures.valueCents),
+        num_items: figures.admissions,
       }, `add_to_cart_${eventId}_${Date.now()}`)
     }
   }
