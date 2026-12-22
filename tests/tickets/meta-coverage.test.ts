@@ -53,3 +53,25 @@ test('Laylo click Lead: same event id in browser and server, no personal data, n
   }
   assert.equal(isLeadEventId('purchase_pi_123'), false)
 })
+
+test('server events name the live ticketing site and the real pixel', async () => {
+  const { buildCapiPurchasePayload, metaSiteOrigin } = await import('../../lib/meta/capi')
+  const { pixelId } = await import('../../lib/meta/pixel')
+  const before = process.env.NEXT_PUBLIC_SITE_URL
+  process.env.NEXT_PUBLIC_SITE_URL = 'https://lovenrnb.com'
+  try {
+    assert.equal(metaSiteOrigin(), 'https://www.lovenrnb.com')
+    const payload = buildCapiPurchasePayload({ paymentIntentId: 'pi_1', eventName: 'X', eventSlug: 'beyonce-v-rihanna', contentIds: ['e1'], value: 1, currency: 'USD', numItems: 1, user: {} })
+    assert.equal((payload.data as { event_source_url: string }[])[0].event_source_url, 'https://www.lovenrnb.com/e/beyonce-v-rihanna')
+  } finally {
+    if (before === undefined) delete process.env.NEXT_PUBLIC_SITE_URL
+    else process.env.NEXT_PUBLIC_SITE_URL = before
+  }
+  const envPixel = process.env.NEXT_PUBLIC_META_PIXEL_ID
+  delete process.env.NEXT_PUBLIC_META_PIXEL_ID
+  try {
+    assert.equal(pixelId(), '2069390263954070')
+  } finally {
+    if (envPixel !== undefined) process.env.NEXT_PUBLIC_META_PIXEL_ID = envPixel
+  }
+})
