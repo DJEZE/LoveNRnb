@@ -10,6 +10,20 @@ import crypto from 'node:crypto'
 import { normalizeEmail, normalizePhone, purchaseEventId } from './events'
 import { pixelId } from './pixel'
 
+/**
+ * The live ticketing site the events happen on: https://www.lovenrnb.com. The bare lovenrnb.com redirects
+ * there, so server events must name the www host to match the browser pixel and the verified domain.
+ */
+export function metaSiteOrigin(): string {
+  try {
+    const url = new URL(process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://www.lovenrnb.com')
+    if (url.hostname === 'lovenrnb.com') url.hostname = 'www.lovenrnb.com'
+    return url.origin
+  } catch {
+    return 'https://www.lovenrnb.com'
+  }
+}
+
 function sha256(value: string): string {
   return crypto.createHash('sha256').update(value).digest('hex')
 }
@@ -93,7 +107,7 @@ export function buildCapiPurchasePayload(params: CapiPurchaseParams): Record<str
           value: params.value,
           num_items: params.numItems,
         },
-        event_source_url: `${process.env.NEXT_PUBLIC_SITE_URL ?? 'https://lovenrnb.com'}/e/${params.eventSlug}`,
+        event_source_url: `${metaSiteOrigin()}/e/${params.eventSlug}`,
       },
     ],
   }
@@ -184,7 +198,7 @@ export function buildCapiLeadPayload(params: CapiLeadParams): Record<string, unk
         action_source: 'website',
         user_data: buildCapiUserData(params.user),
         custom_data: { content_name: params.contentName },
-        event_source_url: `${process.env.NEXT_PUBLIC_SITE_URL ?? 'https://lovenrnb.com'}${params.path}`,
+        event_source_url: `${metaSiteOrigin()}${params.path}`,
       },
     ],
   }
