@@ -244,6 +244,7 @@ export type PurchasePixel = {
     content_name: string
     content_ids: string[]
     content_type: 'product'
+    contents: { id: string; quantity: number }[]
     currency: 'USD'
     value: number
     num_items: number
@@ -268,6 +269,7 @@ export function browserPurchase(input: {
       content_name: input.contentName,
       content_ids: [input.contentId],
       content_type: 'product',
+      contents: [{ id: input.contentId, quantity: input.numItems }],
       currency: 'USD',
       value: centsToDollars(input.totalCents),
       num_items: input.numItems,

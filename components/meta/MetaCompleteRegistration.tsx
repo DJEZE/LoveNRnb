@@ -3,8 +3,8 @@
 import { useUser } from '@clerk/nextjs'
 import { usePathname } from 'next/navigation'
 import { useEffect } from 'react'
-import { COMPLETE_REGISTRATION_PARAMS, takeRegistrationSlot } from '@/lib/meta/events'
-import { pixelId, trackCompleteRegistration } from '@/lib/meta/pixel'
+import { COMPLETE_REGISTRATION_PARAMS, isMetaExcludedPath, takeRegistrationSlot } from '@/lib/meta/events'
+import { pixelId, setAdvancedMatching, trackCompleteRegistration } from '@/lib/meta/pixel'
 
 const memory = new Set<string>()
 
@@ -46,7 +46,26 @@ export function useCompleteRegistration(): void {
   }, [isLoaded, isSignedIn, userId, createdAt, pathname])
 }
 
+/**
+ * Advanced Matching for signed-in visitors: the pixel is told their account email, phone and name (hashed by
+ * the pixel before sending), so every event on the site can be matched, not only checkout. Never on
+ * admin, scan, pass or checkout-return pages.
+ */
+export function useSignedInMatching(): void {
+  const { isLoaded, isSignedIn, user } = useUser()
+  const pathname = usePathname() ?? ''
+  const email = user?.primaryEmailAddress?.emailAddress ?? null
+  const phone = user?.primaryPhoneNumber?.phoneNumber ?? null
+  const firstName = user?.firstName ?? null
+  const lastName = user?.lastName ?? null
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn || isMetaExcludedPath(pathname)) return
+    setAdvancedMatching({ email, phone, firstName, lastName })
+  }, [isLoaded, isSignedIn, pathname, email, phone, firstName, lastName])
+}
+
 export function MetaCompleteRegistration() {
   useCompleteRegistration()
+  useSignedInMatching()
   return null
 }

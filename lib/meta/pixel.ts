@@ -63,10 +63,14 @@ export function trackPageView(): void {
   fbq('track', 'PageView')
 }
 
+/** Meta's `contents`: [{ id, quantity }]. Here the id is the event and the quantity is people admitted. */
+export type MetaContents = { id: string; quantity: number }[]
+
 export function trackViewContent(params: {
   content_name: string
   content_ids: string[]
   content_type: string
+  contents?: MetaContents
   currency?: string
   value?: number
 }): void {
@@ -77,6 +81,7 @@ export function trackAddToCart(params: {
   content_name: string
   content_ids: string[]
   content_type: string
+  contents?: MetaContents
   currency: string
   value: number
   num_items?: number
@@ -87,6 +92,8 @@ export function trackAddToCart(params: {
 export function trackInitiateCheckout(params: {
   content_name: string
   content_ids: string[]
+  content_type?: string
+  contents?: MetaContents
   currency: string
   value: number
   num_items?: number
@@ -97,6 +104,8 @@ export function trackInitiateCheckout(params: {
 export function trackAddPaymentInfo(params: {
   content_name: string
   content_ids: string[]
+  content_type?: string
+  contents?: MetaContents
   currency: string
   value: number
 }, eventId?: string): void {
@@ -107,6 +116,7 @@ export function trackPurchase(params: {
   content_name: string
   content_ids: string[]
   content_type: string
+  contents?: MetaContents
   currency: string
   value: number
   num_items?: number

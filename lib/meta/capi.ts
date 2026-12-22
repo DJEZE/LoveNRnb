@@ -87,6 +87,7 @@ export function buildCapiPurchasePayload(params: CapiPurchaseParams): Record<str
         custom_data: {
           content_name: params.eventName,
           content_ids: params.contentIds,
+          contents: params.contentIds.map((id) => ({ id, quantity: params.numItems })),
           content_type: 'product',
           currency: 'USD',
           value: params.value,

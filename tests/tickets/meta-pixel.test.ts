@@ -84,6 +84,7 @@ test('Purchase is tracked only after payment succeeds', () => {
       content_name: 'General Admission',
       content_ids: ['evt_ga'],
       content_type: 'product',
+      contents: [{ id: 'evt_ga', quantity: 2 }],
       currency: 'USD',
       value: 22.97,
       num_items: 2,

@@ -187,6 +187,8 @@ function CheckoutFields({
     trackAddPaymentInfo({
       content_name: eventName,
       content_ids: [eventId],
+      content_type: 'product',
+      contents: [{ id: eventId, quantity: admissions ?? items.reduce((sum, item) => sum + item.quantity, 0) }],
       currency: 'USD',
       value: centsToDollars(amountCents),
     })

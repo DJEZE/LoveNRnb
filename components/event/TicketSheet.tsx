@@ -485,6 +485,7 @@ export function TicketSheet({
         content_name: eventName,
         content_ids: [eventId],
         content_type: 'product',
+        contents: [{ id: eventId, quantity: qty }],
         currency: 'USD',
         value: tier ? (tier.priceCents / 100) * qty : 0,
         num_items: qty,
@@ -529,9 +530,11 @@ export function TicketSheet({
       trackInitiateCheckout({
         content_name: eventName,
         content_ids: [eventId],
+        content_type: 'product',
+        contents: [{ id: eventId, quantity: admissions }],
         currency: 'USD',
         value: centsToDollars(dueCents),
-        num_items: totals.issuedTickets,
+        num_items: admissions,
       })
     }
     setStep('checkout')
@@ -761,6 +764,7 @@ export function TicketSheet({
               content_name: eventName,
               content_ids: [eventId],
               content_type: 'product',
+              contents: [{ id: eventId, quantity: admissions }],
               currency: 'USD',
               value: 0,
               num_items: admissions,
