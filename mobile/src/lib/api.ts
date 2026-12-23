@@ -29,7 +29,7 @@ function warnOnRedirect(requested: string, res: Response) {
   } catch {}
 }
 
-export type BrandKey = 'live' | 'fest' | 'offthewall' | 'closequarterz'
+export type BrandKey = 'live' | 'fest' | 'offthewall' | 'closequarterz' | 'baldkittyfridays'
 export type Venue = { name: string; address: string; city: string; state: string; timezone: string }
 export type AppEvent = {
   slug: string
@@ -43,6 +43,9 @@ export type AppEvent = {
   brandKey: BrandKey
   venue: Venue
   url: string
+  /** "Hosted by …" and the primary host. Older servers leave these out. */
+  hostedBy?: string | null
+  host?: { slug: string; name: string } | null
 }
 export type OwnedTicket = {
   id: string
@@ -55,6 +58,9 @@ export type OwnedTicket = {
   signedToken: string | null
   applePassUrl: string | null
   pendingTransfer: boolean
+  /** "Hosted by …" and "Venue — City, ST". Older servers leave these out. */
+  hostedBy?: string | null
+  venueLabel?: string | null
   /** Tickets of this type in the same order, and this ticket's number among them. */
   quantity?: number
   position?: number
@@ -197,9 +203,33 @@ export type Guestlist = {
   more: number
 }
 
+export type StaffRole = 'admin' | 'door_staff' | 'fan'
+export type DoorEvent = { id: string; slug: string; name: string; startsAt: string; city: string | null }
+export type DoorTicket = { id: string; hash: string; name: string; tier: string; orderNumber: string; checkedIn: boolean; restricted?: boolean }
+export type DoorScanResult =
+  | { ok: true; ticket: { id: string; name: string; tier: string; orderNumber: string } }
+  | { ok: false; reason: string; message?: string; ticketType?: string; window?: string; scanTime?: string }
+export type DoorSyncResult = { ticketId: string; outcome: 'synced' | 'already_checked_in' | 'not_valid' }
+export type DoorPayment = { clientSecret: string; paymentIntentId: string; amountCents: number; faceCents: number; feeCents: number }
+
 export type BrandTile = { key: string; name: string; tagline: string; image: string | null }
 
 export const api = {
+  myRole: (t: TokenGetter) => request<{ role: StaffRole }>('/api/mobile/me/role', t).then((r) => r.role),
+  adminHandoff: (t: TokenGetter) => request<{ url: string }>('/api/mobile/admin-handoff', t, { method: 'POST', body: '{}' }),
+  doorEvents: (t: TokenGetter) => request<{ events: DoorEvent[] }>('/api/mobile/door/events', t).then((r) => r.events),
+  doorTickets: (t: TokenGetter, eventId: string) =>
+    request<{ tickets: DoorTicket[]; generatedAt: string }>(`/api/mobile/door/events/${encodeURIComponent(eventId)}/tickets`, t),
+  doorScan: (t: TokenGetter, eventId: string, token: string) =>
+    request<DoorScanResult>('/api/mobile/door/scan', t, { method: 'POST', body: JSON.stringify({ eventId, token }) }),
+  doorSync: (t: TokenGetter, eventId: string, scans: { ticketId: string; scannedAt: string }[]) =>
+    request<{ results: DoorSyncResult[] }>('/api/mobile/door/sync', t, { method: 'POST', body: JSON.stringify({ eventId, scans }) }),
+  terminalToken: (t: TokenGetter) =>
+    request<{ secret: string; locationId: string }>('/api/terminal/connection-token', t, { method: 'POST', body: '{}' }),
+  terminalReceipt: (t: TokenGetter, body: { paymentIntentId: string; email: string; status: 'approved' | 'declined'; eventName: string }) =>
+    request<{ ok: boolean }>('/api/terminal/receipt', t, { method: 'POST', body: JSON.stringify(body) }),
+  terminalPayment: (t: TokenGetter, body: { eventId: string; items: CartItem[]; email: string; phone: string; idempotencyKey: string }) =>
+    request<DoorPayment>('/api/terminal/payment-intent', t, { method: 'POST', body: JSON.stringify(body) }),
   brandTiles: () => request<{ brands: BrandTile[] }>('/api/mobile/brands').then((r) => r.brands),
   guestlist: (slug: string, offset = 0) =>
     request<Guestlist>(`/api/mobile/events/${encodeURIComponent(slug)}/guestlist${offset > 0 ? `?offset=${offset}` : ''}`),

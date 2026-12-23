@@ -13,6 +13,7 @@ export function EventCard({ event, wide }: { event: AppEvent; wide?: boolean }) 
           <Text style={s.date}>{formatDate(event.startsAt, event.venue.timezone).toUpperCase()}</Text>
           <Text style={s.name} numberOfLines={2}>{event.name}</Text>
           <Text style={s.meta} numberOfLines={1}>{event.venue.name} · {cityLabel(event.venue)}</Text>
+          {event.hostedBy ? <Text style={s.meta} numberOfLines={1}>{event.hostedBy}</Text> : null}
         </View>
       </Pressable>
     </Link>

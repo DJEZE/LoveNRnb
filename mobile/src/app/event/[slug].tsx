@@ -113,13 +113,15 @@ export default function EventDetail() {
         ) : null}
 
         <View style={s.body}>
-          <View style={s.hostRow}>
-            <Text style={s.host}>{d.host.name}</Text>
-            {d.host.verified ? <Ionicons name="checkmark-circle" size={17} color={colors.gold} /> : null}
-          </View>
           <Text style={s.name}>{full.name}</Text>
           {d.doorsLabel ? <Text style={s.muted}>Doors {d.doorsLabel}</Text> : null}
           <Text style={s.age}>{d.agePolicy}</Text>
+          {d.host.name ? (
+            <View style={s.hostRow}>
+              <Text style={s.host}>Hosted by {d.host.name}</Text>
+              {d.host.verified ? <Ionicons name="checkmark-circle" size={17} color={colors.gold} /> : null}
+            </View>
+          ) : null}
           <Text style={s.venue}>{full.venue.name}</Text>
           <Text style={s.when}>{when}</Text>
 
@@ -149,14 +151,16 @@ export default function EventDetail() {
             </View>
           ) : null}
 
-          <View style={s.block}>
-            <Text style={s.label}>HOSTED BY</Text>
-            <View style={s.card}>
-              <Text style={s.venue}>{d.host.name}</Text>
-              {d.host.verified ? <Text style={s.muted}>Verified host</Text> : null}
-              <Pressable style={s.outline} onPress={contact}><Text style={s.outlineText}>CONTACT</Text></Pressable>
+          {d.host.name ? (
+            <View style={s.block}>
+              <Text style={s.label}>HOSTED BY</Text>
+              <View style={s.card}>
+                <Text style={s.venue}>{d.host.name}</Text>
+                <Text style={s.muted}>{d.host.verified ? 'Verified host · ' : ''}Powered by LoveNRnB</Text>
+                <Pressable style={s.outline} onPress={contact}><Text style={s.outlineText}>CONTACT</Text></Pressable>
+              </View>
             </View>
-          </View>
+          ) : null}
 
           {d.about ? (
             <View style={s.block}>
