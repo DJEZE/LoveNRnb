@@ -13,6 +13,7 @@ import { feeUnitsPerPurchase, ticketsInBundle } from '@/lib/tickets/bundle'
 import { groupFromLabel, initialCollapsedGroups, publicSheetSections } from '@/lib/tickets/sheet-groups'
 import { purchaseAdmissions } from '@/lib/meta/admissions'
 import { addToCartFigures } from '@/lib/meta/cart'
+import { browserSourceDomain, type MetaBrandParams } from '@/lib/meta/brand-params'
 import { continueBlockReason, quoteMatchesIssuedTickets, selectionIsFree, selectionLines, selectionTotals, stepBundleTickets, ticketButtonLabel } from '@/lib/tickets/sheet-quantity'
 import { GenderField } from '@/components/tickets/GenderField'
 import { MarketingConsentNotice } from '@/components/legal/MarketingConsentNotice'
@@ -308,6 +309,7 @@ export function TicketSheet({
   eventId,
   eventName,
   hostedBy = null,
+  metaBrand,
   tiers: publicTiers,
   groups,
   label,
@@ -319,6 +321,8 @@ export function TicketSheet({
   eventName?: string
   /** "Hosted by …" for the event; shown on the checkout step so buyers know whose ticket it is. */
   hostedBy?: string | null
+  /** Brand tags for Meta events (brand, event_city, …). */
+  metaBrand?: MetaBrandParams
   tiers: PublicTier[]
   groups: { id: string; name: string; tiers: PublicTier[] }[]
   label: string
@@ -494,6 +498,8 @@ export function TicketSheet({
         currency: 'USD',
         value: centsToDollars(figures.valueCents),
         num_items: figures.admissions,
+        ...metaBrand,
+        source_domain: browserSourceDomain(),
       }, `add_to_cart_${eventId}_${Date.now()}`)
     }
   }
@@ -540,6 +546,8 @@ export function TicketSheet({
         currency: 'USD',
         value: centsToDollars(dueCents),
         num_items: admissions,
+        ...metaBrand,
+        source_domain: browserSourceDomain(),
       })
     }
     setStep('checkout')
@@ -772,6 +780,8 @@ export function TicketSheet({
               contents: [{ id: eventId, quantity: admissions }],
               currency: 'USD',
               value: 0,
+              ...metaBrand,
+              source_domain: browserSourceDomain(),
               num_items: admissions,
             }, purchaseEventId(data.paymentIntentId))
           }
@@ -995,6 +1005,7 @@ export function TicketSheet({
                       onMode={onPayMode}
                       eventId={eventId}
                       eventName={eventName}
+                      metaBrand={metaBrand}
                       promoCodeId={promoApplied?.id}
                       savePaymentMethod={savePaymentMethod}
                       customerSessionClientSecret={customerSessionClientSecret}

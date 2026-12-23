@@ -2,6 +2,7 @@
 /** @jsxImportSource react */
 import type { Metadata } from 'next'
 import { EventHost } from '@/components/event/EventHost'
+import { metaBrandParams } from '@/lib/meta/brand-params'
 import { displayHosts, HOST_CONTACT_EMAIL, hostedByLabel, hostNames, POWERED_BY } from '@/lib/hosts/label'
 import { Footer } from '@/components/Footer'
 import { EventAbout } from '@/components/event/AboutBlock'
@@ -87,6 +88,7 @@ export function PublicEventPage({
   })
   const when = `${schedule.date} · ${schedule.time}`
   const hosts = displayHosts(event.hosts, event.brand)
+  const metaBrand = metaBrandParams({ hostName: hosts.primary?.name, hostSlug: hosts.primary?.slug, eventId: event.id, eventName: event.name, city: event.venue.city, venue: event.venue.name })
   const aboutMeta = `${schedule.date} | ${event.venue.city || event.venue.name}`
   const shownGuestlist = draftPreview || !guestlist || guestlist.count < 1 ? null : guestlist
 
@@ -98,7 +100,7 @@ export function PublicEventPage({
         </div>
       ) : null}
       <Navigation topClassName={draftPreview ? 'top-9' : undefined} />
-      <MetaViewContent eventId={event.id} eventName={event.name} valueCents={fromCents} />
+      <MetaViewContent eventId={event.id} eventName={event.name} valueCents={fromCents} metaBrand={metaBrand} />
       <div className="pt-20 lg:pt-36">
       {event.isSample ? <SampleBanner /> : null}
       <main className={`mx-auto w-full max-w-6xl px-5 pb-8 lg:px-8 ${images.length > 0 ? 'pt-0 lg:pt-6' : 'pt-6'}`}>
@@ -208,6 +210,7 @@ export function PublicEventPage({
         eventId={event.id}
         eventName={event.name}
         hostedBy={hostedByLabel(hosts)}
+        metaBrand={metaBrand}
         tiers={publicTiers}
         groups={event.groups}
         label={offer.label}

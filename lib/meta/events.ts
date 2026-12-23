@@ -1,3 +1,4 @@
+import type { MetaBrandParams } from './brand-params'
 /**
  * Pure Meta event helpers shared by the browser pixel and the Conversions API.
  *
@@ -248,7 +249,7 @@ export type PurchasePixel = {
     currency: 'USD'
     value: number
     num_items: number
-  }
+  } & MetaBrandParams
 }
 
 /** Browser Purchase payload. Null unless payment has succeeded. No buyer PII. */
@@ -259,6 +260,7 @@ export function browserPurchase(input: {
   contentName: string
   contentId: string
   numItems: number
+  brand?: MetaBrandParams
 }): PurchasePixel | null {
   if (!shouldTrackPurchase(input.status)) return null
   const paymentIntentId = input.paymentIntentId.trim()
@@ -273,6 +275,7 @@ export function browserPurchase(input: {
       currency: 'USD',
       value: centsToDollars(input.totalCents),
       num_items: input.numItems,
+      ...(input.brand ?? {}),
     },
   }
 }

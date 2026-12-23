@@ -1,3 +1,4 @@
+import { orderBrandParams } from './order-brand'
 import { getPrisma } from '@/lib/tickets/db'
 import { browserPurchase, type PurchasePixel } from './events'
 import { purchaseAdmissions } from './admissions'
@@ -30,6 +31,7 @@ export async function loadPurchasePixel(orderId: string): Promise<(PurchasePixel
       bundleSize: item.ticketType.bundleSize,
       isTable: item.ticketType.isTable,
     }))),
+    brand: await orderBrandParams(order.id),
   })
   return pixel ? { ...pixel, paymentIntentId } : null
 }

@@ -1,3 +1,4 @@
+import type { MetaBrandParams } from './brand-params'
 /**
  * Client-side Meta Pixel helper.
  * The pixel id is NEXT_PUBLIC_META_PIXEL_ID when that is set, otherwise the
@@ -73,7 +74,7 @@ export function trackViewContent(params: {
   contents?: MetaContents
   currency?: string
   value?: number
-}): void {
+} & MetaBrandParams): void {
   fbq('track', 'ViewContent', params)
 }
 
@@ -85,7 +86,7 @@ export function trackAddToCart(params: {
   currency: string
   value: number
   num_items?: number
-}, eventId?: string): void {
+} & MetaBrandParams, eventId?: string): void {
   fbq('track', 'AddToCart', params, eventId ? { eventID: eventId } : undefined)
 }
 
@@ -97,7 +98,7 @@ export function trackInitiateCheckout(params: {
   currency: string
   value: number
   num_items?: number
-}, eventId?: string): void {
+} & MetaBrandParams, eventId?: string): void {
   fbq('track', 'InitiateCheckout', params, eventId ? { eventID: eventId } : undefined)
 }
 
@@ -108,7 +109,7 @@ export function trackAddPaymentInfo(params: {
   contents?: MetaContents
   currency: string
   value: number
-}, eventId?: string): void {
+} & MetaBrandParams, eventId?: string): void {
   fbq('track', 'AddPaymentInfo', params, eventId ? { eventID: eventId } : undefined)
 }
 
@@ -120,7 +121,7 @@ export function trackPurchase(params: {
   currency: string
   value: number
   num_items?: number
-}, eventId?: string): void {
+} & MetaBrandParams, eventId?: string): void {
   fbq('track', 'Purchase', params, eventId ? { eventID: eventId } : undefined)
 }
 

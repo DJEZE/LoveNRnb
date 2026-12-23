@@ -1,3 +1,4 @@
+import { orderBrandParams } from './order-brand'
 import { Prisma } from '@prisma/client'
 import { getPrisma } from '@/lib/tickets/db'
 import { pixelId } from './pixel'
@@ -78,6 +79,7 @@ export async function sendOrderPurchaseOnce(
         bundleSize: item.ticketType.bundleSize,
         isTable: item.ticketType.isTable,
       }))),
+      brand: await orderBrandParams(orderId),
       user: {
         email: order.email,
         phone: order.buyerPhone ?? order.phone,
