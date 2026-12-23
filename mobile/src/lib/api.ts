@@ -29,7 +29,7 @@ function warnOnRedirect(requested: string, res: Response) {
   } catch {}
 }
 
-export type BrandKey = 'live' | 'fest' | 'offthewall' | 'closequarterz'
+export type BrandKey = 'live' | 'fest' | 'offthewall' | 'closequarterz' | 'baldkittyfridays'
 export type Venue = { name: string; address: string; city: string; state: string; timezone: string }
 export type AppEvent = {
   slug: string
@@ -43,6 +43,9 @@ export type AppEvent = {
   brandKey: BrandKey
   venue: Venue
   url: string
+  /** "Hosted by …" and the primary host. Older servers leave these out. */
+  hostedBy?: string | null
+  host?: { slug: string; name: string } | null
 }
 export type OwnedTicket = {
   id: string
@@ -55,6 +58,9 @@ export type OwnedTicket = {
   signedToken: string | null
   applePassUrl: string | null
   pendingTransfer: boolean
+  /** "Hosted by …" and "Venue — City, ST". Older servers leave these out. */
+  hostedBy?: string | null
+  venueLabel?: string | null
   /** Tickets of this type in the same order, and this ticket's number among them. */
   quantity?: number
   position?: number
@@ -220,6 +226,8 @@ export const api = {
     request<{ results: DoorSyncResult[] }>('/api/mobile/door/sync', t, { method: 'POST', body: JSON.stringify({ eventId, scans }) }),
   terminalToken: (t: TokenGetter) =>
     request<{ secret: string; locationId: string }>('/api/terminal/connection-token', t, { method: 'POST', body: '{}' }),
+  terminalReceipt: (t: TokenGetter, body: { paymentIntentId: string; email: string; status: 'approved' | 'declined'; eventName: string }) =>
+    request<{ ok: boolean }>('/api/terminal/receipt', t, { method: 'POST', body: JSON.stringify(body) }),
   terminalPayment: (t: TokenGetter, body: { eventId: string; items: CartItem[]; email: string; phone: string; idempotencyKey: string }) =>
     request<DoorPayment>('/api/terminal/payment-intent', t, { method: 'POST', body: JSON.stringify(body) }),
   brandTiles: () => request<{ brands: BrandTile[] }>('/api/mobile/brands').then((r) => r.brands),
