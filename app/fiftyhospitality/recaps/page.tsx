@@ -11,7 +11,7 @@ export default async function FiftyRecaps() {
     <section className="px-5 py-16">
       <div className="mx-auto max-w-5xl">
         <FiftyHeading kicker="Fifty Hospitality" title="Recaps">Photos and video from recent nights.</FiftyHeading>
-        <ContentFeed items={items} accent="#C9A24B" empty="Recaps from recent nights are posted here." />
+        <ContentFeed items={items} accent="#F3062D" empty="Recaps from recent nights are posted here." />
       </div>
     </section>
   )

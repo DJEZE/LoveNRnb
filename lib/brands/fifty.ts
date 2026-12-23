@@ -5,7 +5,8 @@ export const FIFTY = {
   name: 'Fifty Hospitality',
   short: 'FIFTY',
   tagline: 'Nightlife. Hip-hop. The rooms that run the weekend.',
-  accent: '#C9A24B',
+  accent: '#F3062D',
+  logo: '/images/brands/5ifty-logo.png',
   contactEmail: 'tickets@lovenrnb.com',
   socials: [] as { label: string; href: string }[],
 }

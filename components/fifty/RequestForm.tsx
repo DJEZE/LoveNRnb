@@ -8,7 +8,7 @@ export type FormSection = {
   includedAdmissions: number; left: number; birthdayFeeWaived: boolean; conditions: string | null
 }
 
-const input = 'w-full border border-white/15 bg-black px-4 py-3 font-body text-sm text-white placeholder:text-white/35 focus:border-[#C9A24B] focus:outline-none'
+const input = 'w-full border border-white/15 bg-black px-4 py-3 font-body text-sm text-white placeholder:text-white/35 focus:border-[#F3062D] focus:outline-none'
 const usd = (c: number) => `$${(c / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}`
 
 /** One form for guestlist, sections, birthdays, team applications and contact. The server re-checks everything. */
@@ -69,7 +69,7 @@ export function RequestForm({ kind, events = [], sections = [], site = 'fiftyhos
 
   if (state === 'done') {
     return (
-      <div className="border border-[#C9A24B]/40 p-6">
+      <div className="border border-[#F3062D]/40 p-6">
         <p className="font-display text-2xl font-black uppercase">{kind === 'guestlist' ? 'You’re on the list' : 'Request received'}</p>
         <p className="mt-2 font-body text-sm text-white/65">
           {kind === 'guestlist' ? 'Bring a valid ID and arrive before the guestlist cutoff.' : 'Our team will reach out to confirm. Nothing has been charged.'}
@@ -96,7 +96,7 @@ export function RequestForm({ kind, events = [], sections = [], site = 'fiftyhos
           {eventSections.map((s) => {
             const waived = celebrating && s.birthdayFeeWaived && s.feeCents > 0
             return (
-              <label key={s.id} className={`flex cursor-pointer items-start justify-between gap-3 border p-4 ${sectionId === s.id ? 'border-[#C9A24B]' : 'border-white/15'} ${s.left <= 0 ? 'opacity-40' : ''}`}>
+              <label key={s.id} className={`flex cursor-pointer items-start justify-between gap-3 border p-4 ${sectionId === s.id ? 'border-[#F3062D]' : 'border-white/15'} ${s.left <= 0 ? 'opacity-40' : ''}`}>
                 <span className="flex items-start gap-3">
                   <input type="radio" name="section" value={s.id} disabled={s.left <= 0} checked={sectionId === s.id} onChange={() => setSectionId(s.id)} required={kind === 'section'} className="mt-1" />
                   <span>
@@ -139,7 +139,7 @@ export function RequestForm({ kind, events = [], sections = [], site = 'fiftyhos
         <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={4} required={kind !== 'birthday'} placeholder={kind === 'join' ? 'Which role (promoter, host, photographer, street team…) and a bit about you. Instagram handle helps.' : kind === 'birthday' ? 'Anything we should know?' : 'How can we help?'} aria-label="Message" className={input} />
       ) : null}
       {error ? <p className="font-body text-sm text-red-400">{error}</p> : null}
-      <button disabled={state === 'sending' || (kind === 'guestlist' && !!event && !event.guestlistOpen)} className="bg-[#C9A24B] px-6 py-4 font-body text-xs font-bold uppercase tracking-[0.25em] text-black disabled:opacity-40">
+      <button disabled={state === 'sending' || (kind === 'guestlist' && !!event && !event.guestlistOpen)} className="bg-[#F3062D] px-6 py-4 font-body text-xs font-bold uppercase tracking-[0.25em] text-white disabled:opacity-40">
         {state === 'sending' ? 'Sending…' : submitLabel}
       </button>
       {promoter ? <p className="font-body text-[11px] text-white/35">Referred by {promoter}</p> : null}

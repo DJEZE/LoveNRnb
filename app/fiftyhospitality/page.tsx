@@ -1,3 +1,4 @@
+import Image from 'next/image'
 import Link from 'next/link'
 import { DjezeEventCard } from '@/components/djeze/EventCard'
 import { DjezeSubscribe } from '@/components/djeze/Subscribe'
@@ -24,10 +25,10 @@ export default async function FiftyHome() {
         ) : null}
         <div className="absolute inset-0 -z-10 bg-gradient-to-b from-black/40 via-black/70 to-black" />
         <div className="mx-auto max-w-6xl">
-          <p className="font-body text-[11px] uppercase tracking-[0.35em] text-[#C9A24B]">Fifty Hospitality</p>
-          <h1 className="mt-4 max-w-4xl font-display text-6xl font-black uppercase leading-[0.85] sm:text-8xl">{FIFTY.tagline}</h1>
+          <Image src={FIFTY.logo} alt="5IFTY Hospitality Group" width={1400} height={770} priority className="h-auto w-full max-w-md" />
+          <h1 className="mt-10 max-w-3xl font-display text-4xl font-black uppercase leading-[0.9] sm:text-6xl">{FIFTY.tagline}</h1>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/fiftyhospitality/events" className={`${cta} bg-[#C9A24B] text-black`}>Get Tickets</Link>
+            <Link href="/fiftyhospitality/events" className={`${cta} bg-[#F3062D] text-white`}>Get Tickets</Link>
             <Link href="/fiftyhospitality/vip" className={`${cta} border border-white/40`}>Reserve a Section</Link>
             <Link href="/fiftyhospitality/guestlist" className={`${cta} border border-white/40`}>Join Guestlist</Link>
           </div>
@@ -66,12 +67,12 @@ export default async function FiftyHome() {
         </div>
       </section>
 
-      <section className="border-y border-[#C9A24B]/20 px-5 py-16">
+      <section className="border-y border-[#F3062D]/20 px-5 py-16">
         <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-2">
           <div>
             <h2 className="font-display text-4xl font-black uppercase">VIP sections</h2>
             <p className="mt-3 font-body text-sm text-white/65">Sections and tables with bottle service. Reservation fee and bottle minimum shown up front.</p>
-            <Link href="/fiftyhospitality/vip" className={`${cta} mt-6 bg-[#C9A24B] text-black`}>Reserve a Section</Link>
+            <Link href="/fiftyhospitality/vip" className={`${cta} mt-6 bg-[#F3062D] text-white`}>Reserve a Section</Link>
           </div>
           <div>
             <h2 className="font-display text-4xl font-black uppercase">Birthdays &amp; occasions</h2>
@@ -97,7 +98,7 @@ export default async function FiftyHome() {
         <div className="mx-auto max-w-6xl text-center">
           <h2 className="font-display text-3xl font-black uppercase">Work the night with us</h2>
           <p className="mt-2 font-body text-sm text-white/60">Promoters, hosts, photographers, street team.</p>
-          <Link href="/fiftyhospitality/join" className={`${cta} mt-6 border border-[#C9A24B] text-[#C9A24B]`}>Join Our Team</Link>
+          <Link href="/fiftyhospitality/join" className={`${cta} mt-6 border border-[#F3062D] text-[#F3062D]`}>Join Our Team</Link>
         </div>
       </section>
     </>
