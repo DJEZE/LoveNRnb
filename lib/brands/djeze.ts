@@ -49,7 +49,7 @@ export function djezeEvents(events: PublicEvent[], now = new Date()): { friends:
   const upcoming = events.filter((e) => new Date(e.endsAt ?? e.startsAt).getTime() > now.getTime() - 6 * 3_600_000 && !e.isSample)
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
   const friends = upcoming.filter((e) => hostedBy(e, DJEZE_AND_FRIENDS.hostSlug))
-  const appearances = upcoming.filter((e) => friends.includes(e) || e.lineup.some((p) => /^dj\s?eze$/i.test(p.name.trim())))
+  const appearances = upcoming.filter((e) => friends.includes(e) || (e.sites ?? []).includes('djeze') || e.lineup.some((p) => /^dj\s?eze$/i.test(p.name.trim())))
   return { friends, appearances }
 }
 

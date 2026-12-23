@@ -44,7 +44,7 @@ const event = (slug: string, startsAt: string, primary: PublicHost | null, lineu
   salesMode: 'onsale', startsAt, endsAt: null, doorsAt: startsAt, doorsLabel: '', showLabel: '',
   venue: { name: 'Bald Kitty', address: '', city: 'Houston', state: 'TX', postalCode: '', timezone: 'America/Chicago' },
   tiers: [], groups: [], lineup: lineup.map((name, i) => ({ id: String(i), name, role: 'dj', photoUrl: null })) as PublicEvent['lineup'],
-  spotifyTrackUrl: null, brand: 'lovenrnb', hosts: { primary, cohosts: [] },
+  spotifyTrackUrl: null, brand: 'lovenrnb', hosts: { primary, cohosts: [] }, sites: [],
 })
 
 test('DJEZE & Friends page: host-based, soonest first, residency dates link to the published event', () => {
@@ -150,4 +150,12 @@ test('the older brand setting follows the hosts, so events still list on the rig
   assert.equal(legacyBrandForHosts(['djeze-and-friends', 'off-the-wall']), 'offthewall')
   assert.equal(legacyBrandForHosts(['lovenrnb', 'off-the-wall']), 'collab')
   assert.equal(legacyBrandForHosts([]), 'lovenrnb')
+})
+
+test('one event, many sites: hosts list it on their own sites, admins can add more', async () => {
+  const { eventSites } = await import('../../lib/hosts/label')
+  assert.deepEqual(eventSites({ primary: FIFTY, cohosts: [] }), ['fiftyhospitality'])
+  assert.deepEqual(eventSites({ primary: FIFTY, cohosts: [] }, ['djeze']), ['fiftyhospitality', 'djeze'])
+  assert.deepEqual(eventSites({ primary: DF, cohosts: [OTW] }), ['offthewall', 'djeze'])
+  assert.deepEqual(eventSites({ primary: h('lovenrnb', 'LoveNRnB'), cohosts: [] }, ['bogus']), [])
 })

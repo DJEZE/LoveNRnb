@@ -107,3 +107,25 @@ export async function hostedByForEvent(eventId: string, brand: string | null | u
   const { displayHosts, hostedByLabel } = await import('./label')
   return hostedByLabel(displayHosts(await loadOneEventHosts(eventId), brand))
 }
+
+/** Extra brand sites ticked for each event (event_destinations). Empty until that SQL is run. */
+export async function loadEventDestinations(eventIds: string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>()
+  if (eventIds.length === 0) return out
+  try {
+    const rows = await getPrisma().$queryRaw<{ event_id: string; site: string }[]>(Prisma.sql`
+      SELECT event_id, site FROM event_destinations WHERE event_id IN (${Prisma.join(eventIds)})`)
+    for (const r of rows) out.set(r.event_id, [...(out.get(r.event_id) ?? []), r.site])
+  } catch {
+    /* table not created yet */
+  }
+  return out
+}
+
+export async function setEventDestinations(eventId: string, sites: string[]): Promise<void> {
+  const prisma = getPrisma()
+  await prisma.$transaction([
+    prisma.$executeRaw(Prisma.sql`DELETE FROM event_destinations WHERE event_id = ${eventId}`),
+    ...sites.map((site) => prisma.$executeRaw(Prisma.sql`INSERT INTO event_destinations (event_id, site) VALUES (${eventId}, ${site}) ON CONFLICT DO NOTHING`)),
+  ])
+}
