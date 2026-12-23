@@ -17,7 +17,7 @@ export default function DjezeAbout() {
           <p className="mt-6 font-body text-base leading-relaxed text-white/80">
             DJEZE is a founder, entertainment executive, DJ, curator and creative entrepreneur. He founded LoveNRnB and Fifty Hospitality, and creates experiences spanning nightlife, live music, festivals and cultural programming.
           </p>
-          <dl className="mt-8 grid grid-cols-2 gap-6">
+          <dl className="mt-8 grid grid-cols-3 gap-6">
             {DJEZE.stats.map((s) => (
               <div key={s.label}>
                 <dt className="font-body text-[11px] uppercase tracking-[0.2em] text-white/50">{s.label}</dt>
@@ -25,6 +25,7 @@ export default function DjezeAbout() {
               </div>
             ))}
           </dl>
+          <ul className="mt-8 space-y-1 font-body text-xs uppercase tracking-[0.2em] text-white/70">{DJEZE.accomplishments.map((x) => <li key={x}>{x}</li>)}</ul>
         </div>
       </div>
     </section>

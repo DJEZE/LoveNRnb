@@ -1,9 +1,14 @@
 import type { Metadata } from 'next'
+import { ContentFeed } from '@/components/brands/ContentFeed'
 import { DJEZE } from '@/lib/brands/djeze'
+import { contentForSite } from '@/lib/content/store'
+
+export const revalidate = 60
 
 export const metadata: Metadata = { title: 'Portfolio' }
 
-export default function DjezePortfolio() {
+export default async function DjezePortfolio() {
+  const work = await contentForSite('djeze', ['portfolio', 'recap', 'gallery'])
   return (
     <section className="px-5 py-16">
       <div className="mx-auto max-w-6xl">
@@ -25,6 +30,8 @@ export default function DjezePortfolio() {
             </div>
           ))}
         </div>
+        <ul className="mt-10 space-y-2">{DJEZE.accomplishments.map((a) => <li key={a} className="font-display text-2xl font-black uppercase">{a}</li>)}</ul>
+        <div className="mt-14"><ContentFeed items={work} empty="" /></div>
       </div>
     </section>
   )

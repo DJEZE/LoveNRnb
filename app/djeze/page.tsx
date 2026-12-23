@@ -68,7 +68,7 @@ export default async function DjezeHome() {
             <p className="font-body text-base leading-relaxed text-white/80">
               {DJEZE.legalName}, known as DJEZE, is the founder of LoveNRnB and Fifty Hospitality. He creates entertainment experiences across nightlife, live music, festivals and cultural programming, and plays the records himself.
             </p>
-            <dl className="mt-8 grid grid-cols-2 gap-6">
+            <dl className="mt-8 grid grid-cols-3 gap-6">
               {DJEZE.stats.map((s) => (
                 <div key={s.label}>
                   <dt className="font-body text-[11px] uppercase tracking-[0.2em] text-white/50">{s.label}</dt>
@@ -76,6 +76,7 @@ export default async function DjezeHome() {
                 </div>
               ))}
             </dl>
+            <p className="mt-6 font-body text-xs uppercase tracking-[0.2em] text-white/70">{DJEZE.accomplishments.join(' · ')}</p>
             <Link href="/djeze/about" className="mt-8 inline-block font-body text-xs uppercase tracking-[0.2em] underline underline-offset-4">More about DJEZE</Link>
           </div>
         </div>
