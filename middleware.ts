@@ -38,8 +38,8 @@ const clerkHandler = clerkMiddleware(async (_auth, request) => {
   return NextResponse.next({ request: { headers: reqHeaders } })
 })
 
-const CLERK_PAGE = /^\/(account|sign-in|sign-up)(\/|$)/
-const CLERK_API = /^\/api\/(auth\/customer|customer)(\/|$)/
+const CLERK_PAGE = /^\/(account|sign-in|sign-up|partner)(\/|$)/
+const CLERK_API = /^\/api\/(auth\/customer|customer|partner)(\/|$)/
 // The iOS app signs in with a Clerk bearer token instead of a cookie. Run Clerk for those
 // requests only, so signed-in buyers get their account on checkout. Website calls are unchanged.
 const CLERK_APP_API = /^\/api\/(tickets|mobile|terminal)(\/|$)/
