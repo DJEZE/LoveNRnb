@@ -36,3 +36,17 @@ export function displayHosts(hosts: EventHosts | null | undefined, brand: string
 }
 
 export const HOST_CONTACT_EMAIL = 'tickets@lovenrnb.com'
+
+/**
+ * The older brand setting (lovenrnb / offthewall / collab) still decides which pages list an event
+ * (the Off The Wall events page, the app's sections). It is worked out from the hosts so it can't disagree:
+ * Off The Wall with LoveNRnB = collab, Off The Wall (with anyone else) = offthewall, everything else = lovenrnb
+ * (every brand sells on lovenrnb.com).
+ */
+export function legacyBrandForHosts(hostSlugs: string[]): 'lovenrnb' | 'offthewall' | 'collab' {
+  const otw = hostSlugs.includes('off-the-wall')
+  const love = hostSlugs.includes('lovenrnb')
+  if (otw && love) return 'collab'
+  if (otw) return 'offthewall'
+  return 'lovenrnb'
+}
