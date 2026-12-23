@@ -1,0 +1,102 @@
+import './env'
+import assert from 'node:assert/strict'
+import { execSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import test from 'node:test'
+import { djezeEvents, residencySchedule, ticketUrl } from '../../lib/brands/djeze'
+import { brandRewrite, parseBrandDomains } from '../../lib/brands/domains'
+import { displayHosts, hostedByLabel, hostNames, type PublicHost } from '../../lib/hosts/label'
+import { slugify } from '../../lib/hosts/store'
+import type { PublicEvent } from '../../lib/tickets/catalog'
+
+const h = (slug: string, name: string): PublicHost => ({ id: `host_${slug}`, slug, name, logoUrl: null, websiteUrl: null })
+const DF = h('djeze-and-friends', 'DJEZE & Friends')
+const FIFTY = h('fifty-hospitality', 'Fifty Hospitality')
+const OTW = h('off-the-wall', 'Off The Wall')
+
+test('Hosted by comes from the event host links, primary first', () => {
+  assert.equal(hostedByLabel({ primary: DF, cohosts: [] }), 'Hosted by DJEZE & Friends')
+  assert.equal(hostedByLabel({ primary: FIFTY, cohosts: [] }), 'Hosted by Fifty Hospitality')
+  assert.equal(hostedByLabel({ primary: OTW, cohosts: [] }), 'Hosted by Off The Wall')
+  assert.equal(hostNames({ primary: DF, cohosts: [FIFTY] }), 'DJEZE & Friends with Fifty Hospitality')
+  assert.equal(hostNames({ primary: DF, cohosts: [FIFTY, OTW] }), 'DJEZE & Friends with Fifty Hospitality and Off The Wall')
+  assert.equal(hostedByLabel({ primary: null, cohosts: [FIFTY] }), null)
+})
+
+test('never auto-labels LoveNRnB: links win over brand, collab gets no guess', () => {
+  // a DJEZE & Friends event whose old brand setting says lovenrnb still shows DJEZE & Friends
+  assert.equal(displayHosts({ primary: DF, cohosts: [] }, 'lovenrnb').primary?.name, 'DJEZE & Friends')
+  // before an admin assigns one: only an explicit brand setting is used
+  assert.equal(displayHosts(null, 'lovenrnb').primary?.name, 'LoveNRnB')
+  assert.equal(displayHosts(null, 'offthewall').primary?.name, 'Off The Wall')
+  assert.equal(displayHosts(null, 'collab').primary, null)
+  assert.equal(displayHosts(undefined, undefined).primary, null)
+})
+
+test('new hosts need no code: slugs are generated from any name', () => {
+  assert.equal(slugify('DJEZE & Friends'), 'djeze-and-friends')
+  assert.equal(slugify('  Supreme Saturdays!! '), 'supreme-saturdays')
+})
+
+const event = (slug: string, startsAt: string, primary: PublicHost | null, lineup: string[] = []): PublicEvent => ({
+  id: slug, slug, name: slug, description: '', longDescription: null, agePolicy: '21+', heroImageUrl: null, extraImages: [], isSample: false,
+  salesMode: 'onsale', startsAt, endsAt: null, doorsAt: startsAt, doorsLabel: '', showLabel: '',
+  venue: { name: 'Bald Kitty', address: '', city: 'Houston', state: 'TX', postalCode: '', timezone: 'America/Chicago' },
+  tiers: [], groups: [], lineup: lineup.map((name, i) => ({ id: String(i), name, role: 'dj', photoUrl: null })) as PublicEvent['lineup'],
+  spotifyTrackUrl: null, brand: 'lovenrnb', hosts: { primary, cohosts: [] },
+})
+
+test('DJEZE & Friends page: host-based, soonest first, residency dates link to the published event', () => {
+  const now = new Date('2026-12-23T12:00:00Z')
+  const jan8 = event('djeze-friends-jan-8', '2027-01-09T03:00:00Z', DF) // 9pm Jan 8 in Houston
+  const other = event('valentines', '2027-02-14T03:00:00Z', h('lovenrnb', 'LoveNRnB'), ['DJEZE'])
+  const supreme = event('supreme', '2027-01-10T03:00:00Z', FIFTY)
+  const { friends, appearances } = djezeEvents([other, supreme, jan8], now)
+  assert.deepEqual(friends.map((e) => e.slug), ['djeze-friends-jan-8'])
+  assert.deepEqual(appearances.map((e) => e.slug), ['djeze-friends-jan-8', 'valentines'])
+  const schedule = residencySchedule(friends, now)
+  assert.equal(schedule.length, 12)
+  assert.equal(schedule[0].date, '2027-01-08')
+  assert.equal(schedule[0].event?.slug, 'djeze-friends-jan-8')
+  assert.equal(schedule[1].event, null)
+  const before = process.env.NEXT_PUBLIC_SITE_URL
+  process.env.NEXT_PUBLIC_SITE_URL = 'https://lovenrnb.com'
+  try {
+    assert.match(ticketUrl('djeze-friends-jan-8', 'djeze'), /^https:\/\/www\.lovenrnb\.com\/e\/djeze-friends-jan-8\?utm_source=djeze&utm_medium=brand_site/)
+  } finally {
+    process.env.NEXT_PUBLIC_SITE_URL = before
+  }
+})
+
+test('brand domains: configurable, only brand pages rewritten, nothing assumed', () => {
+  const domains = parseBrandDomains('{"djeze.com":"/djeze","www.djeze.com":"/djeze","evil.com":"/admin"}')
+  assert.deepEqual(domains, { 'djeze.com': '/djeze', 'www.djeze.com': '/djeze' })
+  assert.equal(brandRewrite('djeze.com', '/', domains), '/djeze')
+  assert.equal(brandRewrite('www.djeze.com', '/about/', domains), '/djeze/about')
+  assert.equal(brandRewrite('djeze.com', '/djeze-and-friends', domains), '/djeze/djeze-and-friends')
+  assert.equal(brandRewrite('djeze.com', '/djeze/events', domains), null)
+  assert.equal(brandRewrite('djeze.com', '/api/subscribe', domains), null)
+  assert.equal(brandRewrite('djeze.com', '/e/some-event', domains), null)
+  assert.equal(brandRewrite('www.lovenrnb.com', '/', domains), null)
+  assert.deepEqual(parseBrandDomains(undefined), {})
+  assert.deepEqual(parseBrandDomains('not json'), {})
+})
+
+const root = path.resolve(__dirname, '../..')
+
+test('no hard-coded "Hosted by LoveNRnB" left in the event page or app API', () => {
+  for (const f of ['components/event/PublicEventPage.tsx', 'app/api/mobile/events/[slug]/route.ts']) {
+    const src = fs.readFileSync(path.join(root, f), 'utf8')
+    assert.doesNotMatch(src, /HOST_NAME\s*=\s*'LoveNRnB'/, f)
+    assert.match(src, /displayHosts\(/, f)
+  }
+})
+
+test('ticketing attribution is LoveNRnB, never Fifty Hospitality; the app stays LoveNRnB', () => {
+  const hits = execSync(`grep -rIl "Powered by Fifty" app components lib mobile/src || true`, { cwd: root }).toString().trim()
+  assert.equal(hits, '')
+  const appJson = JSON.parse(fs.readFileSync(path.join(root, 'mobile/app.json'), 'utf8'))
+  assert.equal(appJson.expo.name, 'LoveNRnB')
+  assert.equal(appJson.expo.ios.bundleIdentifier, 'com.lovenrnb.app')
+})

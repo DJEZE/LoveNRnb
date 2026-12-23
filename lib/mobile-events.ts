@@ -1,3 +1,5 @@
+import { displayHosts, hostedByLabel } from '@/lib/hosts/label'
+import { loadEventHosts } from '@/lib/hosts/store'
 import { getPrisma } from '@/lib/tickets/db'
 import { absoluteUrl } from '@/lib/mobile-url'
 import { publicEventUrl } from '@/lib/tickets/public-url'
@@ -41,6 +43,7 @@ export async function loadMobileEvents(origin: string) {
       startsAt: { gte: new Date(Date.now() - 6 * 60 * 60 * 1000) },
     },
     select: {
+      id: true,
       slug: true,
       name: true,
       description: true,
@@ -55,7 +58,10 @@ export async function loadMobileEvents(origin: string) {
     orderBy: { startsAt: 'asc' },
     take: 200,
   })
-  return events.map((e) => ({
+  const hosts = await loadEventHosts(events.map((e) => e.id))
+  return events.map((e) => {
+    const shown = displayHosts(hosts.get(e.id), e.brand)
+    return {
     slug: e.slug,
     name: e.name,
     description: e.description,
@@ -67,5 +73,9 @@ export async function loadMobileEvents(origin: string) {
     brandKey: brandKeyForEvent(e),
     venue: e.venue,
     url: publicEventUrl(e.slug, origin),
-  }))
+    /** "Hosted by …" for cards and filters. Null when the event has no host yet. */
+    hostedBy: hostedByLabel(shown),
+    host: shown.primary ? { slug: shown.primary.slug, name: shown.primary.name } : null,
+    }
+  })
 }

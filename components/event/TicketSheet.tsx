@@ -307,6 +307,7 @@ export function TicketSheet({
   slug,
   eventId,
   eventName,
+  hostedBy = null,
   tiers: publicTiers,
   groups,
   label,
@@ -316,6 +317,8 @@ export function TicketSheet({
   slug: string
   eventId?: string
   eventName?: string
+  /** "Hosted by …" for the event; shown on the checkout step so buyers know whose ticket it is. */
+  hostedBy?: string | null
   tiers: PublicTier[]
   groups: { id: string; name: string; tiers: PublicTier[] }[]
   label: string
@@ -880,6 +883,14 @@ export function TicketSheet({
                 </>
               ) : (
                 <div data-testid="checkout-step">
+                  {eventName ? (
+                    <div className="mb-3 border-b border-white/10 pb-3">
+                      <p className="font-body text-sm font-semibold text-white">{eventName}</p>
+                      <p className="mt-0.5 font-body text-xs text-white/55">
+                        {hostedBy ? <>{hostedBy} · </> : null}Powered by LoveNRnB
+                      </p>
+                    </div>
+                  ) : null}
                   <div data-testid="order-summary">
                     <ul className="space-y-2">
                       {lines.map((line) => {

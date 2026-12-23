@@ -66,6 +66,11 @@ const MORE: NavItem[] = [
     icon: icon('M12 4v1m0 14v1M4 12h1m14 0h1M6.343 6.343l.707.707M16.95 16.95l.707.707M6.343 17.657l.707-.707M16.95 7.05l.707-.707M12 8a4 4 0 100 8 4 4 0 000-8z'),
   },
   {
+    href: '/admin/hosts',
+    label: 'Event hosts',
+    icon: icon('M5.121 17.804A9 9 0 1118.88 6.196M15 11a3 3 0 11-6 0 3 3 0 016 0z'),
+  },
+  {
     href: '/admin/venue-partners',
     label: 'Venue partners',
     icon: icon('M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6'),

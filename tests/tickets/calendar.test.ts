@@ -9,7 +9,7 @@ function event(over: Partial<PublicEvent> & { slug: string; startsAt: string }):
     id: over.slug, name: over.slug.toUpperCase(), description: '', longDescription: null, agePolicy: '21+', heroImageUrl: null,
     extraImages: [], isSample: false, salesMode: 'onsale', endsAt: null, doorsAt: over.startsAt, doorsLabel: '', showLabel: '',
     venue: { name: 'Tribecca', address: '', city: 'Houston', state: 'TX', postalCode: '', timezone: 'America/Chicago' },
-    tiers: [], groups: [], lineup: [], spotifyTrackUrl: null, brand: 'lovenrnb', ...over,
+    tiers: [], groups: [], lineup: [], spotifyTrackUrl: null, brand: 'lovenrnb', hosts: { primary: null, cohosts: [] }, ...over,
   }
 }
 

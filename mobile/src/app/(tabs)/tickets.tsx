@@ -149,6 +149,8 @@ function TicketCard({ t, past }: { t: OwnedTicket; past: boolean }) {
   return (
     <View style={[s.card, past && { opacity: 0.55 }]}>
       <Text style={s.event}>{t.eventName}</Text>
+      {t.hostedBy ? <Text style={s.tier}>{t.hostedBy}</Text> : null}
+      {t.venueLabel ? <Text style={s.tier}>{t.venueLabel}</Text> : null}
       <Text style={s.tier}>{t.ticketTypeName} · admits {t.admits}</Text>
       {t.quantity && t.quantity > 1 ? <Text style={s.meta}>Ticket {t.position} of {t.quantity}</Text> : <Text style={s.meta}>Quantity 1</Text>}
       {t.eventDate && <Text style={s.meta}>{formatDate(t.eventDate)} · {formatTime(t.eventDate)}</Text>}

@@ -14,14 +14,17 @@ export async function POST(req: NextRequest) {
   const limited = await rateLimited(req, 'POST /api/subscribe', 10, 60 * 60 * 1000)
   if (limited) return limited
 
-  const { email, name, phone } = await req.json()
+  const { email, name, phone, brand } = await req.json()
 
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json({ error: 'Invalid email' }, { status: 400 })
   }
 
   const apiKey = process.env.BREVO_API_KEY
-  const listId = process.env.BREVO_LIST_ID
+  // Brand sign-ups (e.g. the DJEZE site) go to that brand's own Brevo list when one is set, so a buyer or
+  // subscriber of one brand is not put on every brand's marketing list. Unknown brands use the main list.
+  const brandKey = typeof brand === 'string' && /^(djeze|fifty|offthewall|closequarterz)$/.test(brand) ? brand.toUpperCase() : null
+  const listId = (brandKey && process.env[`BREVO_LIST_ID_${brandKey}`]) || process.env.BREVO_LIST_ID
 
   if (!apiKey || !listId) {
     console.error('Missing BREVO_API_KEY or BREVO_LIST_ID env vars')
