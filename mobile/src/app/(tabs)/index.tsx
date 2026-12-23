@@ -29,7 +29,8 @@ export default function Home() {
   const { cityEvents, loading, error, refresh } = useEvents()
   const { user } = useUser()
   const featured = cityEvents[0]
-  const upcoming = cityEvents.slice(1, 9)
+  // Every upcoming event in the city (the featured one included), soonest first, so there is always something to swipe.
+  const upcoming = cityEvents.slice(0, 20)
 
   return (
     <SafeAreaView style={s.root} edges={['top']}>
@@ -67,7 +68,7 @@ export default function Home() {
               <Text style={s.h2}>Upcoming Experiences</Text>
               <Link href="/(tabs)/explore"><Text style={s.link}>View all</Text></Link>
             </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} decelerationRate="fast" snapToInterval={234} snapToAlignment="start">
               {upcoming.map((e) => <EventCard key={e.slug} event={e} />)}
             </ScrollView>
           </>
