@@ -19,8 +19,8 @@ test('Hosted by comes from the event host links, primary first', () => {
   assert.equal(hostedByLabel({ primary: DF, cohosts: [] }), 'Hosted by DJEZE & Friends')
   assert.equal(hostedByLabel({ primary: FIFTY, cohosts: [] }), 'Hosted by Fifty Hospitality')
   assert.equal(hostedByLabel({ primary: OTW, cohosts: [] }), 'Hosted by Off The Wall')
-  assert.equal(hostNames({ primary: DF, cohosts: [FIFTY] }), 'DJEZE & Friends with Fifty Hospitality')
-  assert.equal(hostNames({ primary: DF, cohosts: [FIFTY, OTW] }), 'DJEZE & Friends with Fifty Hospitality and Off The Wall')
+  assert.equal(hostNames({ primary: DF, cohosts: [FIFTY] }), 'DJEZE & Friends x Fifty Hospitality')
+  assert.equal(hostNames({ primary: DF, cohosts: [FIFTY, OTW] }), 'DJEZE & Friends x Fifty Hospitality x Off The Wall')
   assert.equal(hostedByLabel({ primary: null, cohosts: [FIFTY] }), null)
 })
 

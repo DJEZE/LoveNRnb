@@ -7,13 +7,11 @@ export const NO_HOSTS: EventHosts = { primary: null, cohosts: [] }
 export const TICKETING_PLATFORM = 'LoveNRnB'
 export const POWERED_BY = 'Powered by LoveNRnB'
 
-/** Primary first, then co-hosts: "DJEZE & Friends", "A with B", "A with B and C". Null when no host is set. */
+/** Primary first, then co-hosts: "DJEZE & Friends", "A x B", "A x B x C". Null when no host is set. */
 export function hostNames(h: EventHosts | null | undefined): string | null {
   if (!h?.primary) return null
   const co = h.cohosts.map((c) => c.name).filter((n) => n !== h.primary!.name)
-  if (co.length === 0) return h.primary.name
-  const tail = co.length === 1 ? co[0] : `${co.slice(0, -1).join(', ')} and ${co[co.length - 1]}`
-  return `${h.primary.name} with ${tail}`
+  return [h.primary.name, ...co].join(' x ')
 }
 
 export function hostedByLabel(h: EventHosts | null | undefined): string | null {
