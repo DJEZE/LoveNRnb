@@ -43,6 +43,9 @@ export type AppEvent = {
   brandKey: BrandKey
   venue: Venue
   url: string
+  /** "Hosted by …" and the primary host. Older servers leave these out. */
+  hostedBy?: string | null
+  host?: { slug: string; name: string } | null
 }
 export type OwnedTicket = {
   id: string
