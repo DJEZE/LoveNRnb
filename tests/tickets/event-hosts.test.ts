@@ -124,3 +124,13 @@ test('Brevo CITY keeps every city a buyer has been tagged with', async () => {
   assert.equal(calls.length, 1)
   assert.equal(JSON.parse(calls[0].body!).attributes.CITY, undefined)
 })
+
+test('the older brand setting follows the hosts, so events still list on the right pages', async () => {
+  const { legacyBrandForHosts } = await import('../../lib/hosts/label')
+  assert.equal(legacyBrandForHosts(['djeze-and-friends']), 'lovenrnb')
+  assert.equal(legacyBrandForHosts(['fifty-hospitality']), 'lovenrnb')
+  assert.equal(legacyBrandForHosts(['off-the-wall']), 'offthewall')
+  assert.equal(legacyBrandForHosts(['djeze-and-friends', 'off-the-wall']), 'offthewall')
+  assert.equal(legacyBrandForHosts(['lovenrnb', 'off-the-wall']), 'collab')
+  assert.equal(legacyBrandForHosts([]), 'lovenrnb')
+})

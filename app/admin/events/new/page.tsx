@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { MultiImageUpload } from '@/components/admin/MultiImageUpload'
 import { DEFAULT_TICKET_KIND, TICKET_KIND_LABELS, TICKET_KINDS, longDescriptionError, parseInventoryCap, shortDescriptionError, type TicketKindName } from '@/lib/admin/tickets'
@@ -10,6 +10,7 @@ import { AgeChoice } from '@/components/admin/AgeChoice'
 import { AddressSuggest } from '@/components/admin/AddressSuggest'
 import type { PlaceAddress } from '@/lib/places'
 import { formatAgePolicy, type AgeMinimum } from '@/lib/tickets/age'
+import { legacyBrandForHosts } from '@/lib/hosts/label'
 import { ReorderableGroupList } from '@/components/admin/ReorderableGroupList'
 import { SpotifyTrackField } from '@/components/admin/SpotifyTrackField'
 import { parseSpotifyTrackUrl } from '@/lib/spotify'
@@ -38,6 +39,20 @@ export default function NewEventPage() {
   const [error, setError] = useState<string | null>(null)
   const [images, setImages] = useState<string[]>([])
   const [brand, setBrand] = useState<'lovenrnb' | 'offthewall' | 'collab'>('lovenrnb')
+  // Hosted by: every host from Admin → Event hosts. Empty list = host SQL not run, so the old Brand picker shows.
+  const [hostList, setHostList] = useState<{ id: string; slug: string; name: string; active: boolean }[]>([])
+  const [primaryHost, setPrimaryHost] = useState('')
+  const [coHosts, setCoHosts] = useState<string[]>([])
+  useEffect(() => {
+    void fetch('/api/admin/hosts').then(async (r) => {
+      if (!r.ok) return
+      const d = (await r.json()) as { hosts: { id: string; slug: string; name: string; active: boolean }[] }
+      setHostList(d.hosts.filter((h) => h.active))
+    }).catch(() => null)
+  }, [])
+  const useHosts = hostList.length > 0
+  const hostSlugs = [primaryHost, ...coHosts].map((id) => hostList.find((h) => h.id === id)?.slug).filter((x): x is string => !!x)
+  const effectiveBrand = useHosts ? legacyBrandForHosts(hostSlugs) : brand
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [longDescription, setLongDescription] = useState('')
@@ -121,6 +136,7 @@ export default function NewEventPage() {
       tierCaps.set(tier.id, inventoryCap)
     }
 
+    if (useHosts && !primaryHost) { setError('Pick who the event is hosted by'); return }
     setPending(true)
     setError(null)
 
@@ -150,7 +166,7 @@ export default function NewEventPage() {
           endsAt: endsAt?.toISOString() ?? null,
           heroImageUrl: images[0] ?? null,
           flyerUrl: images.length > 1 ? JSON.stringify(images.slice(1)) : null,
-          brand,
+          brand: effectiveBrand,
           spotifyTrackUrl: spotify.url,
           status: 'draft',
           salesMode: 'onsale',
@@ -213,6 +229,14 @@ export default function NewEventPage() {
           return
         }
         createdTierIds.push(tierBody.id)
+      }
+
+      if (useHosts && primaryHost) {
+        await fetch(`/api/admin/events/${eventBody.id}/hosts`, {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ primaryId: primaryHost, cohostIds: coHosts }),
+        }).catch(() => null)
       }
 
       router.push(`/admin/events/${eventBody.id}`)
@@ -409,6 +433,44 @@ export default function NewEventPage() {
                 <option value="America/Los_Angeles">Pacific (GMT-8)</option>
               </select>
             </div>
+            {useHosts ? (
+              <div className="px-4 py-3.5">
+                <div className="flex items-center gap-3">
+                  <span className="text-zinc-500 text-sm w-20 shrink-0">Hosted by</span>
+                  <select
+                    value={primaryHost}
+                    onChange={(e) => { setPrimaryHost(e.target.value); setCoHosts((c) => c.filter((x) => x !== e.target.value)) }}
+                    className="flex-1 bg-transparent text-white text-sm focus:outline-none appearance-none"
+                  >
+                    <option value="">Pick a host</option>
+                    {hostList.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
+                  </select>
+                </div>
+                {primaryHost ? (
+                  <div className="mt-3">
+                    <p className="text-zinc-500 text-xs mb-2">Collab? Add the other brands:</p>
+                    <div className="flex flex-wrap gap-2">
+                      {hostList.filter((h) => h.id !== primaryHost).map((h) => {
+                        const on = coHosts.includes(h.id)
+                        return (
+                          <button
+                            key={h.id}
+                            type="button"
+                            onClick={() => setCoHosts((c) => (on ? c.filter((x) => x !== h.id) : [...c, h.id]))}
+                            className={`rounded-full border px-3 py-1 text-xs ${on ? 'border-white bg-white text-black' : 'border-zinc-700 text-zinc-300'}`}
+                          >
+                            {h.name}
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <p className="text-zinc-400 text-xs mt-3">
+                      Customers see: <span className="text-white">Hosted by {[primaryHost, ...coHosts].map((id) => hostList.find((h) => h.id === id)?.name).filter(Boolean).join(' x ')}</span>
+                    </p>
+                  </div>
+                ) : null}
+              </div>
+            ) : (
             <div className="flex items-center gap-3 px-4 py-3.5">
               <svg className="w-4 h-4 text-zinc-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a2 2 0 012-2z" />
@@ -424,6 +486,7 @@ export default function NewEventPage() {
                 <option value="collab">Collab (both)</option>
               </select>
             </div>
+            )}
           </div>
         </div>
 

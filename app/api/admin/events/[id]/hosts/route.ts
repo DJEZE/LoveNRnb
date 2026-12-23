@@ -2,7 +2,7 @@ import { revalidateTag } from 'next/cache'
 import { NextResponse, type NextRequest } from 'next/server'
 import { SESSION_COOKIE, verifySession } from '@/lib/admin/auth'
 import { getPrisma } from '@/lib/tickets/db'
-import { displayHosts } from '@/lib/hosts/label'
+import { displayHosts, legacyBrandForHosts } from '@/lib/hosts/label'
 import { hostTablesReady, loadHosts, loadOneEventHosts, setEventHosts } from '@/lib/hosts/store'
 
 export const runtime = 'nodejs'
@@ -32,6 +32,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!primaryId && event.status === 'published') return NextResponse.json({ error: 'A published event must have a host' }, { status: 400 })
   const cohostIds = (Array.isArray(body.cohostIds) ? body.cohostIds : []).filter((x) => typeof x === 'string' && known.has(x))
   await setEventHosts(id, primaryId, cohostIds)
+  // Keep the older brand setting (which pages list the event) in line with the hosts.
+  const hostsNow = await loadHosts()
+  const slugs = [primaryId, ...cohostIds].map((hid) => hostsNow.find((h) => h.id === hid)?.slug).filter((x): x is string => !!x)
+  if (primaryId) await getPrisma().event.update({ where: { id }, data: { brand: legacyBrandForHosts(slugs) } })
   revalidateTag('public-events')
   revalidateTag('public-event-by-slug')
   return NextResponse.json({ ok: true, current: await loadOneEventHosts(id) })
