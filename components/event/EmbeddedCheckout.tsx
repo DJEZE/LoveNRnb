@@ -1,5 +1,6 @@
 'use client'
 
+import { browserSourceDomain, type MetaBrandParams } from '@/lib/meta/brand-params'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js'
@@ -53,6 +54,7 @@ export function EmbeddedCheckout({
   onContactInvalid,
   eventId,
   eventName,
+  metaBrand,
   promoCodeId,
   savePaymentMethod,
   customerSessionClientSecret,
@@ -71,6 +73,7 @@ export function EmbeddedCheckout({
   onContactInvalid: (errors: CheckoutFieldErrors, field: CheckoutField) => void
   eventId?: string
   eventName?: string
+  metaBrand?: MetaBrandParams
   promoCodeId?: string
   savePaymentMethod?: boolean
   customerSessionClientSecret?: string | null
@@ -111,6 +114,7 @@ export function EmbeddedCheckout({
         onContactInvalid={onContactInvalid}
         eventId={eventId}
         eventName={eventName}
+        metaBrand={metaBrand}
         promoCodeId={promoCodeId}
         savePaymentMethod={savePaymentMethod}
         customerSessionClientSecret={customerSessionClientSecret}
@@ -133,6 +137,7 @@ function CheckoutFields({
   onContactInvalid,
   eventId,
   eventName,
+  metaBrand,
   promoCodeId,
   savePaymentMethod,
   admissions,
@@ -149,6 +154,7 @@ function CheckoutFields({
   onContactInvalid: (errors: CheckoutFieldErrors, field: CheckoutField) => void
   eventId?: string
   eventName?: string
+  metaBrand?: MetaBrandParams
   promoCodeId?: string
   savePaymentMethod?: boolean
   customerSessionClientSecret?: string | null
@@ -191,6 +197,8 @@ function CheckoutFields({
       contents: [{ id: eventId, quantity: admissions ?? items.reduce((sum, item) => sum + item.quantity, 0) }],
       currency: 'USD',
       value: centsToDollars(amountCents),
+      ...metaBrand,
+      source_domain: browserSourceDomain(),
     })
   }
   trackPaymentMethodRef.current = trackPaymentMethod

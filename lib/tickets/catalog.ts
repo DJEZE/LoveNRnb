@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import { unstable_cache } from 'next/cache'
-import { NO_HOSTS, type EventHosts } from '@/lib/hosts/label'
-import { loadEventHosts, loadOneEventHosts } from '@/lib/hosts/store'
+import { eventSites, NO_HOSTS, type BrandSiteKey, type EventHosts } from '@/lib/hosts/label'
+import { loadEventDestinations, loadEventHosts, loadOneEventHosts } from '@/lib/hosts/store'
 import { withPhotoOverrides } from './event-photo-overrides'
 import { loadPerPersonLimits } from './per-person'
 import { customerValidLabel, customerValidNote, loadTypeScanRules, type TypeScanRule } from './type-scan-window'
@@ -86,6 +86,8 @@ export type PublicEvent = {
   brand: 'lovenrnb' | 'offthewall' | 'collab'
   /** Who is putting the event on ("Hosted by …"). Separate from brand and from the LoveNRnB ticketing platform. */
   hosts: EventHosts
+  /** Brand websites this event is listed on (besides lovenrnb.com, which lists everything). */
+  sites: BrandSiteKey[]
 }
 
 type TierRow = {
@@ -267,6 +269,7 @@ function toPublicEvent(
     spotifyTrackUrl: canonicalSpotifyTrackUrl(event.spotifyTrackUrl),
     brand: (event.brand as 'lovenrnb' | 'offthewall' | 'collab') ?? 'lovenrnb',
     hosts: NO_HOSTS,
+    sites: [],
   }
 }
 
@@ -342,8 +345,11 @@ async function _listPublicEvents(now: Date): Promise<PublicEvent[]> {
   const heldByTier = new Map(holds.map((row) => [row.ticketTypeId, row._sum.admissions ?? 0]))
   const allTierIds = events.flatMap((event) => event.ticketTypes.map((tier) => tier.id))
   const [limits, rules] = await Promise.all([loadPerPersonLimits(prisma, allTierIds), loadTypeScanRules(prisma, allTierIds)])
-  const hosts = await loadEventHosts(events.map((event) => event.id))
-  return events.map((event) => ({ ...withEntryNotes(toPublicEvent(withPersonCap(event, limits), heldByTier, now), rules), hosts: hosts.get(event.id) ?? NO_HOSTS }))
+  const [hosts, extra] = await Promise.all([loadEventHosts(events.map((event) => event.id)), loadEventDestinations(events.map((event) => event.id))])
+  return events.map((event) => {
+    const h = hosts.get(event.id) ?? NO_HOSTS
+    return { ...withEntryNotes(toPublicEvent(withPersonCap(event, limits), heldByTier, now), rules), hosts: h, sites: eventSites(h, extra.get(event.id)) }
+  })
 }
 
 const _listPublicEventsCached = unstable_cache(
@@ -379,8 +385,8 @@ async function loadEventBySlug(
   const heldByTier = new Map(holds.map((row) => [row.ticketTypeId, row._sum.admissions ?? 0]))
   const tierIds = event.ticketTypes.map((tier) => tier.id)
   const [limits, rules] = await Promise.all([loadPerPersonLimits(prisma, tierIds), loadTypeScanRules(prisma, tierIds)])
-  const hosts = await loadOneEventHosts(event.id)
-  return { ...withEntryNotes(toPublicEvent(withPersonCap(event, limits), heldByTier, now), rules), hosts }
+  const [hosts, extra] = await Promise.all([loadOneEventHosts(event.id), loadEventDestinations([event.id])])
+  return { ...withEntryNotes(toPublicEvent(withPersonCap(event, limits), heldByTier, now), rules), hosts, sites: eventSites(hosts, extra.get(event.id)) }
 }
 
 const _getPublicEventBySlugCached = unstable_cache(

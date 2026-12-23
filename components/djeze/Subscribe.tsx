@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react'
 
 /** Email + SMS sign-up for DJEZE / DJEZE & Friends only (its own Brevo list when BREVO_LIST_ID_DJEZE is set). */
-export function DjezeSubscribe({ title = 'Get first access', note = 'Dates, guest DJs and ticket drops. Text and email.' }: { title?: string; note?: string }) {
+export function DjezeSubscribe({ title = 'Get first access', note = 'Dates, guest DJs and ticket drops. Text and email.', brand = 'djeze', brandName = 'DJEZE' }: { title?: string; note?: string; brand?: 'djeze' | 'fifty' | 'offthewall' | 'closequarterz'; brandName?: string }) {
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [state, setState] = useState<'idle' | 'sending' | 'done' | 'error'>('idle')
@@ -14,7 +14,7 @@ export function DjezeSubscribe({ title = 'Get first access', note = 'Dates, gues
     const res = await fetch('/api/subscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, phone: phone || undefined, brand: 'djeze' }),
+      body: JSON.stringify({ email, phone: phone || undefined, brand }),
     }).catch(() => null)
     setState(res?.ok ? 'done' : 'error')
   }
@@ -36,7 +36,7 @@ export function DjezeSubscribe({ title = 'Get first access', note = 'Dates, gues
           </form>
         )}
         {state === 'error' && <p className="mt-2 font-body text-xs text-red-400">That didn&apos;t go through. Try again.</p>}
-        <p className="mt-3 font-body text-[11px] text-white/35">By joining you agree to receive DJEZE updates. Message &amp; data rates may apply. Reply STOP to opt out.</p>
+        <p className="mt-3 font-body text-[11px] text-white/35">By joining you agree to receive {brandName} updates. Message &amp; data rates may apply. Reply STOP to opt out.</p>
       </div>
     </section>
   )

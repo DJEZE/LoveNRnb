@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { djezeEvents, residencySchedule, ticketUrl } from '../../lib/brands/djeze'
-import { brandRewrite, parseBrandDomains } from '../../lib/brands/domains'
+import { brandRoute, parseBrandDomains, siteForHost } from '../../lib/brands/domains'
 import { displayHosts, hostedByLabel, hostNames, type PublicHost } from '../../lib/hosts/label'
 import { slugify } from '../../lib/hosts/store'
 import type { PublicEvent } from '../../lib/tickets/catalog'
@@ -44,7 +44,7 @@ const event = (slug: string, startsAt: string, primary: PublicHost | null, lineu
   salesMode: 'onsale', startsAt, endsAt: null, doorsAt: startsAt, doorsLabel: '', showLabel: '',
   venue: { name: 'Bald Kitty', address: '', city: 'Houston', state: 'TX', postalCode: '', timezone: 'America/Chicago' },
   tiers: [], groups: [], lineup: lineup.map((name, i) => ({ id: String(i), name, role: 'dj', photoUrl: null })) as PublicEvent['lineup'],
-  spotifyTrackUrl: null, brand: 'lovenrnb', hosts: { primary, cohosts: [] },
+  spotifyTrackUrl: null, brand: 'lovenrnb', hosts: { primary, cohosts: [] }, sites: [],
 })
 
 test('DJEZE & Friends page: host-based, soonest first, residency dates link to the published event', () => {
@@ -69,18 +69,35 @@ test('DJEZE & Friends page: host-based, soonest first, residency dates link to t
   }
 })
 
-test('brand domains: configurable, only brand pages rewritten, nothing assumed', () => {
-  const domains = parseBrandDomains('{"djeze.com":"/djeze","www.djeze.com":"/djeze","evil.com":"/admin"}')
-  assert.deepEqual(domains, { 'djeze.com': '/djeze', 'www.djeze.com': '/djeze' })
-  assert.equal(brandRewrite('djeze.com', '/', domains), '/djeze')
-  assert.equal(brandRewrite('www.djeze.com', '/about/', domains), '/djeze/about')
-  assert.equal(brandRewrite('djeze.com', '/djeze-and-friends', domains), '/djeze/djeze-and-friends')
-  assert.equal(brandRewrite('djeze.com', '/djeze/events', domains), null)
-  assert.equal(brandRewrite('djeze.com', '/api/subscribe', domains), null)
-  assert.equal(brandRewrite('djeze.com', '/e/some-event', domains), null)
-  assert.equal(brandRewrite('www.lovenrnb.com', '/', domains), null)
+test('brand domains: rewrites, redirects to lovenrnb.com, canonicals, nothing assumed', () => {
+  const d = parseBrandDomains(JSON.stringify({
+    'offthewallexp.com': '/offthewall', 'www.offthewallexp.com': '/offthewall',
+    'closequarterz.com': '/closequarterz', 'djeze.com': '/djeze', 'fiftyhospitality.com': '/fiftyhospitality', 'evil.com': '/admin',
+  }))
+  assert.equal(d['evil.com'], undefined)
+  // brand pages: same address in the bar, canonical on the brand domain
+  assert.deepEqual(brandRoute('offthewallexp.com', '/', '', d), { kind: 'rewrite', path: '/offthewall', canonical: 'https://offthewallexp.com/' })
+  assert.deepEqual(brandRoute('www.offthewallexp.com', '/events/', '', d), { kind: 'rewrite', path: '/offthewall/events', canonical: 'https://offthewallexp.com/events' })
+  assert.deepEqual(brandRoute('closequarterz.com', '/artists/kaash', '', d), { kind: 'rewrite', path: '/closequarterz/artists/kaash', canonical: 'https://closequarterz.com/artists/kaash' })
+  assert.equal((brandRoute('djeze.com', '/djeze-and-friends', '', d) as { path: string }).path, '/djeze/djeze-and-friends')
+  // checkout, accounts, event pages and other LoveNRnB pages go to lovenrnb.com
+  assert.deepEqual(brandRoute('offthewallexp.com', '/e/party', '?utm_source=otw', d), { kind: 'redirect', url: 'https://www.lovenrnb.com/e/party?utm_source=otw' })
+  for (const p of ['/account', '/buy/success', '/sign-in', '/admin', '/scan', '/pass/x', '/calendar', '/closequarterz']) {
+    assert.equal(brandRoute('offthewallexp.com', p, '', d)?.kind, 'redirect', p)
+  }
+  // APIs and framework files untouched on every domain
+  for (const p of ['/api/subscribe', '/api/webhooks/stripe', '/api/mobile/events', '/_next/data/x.json', '/robots.txt', '/sitemap.xml']) {
+    assert.equal(brandRoute('djeze.com', p, '', d), null, p)
+  }
+  // old lovenrnb.com/offthewall URLs keep working, pointing search engines at the brand domain
+  assert.deepEqual(brandRoute('www.lovenrnb.com', '/offthewall/events', '', d), { kind: 'canonical', canonical: 'https://offthewallexp.com/events' })
+  assert.equal(brandRoute('www.lovenrnb.com', '/e/party', '', d), null)
+  assert.equal(brandRoute('www.lovenrnb.com', '/', '', d), null)
+  assert.equal(siteForHost('www.closequarterz.com', d), null)
+  assert.equal(siteForHost('closequarterz.com', d), '/closequarterz')
+  // unset: LoveNRnB exactly as today
   assert.deepEqual(parseBrandDomains(undefined), {})
-  assert.deepEqual(parseBrandDomains('not json'), {})
+  assert.equal(brandRoute('www.lovenrnb.com', '/offthewall', '', parseBrandDomains(undefined)), null)
 })
 
 const root = path.resolve(__dirname, '../..')
@@ -133,4 +150,12 @@ test('the older brand setting follows the hosts, so events still list on the rig
   assert.equal(legacyBrandForHosts(['djeze-and-friends', 'off-the-wall']), 'offthewall')
   assert.equal(legacyBrandForHosts(['lovenrnb', 'off-the-wall']), 'collab')
   assert.equal(legacyBrandForHosts([]), 'lovenrnb')
+})
+
+test('one event, many sites: hosts list it on their own sites, admins can add more', async () => {
+  const { eventSites } = await import('../../lib/hosts/label')
+  assert.deepEqual(eventSites({ primary: FIFTY, cohosts: [] }), ['fiftyhospitality'])
+  assert.deepEqual(eventSites({ primary: FIFTY, cohosts: [] }, ['djeze']), ['fiftyhospitality', 'djeze'])
+  assert.deepEqual(eventSites({ primary: DF, cohosts: [OTW] }), ['offthewall', 'djeze'])
+  assert.deepEqual(eventSites({ primary: h('lovenrnb', 'LoveNRnB'), cohosts: [] }, ['bogus']), [])
 })

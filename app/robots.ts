@@ -1,6 +1,13 @@
 import type { MetadataRoute } from 'next'
+import { headers } from 'next/headers'
+import { brandOrigin, parseBrandDomains, siteForHost } from '@/lib/brands/domains'
 
-export default function robots(): MetadataRoute.Robots {
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  const domains = parseBrandDomains(process.env.BRAND_DOMAINS)
+  const site = siteForHost((await headers()).get('host'), domains)
+  if (site) {
+    return { rules: { userAgent: '*', allow: '/', disallow: ['/api/'] }, sitemap: `${brandOrigin(site, domains)}/sitemap.xml` }
+  }
   return {
     rules: {
       userAgent: '*',

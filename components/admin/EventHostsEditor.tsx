@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
+import { BRAND_SITE_KEYS, BRAND_SITE_LABEL } from '@/lib/hosts/label'
 
 type Host = { id: string; name: string; active: boolean }
 type Current = { primary: { id: string; name: string } | null; cohosts: { id: string; name: string }[] }
@@ -13,29 +14,34 @@ export function EventHostsEditor({ eventId }: { eventId: string }) {
   const [primary, setPrimary] = useState('')
   const [cohosts, setCohosts] = useState<string[]>([])
   const [shownName, setShownName] = useState<string | null>(null)
+  const [extraSites, setExtraSites] = useState<string[]>([])
+  const [sites, setSites] = useState<string[]>([])
   const [msg, setMsg] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     void fetch(`/api/admin/events/${eventId}/hosts`).then(async (r) => {
       if (!r.ok) return
-      const d = (await r.json()) as { ready: boolean; hosts: Host[]; current: Current; shown: Current }
+      const d = (await r.json()) as { ready: boolean; hosts: Host[]; current: Current; shown: Current; extraSites?: string[]; sites?: string[] }
       setReady(d.ready)
       setHosts(d.hosts)
       setPrimary(d.current.primary?.id ?? '')
       setCohosts(d.current.cohosts.map((c) => c.id))
       setShownName(d.shown.primary?.name ?? null)
+      setExtraSites(d.extraSites ?? [])
+      setSites(d.sites ?? [])
     })
   }, [eventId])
 
   async function save() {
     setSaving(true)
     setMsg(null)
-    const r = await fetch(`/api/admin/events/${eventId}/hosts`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ primaryId: primary || null, cohostIds: cohosts }) })
-    const d = (await r.json().catch(() => ({}))) as { error?: string; current?: Current }
+    const r = await fetch(`/api/admin/events/${eventId}/hosts`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ primaryId: primary || null, cohostIds: cohosts, extraSites }) })
+    const d = (await r.json().catch(() => ({}))) as { error?: string; current?: Current; sites?: string[] }
     setSaving(false)
     if (!r.ok) return setMsg(d.error ?? 'Could not save')
     setShownName(d.current?.primary?.name ?? null)
+    setSites(d.sites ?? [])
     setMsg('Saved')
   }
 
@@ -65,6 +71,16 @@ export function EventHostsEditor({ eventId }: { eventId: string }) {
               </label>
             ))}
           </div>
+          <p className="mt-4 text-xs text-zinc-400">Also list on (hosts&apos; own sites are automatic; lovenrnb.com lists every event)</p>
+          <div className="mt-1 flex flex-wrap gap-2">
+            {BRAND_SITE_KEYS.map((k) => (
+              <label key={k} className={`cursor-pointer rounded-full border px-3 py-1 text-xs ${extraSites.includes(k) ? 'border-white bg-white text-black' : 'border-zinc-700 text-zinc-300'}`}>
+                <input type="checkbox" className="sr-only" checked={extraSites.includes(k)} onChange={(e) => setExtraSites((c) => (e.target.checked ? [...c, k] : c.filter((x) => x !== k)))} />
+                {BRAND_SITE_LABEL[k]}
+              </label>
+            ))}
+          </div>
+          {sites.length > 0 && <p className="mt-2 text-xs text-zinc-500">Listed on: lovenrnb.com, {sites.map((k) => BRAND_SITE_LABEL[k as keyof typeof BRAND_SITE_LABEL] ?? k).join(', ')}</p>}
           <div className="mt-3 flex items-center gap-3">
             <button type="button" onClick={save} disabled={saving} className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-black disabled:opacity-50">{saving ? 'Saving…' : 'Save hosts'}</button>
             {msg && <span className="text-xs text-zinc-400">{msg}</span>}

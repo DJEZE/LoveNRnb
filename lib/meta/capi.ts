@@ -1,3 +1,4 @@
+import type { MetaBrandParams } from './brand-params'
 /**
  * Meta Conversions API (server-side).
  * Sends Purchase to https://graph.facebook.com/v19.0/{pixel_id}/events.
@@ -70,6 +71,8 @@ export interface CapiPurchaseParams {
   numItems: number
   user: CapiUserData
   eventTime?: number
+  /** Brand tags (brand, source_domain, event_city…) so the shared pixel can be split by brand. */
+  brand?: MetaBrandParams
 }
 
 export function buildCapiUserData(user: CapiUserData): Record<string, unknown> {
@@ -106,6 +109,7 @@ export function buildCapiPurchasePayload(params: CapiPurchaseParams): Record<str
           currency: 'USD',
           value: params.value,
           num_items: params.numItems,
+          ...(params.brand ?? {}),
         },
         event_source_url: `${metaSiteOrigin()}/e/${params.eventSlug}`,
       },

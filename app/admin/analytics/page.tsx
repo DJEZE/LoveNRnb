@@ -3,14 +3,17 @@ import { requireAdminPage } from '@/lib/admin/page-guard'
 import { getPrisma } from '@/lib/tickets/db'
 import { formatCents } from '@/lib/tickets/money'
 import { formatChicagoDate } from '@/lib/tickets/zoned-time'
+import { displayHosts, hostNames } from '@/lib/hosts/label'
+import { loadEventHosts, loadHosts } from '@/lib/hosts/store'
 
 export const dynamic = 'force-dynamic'
 
-export default async function AdminAnalyticsPage() {
+export default async function AdminAnalyticsPage({ searchParams }: { searchParams: Promise<{ brand?: string }> }) {
   await requireAdminPage()
   const prisma = getPrisma()
+  const brand = (await searchParams).brand ?? 'all'
 
-  const events = await prisma.event.findMany({
+  const allEvents = await prisma.event.findMany({
     orderBy: { startsAt: 'desc' },
     include: {
       venue: { select: { name: true, city: true, state: true } },
@@ -18,12 +21,22 @@ export default async function AdminAnalyticsPage() {
     },
   })
 
+  // Brand filter: an event belongs to each of its hosts (primary and co-hosts). "All brands" counts every
+  // order exactly once, under its one event, however many brand sites list it.
+  const [hostList, hostMap] = await Promise.all([loadHosts(), loadEventHosts(allEvents.map((e) => e.id))])
+  const shownHosts = new Map(allEvents.map((e) => [e.id, displayHosts(hostMap.get(e.id), e.brand)]))
+  const events = allEvents.filter((e) => {
+    if (brand === 'all') return true
+    const h = shownHosts.get(e.id)
+    if (brand === 'none') return !h?.primary
+    return h?.primary?.slug === brand || (h?.cohosts ?? []).some((c) => c.slug === brand)
+  })
   const eventIds = events.map((e) => e.id)
 
   const [orders, refunds, checkIns] = await Promise.all([
     prisma.order.findMany({
       where: { eventId: { in: eventIds }, status: { in: ['paid', 'partially_refunded', 'refunded'] } },
-      select: { eventId: true, totalCents: true, status: true },
+      select: { eventId: true, totalCents: true, status: true, buyerFeeCents: true },
     }),
     prisma.refund.findMany({
       where: { order: { eventId: { in: eventIds } } },
@@ -40,8 +53,10 @@ export default async function AdminAnalyticsPage() {
   const refundsByEvent = new Map<string, number>()
   const checkInsByEvent = new Map<string, number>()
 
+  let totalFees = 0
   for (const o of orders) {
     revenueByEvent.set(o.eventId, (revenueByEvent.get(o.eventId) ?? 0) + o.totalCents)
+    totalFees += o.buyerFeeCents
   }
   for (const r of refunds) {
     const eid = r.order.eventId
@@ -78,14 +93,23 @@ export default async function AdminAnalyticsPage() {
     { label: 'Net Revenue', value: formatCents(totalNetRevenue) },
     { label: 'Tickets Sold', value: totalTicketsSold.toLocaleString() },
     { label: 'Check-ins', value: totalCheckIns.toLocaleString() },
+    { label: 'Ticketing fees', value: formatCents(totalFees) },
+    { label: 'Avg ticket', value: formatCents(totalTicketsSold ? Math.round(totalNetRevenue / totalTicketsSold) : 0) },
   ]
+  const chips = [{ slug: 'all', name: 'All brands' }, ...hostList.filter((h) => h.active).map((h) => ({ slug: h.slug, name: h.name })), { slug: 'none', name: 'No host set' }]
 
   return (
     <div className="p-8">
-      <h1 className="text-xl font-bold text-white mb-6">Analytics</h1>
+      <h1 className="text-xl font-bold text-white mb-4">Analytics</h1>
+      <nav className="mb-6 flex flex-wrap gap-2" aria-label="Brand">
+        {chips.map((c) => (
+          <Link key={c.slug} href={c.slug === 'all' ? '/admin/analytics' : `/admin/analytics?brand=${c.slug}`} className={`rounded-full px-3 py-1.5 text-xs ${brand === c.slug ? 'bg-white text-black' : 'bg-zinc-900 text-zinc-300 hover:bg-zinc-800'}`}>{c.name}</Link>
+        ))}
+      </nav>
+      {brand !== 'all' && <p className="mb-4 text-xs text-zinc-500">Collab events count under each of their brands here, and once in All brands.</p>}
 
       {/* Stat cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-10">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-10">
         {statCards.map((s) => (
           <div key={s.label} className="bg-zinc-900 border border-zinc-800 p-5 rounded">
             <p className="text-xs text-zinc-500 uppercase tracking-widest mb-1">{s.label}</p>
@@ -104,6 +128,7 @@ export default async function AdminAnalyticsPage() {
             <thead>
               <tr className="border-b border-zinc-800 text-zinc-400 text-xs uppercase tracking-wider">
                 <th className="pb-3 pr-6">Event</th>
+                <th className="pb-3 pr-6">Hosted by</th>
                 <th className="pb-3 pr-6">Date</th>
                 <th className="pb-3 pr-6">Venue</th>
                 <th className="pb-3 pr-4 text-right">Sold / Cap</th>
@@ -120,6 +145,7 @@ export default async function AdminAnalyticsPage() {
                       {event.name}
                     </Link>
                   </td>
+                  <td className="py-3 pr-6 text-zinc-400">{hostNames(shownHosts.get(event.id)) ?? <span className="text-amber-400">Not set</span>}</td>
                   <td className="py-3 pr-6 text-zinc-400">
                     {formatChicagoDate(new Date(event.startsAt))}
                   </td>
@@ -144,7 +170,7 @@ export default async function AdminAnalyticsPage() {
             </tbody>
             <tfoot>
               <tr className="border-t border-zinc-700 text-xs font-semibold text-zinc-400 uppercase tracking-wider">
-                <td className="pt-3 pr-6" colSpan={3}>Total</td>
+                <td className="pt-3 pr-6" colSpan={4}>Total</td>
                 <td className="pt-3 pr-4 text-right text-white">{totalTicketsSold.toLocaleString()}</td>
                 <td className="pt-3 pr-4 text-right text-white">{totalCheckIns.toLocaleString()}</td>
                 <td className="pt-3 pr-4 text-right text-white">{formatCents(totalGrossRevenue)}</td>

@@ -50,3 +50,24 @@ export function legacyBrandForHosts(hostSlugs: string[]): 'lovenrnb' | 'offthewa
   if (otw) return 'offthewall'
   return 'lovenrnb'
 }
+
+/** Brand websites. lovenrnb.com lists every event; these are the extra brand sites. */
+export const BRAND_SITE_KEYS = ['offthewall', 'closequarterz', 'fiftyhospitality', 'djeze'] as const
+export type BrandSiteKey = (typeof BRAND_SITE_KEYS)[number]
+export const BRAND_SITE_LABEL: Record<BrandSiteKey, string> = {
+  offthewall: 'OFFTHEWALL', closequarterz: 'CloseQuarterz', fiftyhospitality: 'Fifty Hospitality', djeze: 'DJEZE',
+}
+const HOST_SITE: Record<string, BrandSiteKey> = {
+  'off-the-wall': 'offthewall', closequarterz: 'closequarterz', 'fifty-hospitality': 'fiftyhospitality', 'djeze-and-friends': 'djeze',
+}
+
+/** Sites an event is listed on: its hosts' own sites plus any extra sites an admin ticked. */
+export function eventSites(hosts: EventHosts | null | undefined, extra: string[] = []): BrandSiteKey[] {
+  const out = new Set<BrandSiteKey>()
+  for (const h of [hosts?.primary, ...(hosts?.cohosts ?? [])]) {
+    const site = h ? HOST_SITE[h.slug] : undefined
+    if (site) out.add(site)
+  }
+  for (const s of extra) if ((BRAND_SITE_KEYS as readonly string[]).includes(s)) out.add(s as BrandSiteKey)
+  return BRAND_SITE_KEYS.filter((k) => out.has(k))
+}

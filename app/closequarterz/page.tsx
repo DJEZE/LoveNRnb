@@ -14,7 +14,7 @@ const STATIC_VIDEOS = [
 ]
 
 export const metadata: Metadata = {
-  title: 'Close Quarterz — Up Close. Unfiltered. Unforgettable.',
+  title: { absolute: 'Close Quarterz — Up Close. Unfiltered. Unforgettable.' },
   description: 'An in-person music experience blending live artists and DJs in Houston. Only a few will witness in person. A LoveNRnB property.',
 }
 

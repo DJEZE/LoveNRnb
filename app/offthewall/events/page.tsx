@@ -13,7 +13,7 @@ export const revalidate = 60
 
 export default async function OffTheWallEventsPage() {
   const allEvents = await listPublicEvents()
-  const events = allEvents.filter((e) => e.brand === 'offthewall' || e.brand === 'collab')
+  const events = allEvents.filter((e) => e.brand === 'offthewall' || e.brand === 'collab' || e.sites.includes('offthewall'))
 
   return (
     <main className="bg-black min-h-screen pt-28">

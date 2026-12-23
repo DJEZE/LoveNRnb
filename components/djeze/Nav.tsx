@@ -5,6 +5,8 @@ const LINKS = [
   { href: '/djeze/events', label: 'Events' },
   { href: '/djeze/music', label: 'Music & Mixes' },
   { href: '/djeze/portfolio', label: 'Portfolio' },
+  { href: '/djeze/journal', label: 'Journal' },
+  { href: '/djeze/press', label: 'Press' },
   { href: '/djeze/contact', label: 'Contact' },
 ]
 
