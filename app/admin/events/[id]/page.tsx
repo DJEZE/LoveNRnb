@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
+import { EventHostsEditor } from '@/components/admin/EventHostsEditor'
 import { TABLE_GUESTS } from '@/lib/tickets/bundle'
 import { formatCents } from '@/lib/tickets/money'
 import { GENDER_LABELS, type BuyerGender } from '@/lib/tickets/buyer'
@@ -204,6 +205,7 @@ function AdminEventScreen() {
       {tab === 'details' && (
         <>
           <DetailsTab event={event} onSaved={setEvent} />
+          <EventHostsEditor eventId={id} />
           <LineupEditor eventId={id} initial={event.performers ?? []} />
         </>
       )}

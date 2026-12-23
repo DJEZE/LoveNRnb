@@ -1,6 +1,7 @@
 import { PKPass } from 'passkit-generator'
 import { getPrisma } from './db'
 import { entryLabelsForTickets, withEntryLabel } from './type-scan-window'
+import { hostedByForEvent } from '@/lib/hosts/store'
 import { loadSigningKeys, signTicketToken } from './qr'
 import { SAMPLE_BANNER } from './config'
 
@@ -181,6 +182,7 @@ export async function generateApplePass(
   const doorsLabel = formatPassTime(order.event.doorsAt, tz)
   const venue = order.event.venue
   const entry = (await entryLabelsForTickets(getPrisma(), [ticket.id], tz)).get(ticket.id)
+  const hostedBy = await hostedByForEvent(order.event.id, (order.event as { brand?: string }).brand).catch(() => null)
 
   const passJson = {
     formatVersion: 1,
@@ -204,6 +206,7 @@ export async function generateApplePass(
       secondaryFields: [
         { key: 'date', label: 'DATE', value: dateLabel },
         { key: 'time', label: 'SHOW', value: timeLabel },
+        ...(hostedBy ? [{ key: 'host', label: 'HOSTED BY', value: hostedBy.replace(/^Hosted by /, '') }] : []),
       ],
       auxiliaryFields: [
         { key: 'doors', label: 'DOORS', value: doorsLabel },
@@ -211,6 +214,7 @@ export async function generateApplePass(
         { key: 'type', label: 'TICKET', value: withEntryLabel(ticket.ticketType.name, entry) },
       ],
       backFields: [
+        ...(hostedBy ? [{ key: 'hostedBy', label: 'Hosted By', value: `${hostedBy.replace(/^Hosted by /, '')}. Tickets powered by LoveNRnB.` }] : []),
         ...(entry ? [{ key: 'entry', label: 'Entry Window', value: `${entry}. You must arrive and have your ticket scanned by then. Admission is not guaranteed after the cutoff; a new ticket may be required.` }] : []),
         { key: 'holder', label: 'Ticket Holder', value: ticket.ownerName },
         { key: 'age', label: 'Age Policy', value: order.event.agePolicy },

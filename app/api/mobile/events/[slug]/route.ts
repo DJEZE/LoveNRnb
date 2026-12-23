@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { buildSections } from '@/lib/mobile-sheet'
+import { displayHosts, HOST_CONTACT_EMAIL, hostedByLabel, hostNames, POWERED_BY } from '@/lib/hosts/label'
 import { getPublicEventBySlug } from '@/lib/tickets/catalog'
 import { eventAboutText, eventHidesAddress, eventTagline, formatEventSchedule, publicAddress } from '@/lib/tickets/event-display'
 import { eventHeroImages } from '@/lib/tickets/event-images'
@@ -8,9 +9,6 @@ import { buyOffer, publicFromCents } from '@/lib/tickets/offer'
 import { getCachedSpotifySong } from '@/lib/spotify-cache'
 import { withSpotifyFallback } from '@/lib/spotify'
 
-// Same host constants as components/event/PublicEventPage.tsx.
-const HOST_NAME = 'LoveNRnB'
-const HOST_EMAIL = 'eze@lovenrnb.com'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -20,6 +18,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const event = await getPublicEventBySlug(slug)
   if (!event) return NextResponse.json({ error: 'Event not found' }, { status: 404 })
   const { sections } = buildSections(event)
+  const hosts = displayHosts(event.hosts, event.brand)
   const offer = buyOffer({ salesMode: event.salesMode, tiers: event.tiers, fromCents: publicFromCents(event.tiers) })
   const spotify = await withSpotifyFallback(event.spotifyTrackUrl, (url) => getCachedSpotifySong(url)).catch(() => null)
   return NextResponse.json({
@@ -42,7 +41,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
       salesMode: event.salesMode,
       endsAt: event.endsAt,
       timeZone: event.venue.timezone,
-      host: { name: HOST_NAME, email: HOST_EMAIL, verified: true },
+      // The app shows host.name as "Hosted by". Same source as the website (event host links).
+      host: { name: hostNames(hosts) ?? '', email: HOST_CONTACT_EMAIL, verified: !!hosts.primary },
+      hosts: { primary: hosts.primary, cohosts: hosts.cohosts, label: hostedByLabel(hosts) },
+      poweredBy: POWERED_BY,
       spotify: spotify ? { title: spotify.title, artist: spotify.artist ?? null, artUrl: absoluteUrl(spotify.artUrl), openUrl: spotify.openUrl } : null,
       buy: { label: offer.label, enabled: offer.enabled },
     },

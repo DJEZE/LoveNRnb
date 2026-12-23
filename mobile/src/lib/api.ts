@@ -55,6 +55,9 @@ export type OwnedTicket = {
   signedToken: string | null
   applePassUrl: string | null
   pendingTransfer: boolean
+  /** "Hosted by …" and "Venue — City, ST". Older servers leave these out. */
+  hostedBy?: string | null
+  venueLabel?: string | null
   /** Tickets of this type in the same order, and this ticket's number among them. */
   quantity?: number
   position?: number

@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
 import { getPrisma } from '@/lib/tickets/db'
 import { publicVisible } from '@/lib/tickets/visibility'
+import { displayHosts } from '@/lib/hosts/label'
+import { hostTablesReady, loadOneEventHosts } from '@/lib/hosts/store'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -42,6 +44,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!existing.venue.address.trim()) missing.push('Add the venue street address')
   if (!existing.venue.postalCode.trim()) missing.push('Add the venue ZIP code')
   if (!existing.ticketTypes.some(isSellable)) missing.push('Add at least one sellable ticket')
+  // Every public event needs a "Hosted by". Enforced once the host tables exist (they fail open before the SQL is run).
+  if (await hostTablesReady()) {
+    const hosts = displayHosts(await loadOneEventHosts(id), existing.brand)
+    if (!hosts.primary) missing.push('Pick who the event is hosted by')
+  }
   if (missing.length > 0) {
     return NextResponse.json({ error: `${missing.join('. ')}.` }, { status: 400 })
   }

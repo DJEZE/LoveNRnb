@@ -21,11 +21,15 @@ type Ticket = {
   signedToken: string | null
   applePassUrl: string | null
   pendingTransfer: boolean
+  hostedBy?: string | null
+  venueLabel?: string | null
 }
 
 type GroupedEvent = {
   eventName: string
   eventDate: string | null
+  hostedBy?: string | null
+  venueLabel?: string | null
   tickets: Ticket[]
 }
 
@@ -33,7 +37,7 @@ function groupByEvent(tickets: Ticket[]): GroupedEvent[] {
   const map = new Map<string, GroupedEvent>()
   for (const t of tickets) {
     const key = `${t.eventName}__${t.eventDate}`
-    if (!map.has(key)) map.set(key, { eventName: t.eventName, eventDate: t.eventDate, tickets: [] })
+    if (!map.has(key)) map.set(key, { eventName: t.eventName, eventDate: t.eventDate, hostedBy: t.hostedBy, venueLabel: t.venueLabel, tickets: [] })
     map.get(key)!.tickets.push(t)
   }
   return Array.from(map.values())
@@ -110,6 +114,8 @@ export default async function TicketsPage() {
               <div key={`${group.eventName}__${group.eventDate}`}>
                 <div className="mb-3">
                   <h2 className="font-display font-black uppercase text-white text-xl leading-tight">{group.eventName}</h2>
+                  {group.hostedBy && <p className="font-body text-xs text-zinc-300 mt-0.5">{group.hostedBy}</p>}
+                  {group.venueLabel && <p className="font-body text-xs text-zinc-500 mt-0.5">{group.venueLabel}</p>}
                   {dateLabel && <p className="font-body text-xs text-zinc-500 mt-0.5">{dateLabel}</p>}
                 </div>
                 <div className="space-y-3">

@@ -1,4 +1,6 @@
 import { entryLabels, withEntryLabel } from './type-scan-window'
+import { displayHosts, hostedByLabel } from '@/lib/hosts/label'
+import { loadEventHosts } from '@/lib/hosts/store'
 import { ConfigError, siteOrigin } from './config'
 import { getPrisma } from './db'
 import { emailsMatch } from './access-code'
@@ -16,6 +18,9 @@ export type OwnedTicket = {
   signedToken: string | null
   applePassUrl: string | null
   pendingTransfer: boolean
+  /** "Hosted by …", or null when the event has no host. */
+  hostedBy: string | null
+  venueLabel: string | null
 }
 
 /** A pass is shown only to the current owner, never from an order number. */
@@ -31,7 +36,7 @@ export async function listOwnedTickets(email: string, now = new Date()): Promise
       status: { in: ['issued', 'checked_in'] },
     },
     include: {
-      event: { select: { name: true, startsAt: true, venue: { select: { timezone: true } } } },
+      event: { select: { name: true, brand: true, startsAt: true, venue: { select: { timezone: true, name: true, city: true, state: true } } } },
       order: { select: { publicNumber: true } },
       ticketType: { select: { name: true, admits: true } },
     },
@@ -66,6 +71,7 @@ export async function listOwnedTickets(email: string, now = new Date()): Promise
   const origin = siteOrigin()
   // "Valid until 10:30 PM" on ticket types with their own entry window.
   const labels = await entryLabels(prisma, tickets.map((ticket) => ({ ticketTypeId: ticket.ticketTypeId, timeZone: ticket.event.venue?.timezone })))
+  const hosts = await loadEventHosts([...new Set(tickets.map((ticket) => ticket.eventId))])
   return tickets.map((ticket) => {
     const signedToken = sign(ticket.id, ticket.eventId, ticket.tokenVersion)
     const applePassUrl = signedToken && appleEnabled && ticket.status === 'issued'
@@ -82,6 +88,8 @@ export async function listOwnedTickets(email: string, now = new Date()): Promise
       signedToken,
       applePassUrl,
       pendingTransfer: pendingIds.has(ticket.id),
+      hostedBy: hostedByLabel(displayHosts(hosts.get(ticket.eventId), ticket.event.brand)),
+      venueLabel: ticket.event.venue ? `${ticket.event.venue.name} — ${ticket.event.venue.city}, ${ticket.event.venue.state}` : null,
     }
   })
 }

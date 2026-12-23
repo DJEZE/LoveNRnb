@@ -70,6 +70,8 @@ export type TicketEmailInput = {
   buyer?: { name: string; email: string; phone?: string | null }
   logoSrc?: string
   stampedAt?: Date
+  /** "Hosted by …" — who is putting the event on. LoveNRnB stays the ticketing platform. */
+  hostedBy?: string | null
 }
 
 export type ApologyEmailInput = {
@@ -169,6 +171,7 @@ export function buildTicketEmail(input: TicketEmailInput): RenderedTicketEmail {
     hasTickets ? DOOR_LINE : '',
     '',
     `You're in: ${input.eventName}`,
+    input.hostedBy ? `${input.hostedBy} · Tickets by LoveNRnB` : '',
     showDate,
     `Show ${showTime}`,
     doorsLabel,
@@ -212,6 +215,7 @@ export function buildTicketEmail(input: TicketEmailInput): RenderedTicketEmail {
     contentRow(`
       <p style="margin:0 0 8px;font-family:${FONT};font-size:12px;line-height:16px;letter-spacing:0.18em;text-transform:uppercase;color:${RED};">You're in</p>
       <h1 style="margin:0;font-family:${FONT};font-size:32px;line-height:36px;font-weight:700;color:${INK};">${escapeHtml(input.eventName)}</h1>
+      ${input.hostedBy ? `<p style="margin:6px 0 0;font-family:${FONT};font-size:14px;line-height:20px;color:${CREAM};">${escapeHtml(input.hostedBy)} · Tickets by LoveNRnB</p>` : ''}
       <p style="margin:16px 0 0;font-family:${FONT};font-size:18px;line-height:24px;color:${CREAM};">${escapeHtml(showDate)}</p>
       <p style="margin:4px 0 0;font-family:${FONT};font-size:16px;line-height:22px;color:${INK};">Show ${escapeHtml(showTime)}</p>
       <p style="margin:2px 0 0;font-family:${FONT};font-size:16px;line-height:22px;color:${INK};">${escapeHtml(doorsLabel)}</p>

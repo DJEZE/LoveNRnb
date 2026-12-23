@@ -1,7 +1,8 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource react */
 import type { Metadata } from 'next'
-import { BadgeCheck } from 'lucide-react'
+import { EventHost } from '@/components/event/EventHost'
+import { displayHosts, HOST_CONTACT_EMAIL, hostedByLabel, hostNames, POWERED_BY } from '@/lib/hosts/label'
 import { Footer } from '@/components/Footer'
 import { EventAbout } from '@/components/event/AboutBlock'
 import { EventLineup } from '@/components/event/EventLineup'
@@ -25,8 +26,6 @@ import type { PublicGuestlist } from '@/lib/tickets/guestlist-view'
 import { Suspense } from 'react'
 import { LazyMap } from '@/components/event/LazyMap'
 
-const HOST_NAME = 'LoveNRnB'
-const HOST_EMAIL = 'eze@lovenrnb.com'
 
 export function eventPageMetadata(view: EventView | null): Metadata {
   if (!view) return { title: 'Event' }
@@ -87,6 +86,7 @@ export function PublicEventPage({
     url: pageUrl,
   })
   const when = `${schedule.date} · ${schedule.time}`
+  const hosts = displayHosts(event.hosts, event.brand)
   const aboutMeta = `${schedule.date} | ${event.venue.city || event.venue.name}`
   const shownGuestlist = draftPreview || !guestlist || guestlist.count < 1 ? null : guestlist
 
@@ -112,13 +112,7 @@ export function PublicEventPage({
               </div>
             ) : null}
             <div className="flex items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2">
-                <p className="truncate font-body text-sm text-white">{HOST_NAME}</p>
-                <span className="inline-flex text-gold" title="Verified host">
-                  <BadgeCheck size={16} aria-hidden />
-                  <span className="sr-only">Verified host</span>
-                </span>
-              </div>
+              {hosts.primary ? <EventHost hosts={hosts} /> : <span />}
               {images.length === 0 ? (
                 <EventActions slug={event.slug} eventName={event.name} tagline={tagline} />
               ) : null}
@@ -150,14 +144,15 @@ export function PublicEventPage({
 
             <EventLineup performers={event.lineup} />
 
+            {hosts.primary ? (
             <section className="mt-8 border-t border-white/10 pt-8">
               <h2 className="mb-3 font-body text-xs uppercase tracking-[0.22em] text-white/50">Hosted by</h2>
               <div className="border border-white/10 p-4">
-                <p className="font-body text-white">{HOST_NAME}</p>
-                <p className="mt-1 font-body text-xs text-white/45">Verified host</p>
+                <p className="font-body text-white">{hostNames(hosts)}</p>
+                <p className="mt-1 font-body text-xs text-white/45">Verified host · {POWERED_BY}</p>
                 <div className="mt-4">
                   <a
-                    href={`mailto:${HOST_EMAIL}?subject=${encodeURIComponent(event.name)}`}
+                    href={`mailto:${HOST_CONTACT_EMAIL}?subject=${encodeURIComponent(event.name)}`}
                     className="inline-flex h-10 items-center border border-white/20 px-4 font-body text-xs font-semibold uppercase tracking-[0.16em] text-white"
                   >
                     Contact
@@ -165,6 +160,7 @@ export function PublicEventPage({
                 </div>
               </div>
             </section>
+            ) : null}
 
             <EventAbout title={event.name} meta={aboutMeta} longDescription={event.longDescription} />
 
@@ -211,6 +207,7 @@ export function PublicEventPage({
         slug={event.slug}
         eventId={event.id}
         eventName={event.name}
+        hostedBy={hostedByLabel(hosts)}
         tiers={publicTiers}
         groups={event.groups}
         label={offer.label}
