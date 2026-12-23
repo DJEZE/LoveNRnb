@@ -113,15 +113,15 @@ export default function EventDetail() {
         ) : null}
 
         <View style={s.body}>
+          <Text style={s.name}>{full.name}</Text>
+          {d.doorsLabel ? <Text style={s.muted}>Doors {d.doorsLabel}</Text> : null}
+          <Text style={s.age}>{d.agePolicy}</Text>
           {d.host.name ? (
             <View style={s.hostRow}>
               <Text style={s.host}>Hosted by {d.host.name}</Text>
               {d.host.verified ? <Ionicons name="checkmark-circle" size={17} color={colors.gold} /> : null}
             </View>
           ) : null}
-          <Text style={s.name}>{full.name}</Text>
-          {d.doorsLabel ? <Text style={s.muted}>Doors {d.doorsLabel}</Text> : null}
-          <Text style={s.age}>{d.agePolicy}</Text>
           <Text style={s.venue}>{full.venue.name}</Text>
           <Text style={s.when}>{when}</Text>
 

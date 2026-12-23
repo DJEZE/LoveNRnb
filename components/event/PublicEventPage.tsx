@@ -111,12 +111,11 @@ export function PublicEventPage({
                 <EventHero images={images} slug={event.slug} eventName={event.name} tagline={tagline} />
               </div>
             ) : null}
-            <div className="flex items-center justify-between gap-3">
-              {hosts.primary ? <EventHost hosts={hosts} /> : <span />}
-              {images.length === 0 ? (
+            {images.length === 0 ? (
+              <div className="flex items-center justify-end gap-3">
                 <EventActions slug={event.slug} eventName={event.name} tagline={tagline} />
-              ) : null}
-            </div>
+              </div>
+            ) : null}
 
             <h2 className="mt-5 font-display text-4xl font-black leading-[0.95] tracking-tight lg:hidden" aria-hidden="true">
               {event.name}
@@ -125,7 +124,8 @@ export function PublicEventPage({
               <p className="mt-4 font-body text-xs text-white/45">Doors {event.doorsLabel}</p>
             ) : null}
             <p className={`${event.doorsAt !== event.startsAt ? 'mt-1' : 'mt-4'} font-body text-xs uppercase tracking-[0.14em] text-white/40`}>{event.agePolicy}</p>
-            <p className="mt-3 font-body text-sm text-white">{event.venue.name}</p>
+            {hosts.primary ? <EventHost hosts={hosts} className="mt-3" /> : null}
+            <p className={`${hosts.primary ? 'mt-1' : 'mt-3'} font-body text-sm text-white`}>{event.venue.name}</p>
             <p className="mt-1 font-body text-sm text-white/70 lg:hidden">{when}</p>
             {shownGuestlist ? (
               <GuestlistCard
