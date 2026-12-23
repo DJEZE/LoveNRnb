@@ -49,6 +49,7 @@ const WEBSITE_PATHS: Record<BrandKey, string[]> = {
   fest: ['/fest'],
   offthewall: ['/offthewall', '/offthewall/recap'],
   closequarterz: ['/closequarterz'],
+  baldkittyfridays: ['/djeze/djeze-and-friends'],
 }
 
 // Website headings that end in an accent line, by brand and block id.

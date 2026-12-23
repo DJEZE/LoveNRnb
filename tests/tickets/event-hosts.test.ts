@@ -159,3 +159,13 @@ test('one event, many sites: hosts list it on their own sites, admins can add mo
   assert.deepEqual(eventSites({ primary: DF, cohosts: [OTW] }), ['offthewall', 'djeze'])
   assert.deepEqual(eventSites({ primary: h('lovenrnb', 'LoveNRnB'), cohosts: [] }, ['bogus']), [])
 })
+
+test('app: DJEZE & Friends events go in the Bald Kitty Fridays tile', async () => {
+  const { brandKeyForEvent } = await import('../../lib/mobile-events')
+  const { BRAND_KEYS, brandContent } = await import('../../lib/mobile-brands')
+  assert.equal(brandKeyForEvent({ name: 'DJEZE & Friends', slug: 'djeze-friends-jan-8', brand: 'lovenrnb', hostSlugs: ['djeze-and-friends'] }), 'baldkittyfridays')
+  assert.equal(brandKeyForEvent({ name: 'Bald Kitty Fridays', slug: 'bkf', brand: 'lovenrnb' }), 'baldkittyfridays')
+  assert.equal(brandKeyForEvent({ name: 'The Valentines Experience', slug: 'v', brand: 'lovenrnb', hostSlugs: ['lovenrnb'] }), 'live')
+  assert.ok(BRAND_KEYS.includes('baldkittyfridays'))
+  assert.equal(brandContent('baldkittyfridays', '').name, 'Bald Kitty Fridays')
+})
