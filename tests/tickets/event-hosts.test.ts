@@ -100,3 +100,27 @@ test('ticketing attribution is LoveNRnB, never Fifty Hospitality; the app stays 
   assert.equal(appJson.expo.name, 'LoveNRnB')
   assert.equal(appJson.expo.ios.bundleIdentifier, 'com.lovenrnb.app')
 })
+
+test('Brevo CITY keeps every city a buyer has been tagged with', async () => {
+  const { cleanCity, mergeCities, syncBrevoContact } = await import('../../lib/accounts/brevo-contact')
+  assert.equal(mergeCities(null, 'Houston'), 'Houston')
+  assert.equal(mergeCities('Houston', 'Austin'), 'Houston, Austin')
+  assert.equal(mergeCities('Houston, Austin', 'houston'), 'Houston, Austin')
+  assert.equal(mergeCities('Houston', null), 'Houston')
+  assert.equal(cleanCity('  New Orleans<script> '), 'New Orleansscript')
+  assert.equal(cleanCity(''), null)
+  const calls: { url: string; body?: string }[] = []
+  const fake = (async (url: string, init?: RequestInit) => {
+    calls.push({ url, body: init?.body as string | undefined })
+    if (init?.method === 'POST') return new Response(null, { status: 204 })
+    return new Response(JSON.stringify({ attributes: { CITY: 'Houston' } }), { status: 200 })
+  }) as typeof fetch
+  const out = await syncBrevoContact({ email: 'a@b.com', firstName: 'A', lastName: '', phone: null, marketingOptIn: true, city: 'Austin' }, { apiKey: 'k', listId: '3' }, fake)
+  assert.equal(out, 'updated')
+  assert.equal(JSON.parse(calls.at(-1)!.body!).attributes.CITY, 'Houston, Austin')
+  // no city: no lookup, CITY untouched
+  calls.length = 0
+  await syncBrevoContact({ email: 'a@b.com', firstName: 'A', lastName: '', phone: null, marketingOptIn: true }, { apiKey: 'k', listId: '3' }, fake)
+  assert.equal(calls.length, 1)
+  assert.equal(JSON.parse(calls[0].body!).attributes.CITY, undefined)
+})

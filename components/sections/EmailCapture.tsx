@@ -20,7 +20,7 @@ const TICKER_ITEMS = [
   'Artist Announcements', 'Presale Codes', 'Exclusive Offers', 'Lineup Reveals',
 ]
 
-export function EmailCapture() {
+export function EmailCapture({ city }: { city?: string } = {}) {
   const [submitted, setSubmitted] = useState(false)
   const [loading, setLoading] = useState(false)
   const [serverError, setServerError] = useState(false)
@@ -34,7 +34,7 @@ export function EmailCapture() {
       const res = await fetch('/api/subscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: data.email, name: data.name, phone: data.phone || undefined }),
+        body: JSON.stringify({ email: data.email, name: data.name, phone: data.phone || undefined, city }),
       })
       if (!res.ok) throw new Error('Failed')
       reportLead('newsletter')
