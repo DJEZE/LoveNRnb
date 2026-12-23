@@ -15,6 +15,16 @@ import { allocatePublicNumber } from './public-number'
 import { buyerForOrder, type StoredBuyer } from './buyer'
 import { syncBuyerToLaylo } from './laylo'
 import { syncBrevoContact } from '@/lib/accounts/brevo-contact'
+
+/** City of the venue the order is for, for the buyer's Brevo CITY tag. Null on any error. */
+async function orderCity(orderId: string): Promise<string | null> {
+  try {
+    const order = await getPrisma().order.findUnique({ where: { id: orderId }, select: { event: { select: { venue: { select: { city: true } } } } } })
+    return order?.event.venue.city ?? null
+  } catch {
+    return null
+  }
+}
 import { sendOrderPurchaseOnce } from '../meta/capi-order'
 import { hasUtm, utmFromMetadata } from '@/lib/attribution/utm'
 import { after } from 'next/server'
@@ -384,7 +394,7 @@ export async function fulfillPaidSession(
     await recordOrderAttribution(result.orderId, session.metadata)
     await ensureTicketEmail(result.orderId, 'tickets', deps.sender)
     void syncBuyerToLaylo({ email: hold.buyerEmail, name: hold.buyerName, phone: hold.buyerPhone })
-    void syncBrevoContact({ email: hold.buyerEmail, firstName: hold.buyerName ?? '', lastName: '', phone: hold.buyerPhone, marketingOptIn: true }, { apiKey: process.env.BREVO_API_KEY, listId: process.env.BREVO_LIST_ID })
+    void orderCity(result.orderId).then((city) => syncBrevoContact({ email: hold.buyerEmail, firstName: hold.buyerName ?? '', lastName: '', phone: hold.buyerPhone, marketingOptIn: true, city }, { apiKey: process.env.BREVO_API_KEY, listId: process.env.BREVO_LIST_ID }))
     fireCapiPurchase(result.orderId, session)
   }
   return result
@@ -557,7 +567,7 @@ export async function fulfillMultiTierSession(
     if (isDoorPlaceholderEmail(holds[0].buyerEmail)) return result
     await ensureTicketEmail(result.orderId, 'tickets', deps.sender)
     void syncBuyerToLaylo({ email: holds[0].buyerEmail, name: holds[0].buyerName, phone: holds[0].buyerPhone })
-    void syncBrevoContact({ email: holds[0].buyerEmail, firstName: holds[0].buyerName ?? '', lastName: '', phone: holds[0].buyerPhone, marketingOptIn: true }, { apiKey: process.env.BREVO_API_KEY, listId: process.env.BREVO_LIST_ID })
+    void orderCity(result.orderId).then((city) => syncBrevoContact({ email: holds[0].buyerEmail, firstName: holds[0].buyerName ?? '', lastName: '', phone: holds[0].buyerPhone, marketingOptIn: true, city }, { apiKey: process.env.BREVO_API_KEY, listId: process.env.BREVO_LIST_ID }))
     fireCapiPurchase(result.orderId, session)
   }
   return result
