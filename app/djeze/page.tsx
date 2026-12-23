@@ -6,6 +6,7 @@ import { DJEZE, djezeEvents } from '@/lib/brands/djeze'
 import { listPublicEvents } from '@/lib/tickets/catalog'
 
 export const revalidate = 60
+export const metadata = { title: { absolute: 'DJEZE — Founder, DJ, Curator' } }
 
 export default async function DjezeHome() {
   const events = await listPublicEvents().catch(() => [])

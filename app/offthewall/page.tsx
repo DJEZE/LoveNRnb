@@ -7,7 +7,7 @@ import { blockById, loadWebBrandDoc } from '@/lib/brand-doc'
 export const revalidate = 60
 
 export const metadata: Metadata = {
-  title: 'OffTheWall — Bring Your Swag. Leave Your Ego.',
+  title: { absolute: 'OffTheWall — Bring Your Swag. Leave Your Ego.' },
   description: 'OffTheWall is bringing the party back. Hip-Hop, R&B, Bounce, Afrobeats, Dancehall, House and everything in between. Come as you are, bring your energy and get OffTheWall. 21+.',
   openGraph: {
     title: 'OffTheWall — Bring Your Swag. Leave Your Ego.',

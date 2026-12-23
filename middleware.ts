@@ -1,7 +1,7 @@
 import { clerkMiddleware } from '@clerk/nextjs/server'
 import { type NextFetchEvent, type NextRequest, NextResponse } from 'next/server'
 import { verifyAdminJWT, ADMIN_JWT_COOKIE } from '@/lib/admin/jwt'
-import { brandRewrite, parseBrandDomains } from '@/lib/brands/domains'
+import { brandRoute, parseBrandDomains } from '@/lib/brands/domains'
 
 const BRAND_DOMAINS = parseBrandDomains(process.env.BRAND_DOMAINS)
 
@@ -60,10 +60,21 @@ function hasClerkCookie(request: NextRequest) {
 }
 
 export default async function middleware(request: NextRequest, event: NextFetchEvent) {
+  // Brand domains (BRAND_DOMAINS) serve their own pages from this same app. Unset = no change at all.
+  const route = brandRoute(request.headers.get('host'), request.nextUrl.pathname, request.nextUrl.search, BRAND_DOMAINS)
+  if (route?.kind === 'redirect') return NextResponse.redirect(route.url, 308)
+  if (route?.kind === 'rewrite') {
+    const res = NextResponse.rewrite(new URL(`${route.path}${request.nextUrl.search}`, request.url))
+    res.headers.set('Link', `<${route.canonical}>; rel="canonical"`)
+    return res
+  }
+  const res = await mainMiddleware(request, event)
+  if (route?.kind === 'canonical' && res) res.headers.set('Link', `<${route.canonical}>; rel="canonical"`)
+  return res
+}
+
+async function mainMiddleware(request: NextRequest, event: NextFetchEvent) {
   const { pathname } = request.nextUrl
-  // Brand domains (BRAND_DOMAINS) serve their own pages from this same app. Unset = no change.
-  const brandPath = brandRewrite(request.headers.get('host'), pathname, BRAND_DOMAINS)
-  if (brandPath) return NextResponse.rewrite(new URL(`${brandPath}${request.nextUrl.search}`, request.url))
   if (pathname.startsWith('/admin')) {
     return adminMiddleware(request)
   }

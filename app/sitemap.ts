@@ -1,8 +1,22 @@
 import type { MetadataRoute } from 'next'
+import { headers } from 'next/headers'
+import { brandOrigin, BRAND_SITES, parseBrandDomains, siteForHost, SITE_PAGES } from '@/lib/brands/domains'
 
 const BASE = 'https://lovenrnb.com'
 
-export default function sitemap(): MetadataRoute.Sitemap {
+/** Each domain lists only its own pages. Brand pages move to their brand domain once it is set up. */
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const domains = parseBrandDomains(process.env.BRAND_DOMAINS)
+  const site = siteForHost((await headers()).get('host'), domains)
+  if (site) {
+    const origin = brandOrigin(site, domains)!
+    return SITE_PAGES[site].map((page) => ({ url: page ? `${origin}/${page}` : origin, lastModified: new Date(), changeFrequency: 'weekly', priority: page ? 0.7 : 1 }))
+  }
+  const moved = BRAND_SITES.filter((s) => brandOrigin(s, domains))
+  return lovenrnbPages().filter((entry) => !moved.some((s) => new URL(entry.url).pathname.startsWith(s)))
+}
+
+function lovenrnbPages(): MetadataRoute.Sitemap {
   return [
     { url: BASE, lastModified: new Date(), changeFrequency: 'weekly', priority: 1 },
     { url: `${BASE}/events`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.9 },
@@ -25,6 +39,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE}/terms`, lastModified: new Date(), changeFrequency: 'yearly', priority: 0.3 },
     { url: `${BASE}/offthewall`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.8 },
     { url: `${BASE}/offthewall/events`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.8 },
-    { url: `${BASE}/offthewall/gallery`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.7 },
+    { url: `${BASE}/offthewall/recap`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.7 },
+    ...(['/closequarterz', '/djeze', '/djeze/djeze-and-friends'] as const).map((path) => ({ url: `${BASE}${path}`, lastModified: new Date(), changeFrequency: 'weekly' as const, priority: 0.7 })),
   ]
 }
