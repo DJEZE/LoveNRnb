@@ -34,6 +34,27 @@ const P = (path: string, origin: string) => `${origin}${path}`
 export function brandContent(key: BrandKey, origin: string): BrandContent {
   const img = (path: string) => P(path, origin)
   switch (key) {
+    case 'baldkittyfridays':
+      return {
+        key,
+        name: 'Bald Kitty Fridays',
+        tagline: 'DJEZE & Friends · Houston',
+        headline: 'Fridays at Bald Kitty.',
+        intro: 'Home of DJEZE & Friends: curated nightlife and DJ experiences at Bald Kitty in Houston. Strictly 21+.',
+        heroImage: img('/images/artists/djeze.jpg'),
+        blocks: [
+          {
+            id: 'what',
+            kicker: 'The Night',
+            paragraphs: [
+              'DJEZE brings friends behind the decks at Bald Kitty. Guest DJs are announced on each event.',
+              'Strictly 21+ with valid ID. Capacity is limited, so tickets can sell out.',
+            ],
+          },
+          { id: 'venue', kicker: 'Where', items: [{ label: 'Bald Kitty', sub: 'Houston, TX' }] },
+          { id: 'property', paragraphs: ['Hosted by DJEZE & Friends. Tickets powered by LoveNRnB.'] },
+        ],
+      }
     case 'live':
       return {
         key,
@@ -190,4 +211,4 @@ export function brandContent(key: BrandKey, origin: string): BrandContent {
   }
 }
 
-export const BRAND_KEYS: BrandKey[] = ['live', 'fest', 'offthewall', 'closequarterz']
+export const BRAND_KEYS: BrandKey[] = ['live', 'fest', 'offthewall', 'closequarterz', 'baldkittyfridays']

@@ -4,15 +4,17 @@ import { getPrisma } from '@/lib/tickets/db'
 import { absoluteUrl } from '@/lib/mobile-url'
 import { publicEventUrl } from '@/lib/tickets/public-url'
 
-export type BrandKey = 'live' | 'fest' | 'offthewall' | 'closequarterz'
+export type BrandKey = 'live' | 'fest' | 'offthewall' | 'closequarterz' | 'baldkittyfridays'
 
 /**
  * Which brand page an event belongs to.
  * OffTheWall page = brand offthewall or collab (same as app/offthewall/events).
  * Fest page = Fest events and "Road to LoveNRnB Fest". Everything else is LoveNRnB Live.
  */
-export function brandKeyForEvent(e: { name: string; slug: string; brand: string }): BrandKey {
+export function brandKeyForEvent(e: { name: string; slug: string; brand: string; hostSlugs?: string[] }): BrandKey {
   const text = `${e.name} ${e.slug}`
+  // Bald Kitty Fridays: every DJEZE & Friends event, plus anything named Bald Kitty Fridays.
+  if (e.hostSlugs?.includes('djeze-and-friends') || /bald[\s-]*kitty[\s-]*fridays?/i.test(text)) return 'baldkittyfridays'
   if (/close[\s-]*quarterz/i.test(text)) return 'closequarterz'
   if (e.brand === 'offthewall' || e.brand === 'collab') return 'offthewall'
   if (/fest|road[\s-]*to/i.test(text)) return 'fest'
@@ -70,7 +72,7 @@ export async function loadMobileEvents(origin: string) {
     agePolicy: e.agePolicy,
     imageUrl: absoluteUrl(e.heroImageUrl ?? firstFlyer(e.flyerUrl)),
     brand: e.brand,
-    brandKey: brandKeyForEvent(e),
+    brandKey: brandKeyForEvent({ ...e, hostSlugs: [shown.primary?.slug, ...shown.cohosts.map((c) => c.slug)].filter((x): x is string => !!x) }),
     venue: e.venue,
     url: publicEventUrl(e.slug, origin),
     /** "Hosted by …" for cards and filters. Null when the event has no host yet. */

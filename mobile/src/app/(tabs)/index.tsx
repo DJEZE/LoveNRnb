@@ -22,10 +22,10 @@ const BRANDS = [
 export default function Home() {
   const [tiles, setTiles] = useState<BrandTile[] | null>(null)
   useEffect(() => { api.brandTiles().then(setTiles).catch(() => setTiles(null)) }, [])
-  const brands = BRANDS.map((b) => {
-    const t = tiles?.find((x) => x.key === b.key)
-    return t ? { ...b, name: t.name, sub: t.tagline, img: t.image ?? b.img } : b
-  })
+  // The server's list decides which tiles show (new ones like Bald Kitty Fridays appear without an app change).
+  const brands = tiles && tiles.length > 0
+    ? tiles.map((t) => ({ key: t.key, name: t.name, sub: t.tagline, img: t.image ?? BRANDS.find((b) => b.key === t.key)?.img ?? `${SITE_URL}/images/hero-concert.jpg` }))
+    : BRANDS
   const { cityEvents, loading, error, refresh } = useEvents()
   const { user } = useUser()
   const featured = cityEvents[0]
