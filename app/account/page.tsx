@@ -2,15 +2,20 @@ import { currentUser } from '@clerk/nextjs/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { ProfileForm } from '@/components/account/ProfileForm'
+import { currentPartner } from '@/lib/partners/access'
 
 export const dynamic = 'force-dynamic'
 
-export default async function AccountPage() {
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ tickets?: string }> }) {
   let user = null
   try {
     user = await currentUser()
   } catch { /* currentUser() failed — treat as not signed in */ }
   if (!user) redirect('/sign-in')
+
+  // Venue partners land on their dashboard. /account?tickets=1 still opens their own tickets.
+  const partner = await currentPartner()
+  if (partner && !(await searchParams).tickets) redirect('/partner')
 
   const firstName = user.firstName ?? 'there'
 
