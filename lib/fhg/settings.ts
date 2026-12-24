@@ -174,7 +174,7 @@ export function siteBrands(s: FhgSettings, includeHidden = false): SiteBrand[] {
     const b = FHG_BRANDS.find((x) => x.slug === slug)!
     const o = s.brands[slug] ?? {}
     return {
-      ...b, description: o.description ?? b.description, cover: o.cover ?? b.cover, ...(o.cover ? { coverPosition: undefined } : {}),
+      ...b, description: o.description ?? b.description, tagline: o.description ? undefined : b.tagline, cover: o.cover ?? b.cover, ...(o.cover ? { coverPosition: undefined } : {}),
       logo: o.logo ? { src: o.logo, w: 1200, h: 700 } : b.logo, socials: o.socials ?? b.socials, video: o.video ?? (slug === 'fifty-fridays' ? DEFAULT_SETTINGS.hero.videoUrl : null), hidden: o.hidden === true,
     }
   }).filter((b) => includeHidden || !b.hidden)

@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { brand } = await params
   const b = (await loadSite()).brands.find((x) => x.slug === brand)
   if (!b) return { title: 'Brand not found', robots: { index: false } }
-  return pageMeta({ title: b.name, description: b.description, path: `/brands/${b.slug}`, image: b.cover })
+  return pageMeta({ title: b.name, description: b.tagline ?? b.description, path: `/brands/${b.slug}`, image: b.cover })
 }
 
 /** The five parts of LoveNRnB, on one page because it is one brand. */
@@ -85,7 +85,7 @@ export default async function BrandPage({ params }: Props) {
         </div>
         <div className="fhg-pad pb-14 pt-40"><div className="fhg-wrap">
           <h1><BrandLogo logo={b.logo} name={b.name} priority sizes="520px" className={b.slug === 'lovenrnb' || b.slug === 'djeze-and-friends' ? 'w-56 sm:w-80' : 'w-72 sm:w-[30rem]'} /></h1>
-          <p className="mt-8 max-w-2xl font-body text-xl leading-relaxed text-white/90 sm:text-2xl">{b.description}</p>
+          <p className="mt-8 max-w-2xl font-body text-xl leading-relaxed text-white/90 sm:text-2xl">{b.tagline ?? b.description}</p>
           <div className="mt-9 flex flex-wrap gap-3">
             {ticketHref ? <TicketLink href={ticketHref} slug={fridays ? 'fiftyfridays' : events[0].slug} brand={b.name} className={btnSolid}>{fridays ? 'Book a Friday' : events[0].cta}</TicketLink> : null}
             {b.officialUrl && !fridays ? <a href={b.officialUrl} className={btnLine}>Visit Official Website</a> : null}
