@@ -96,6 +96,10 @@ test('events: brand labels, hidden events, and weekly Fridays never flood the li
   assert.deepEqual(out.map((e) => e.id), ['a', 'b'])
   assert.deepEqual(out[1].owners, ['djeze-and-friends']); assert.equal(out[1].hostedBy, 'Hosted by DJEZE & Friends')
   assert.equal(selectEvents([ev({ hosts: host('off-the-wall', 'Off The Wall') as never })], DEFAULT_SETTINGS, now)[0].hostedBy, 'Hosted by OFFTHEWALL')
+  // A free ticket reads RSVP, except on DJEZE & Friends nights.
+  const free = { tiers: [{ onSale: true, visibility: 'public', priceCents: 0, faceValueCents: 0, reason: null }] as never }
+  const cta = (o: Partial<PublicEvent>) => selectEvents([ev({ ...free, ...o })], DEFAULT_SETTINGS, now)[0].cta
+  assert.equal(cta({}), 'RSVP'); assert.equal(cta({ hosts: host('djeze-and-friends', 'DJEZE & Friends') as never }), 'Get Tickets')
   assert.equal(out[0].day, 'Sat, Dec 19')
   assert.match(out[0].href, /\/e\/a\?utm_source=fiftyhospitality/)
   assert.deepEqual(selectEvents(list, sanitizeSettings({ events: { hidden: ['a'], featured: [] } }), now).map((e) => e.id), ['b'])
