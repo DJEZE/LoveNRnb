@@ -6,7 +6,7 @@ import { book, decideCelebration, issueStaffEntry, releaseSection, type BookingR
 import { reconcileSession } from '../../lib/fiftyfridays/confirm'
 import { loadBookings, loadCommissions, promoterStats, sessionReport } from '../../lib/fiftyfridays/reports'
 import { runSyncJobs } from '../../lib/fiftyfridays/sync'
-import { admissionStates, ensureSessions, loadExperience, loadSessions, sectionStates, sessionByDate, setSessionStatus, updateExperience, updateSession } from '../../lib/fiftyfridays/store'
+import { admissionStates, applyTemplate, ensureSessions, loadExperience, loadSessions, sectionStates, sessionByDate, setSessionStatus, updateExperience, updateSession } from '../../lib/fiftyfridays/store'
 import { getPrisma } from '../../lib/tickets/db'
 import { typeWindowGate } from '../../lib/tickets/entry-gate'
 import { markCheckedIn } from '../../lib/tickets/entry'
@@ -346,4 +346,26 @@ serial('a crash between ticket and booking record is repaired with the same gues
   const rows = await loadBookings(s.session.id)
   assert.deepEqual(rows.map((r) => [r.kind, r.status, r.promoterId]).sort(), [['ladies_rsvp', 'confirmed', id], ['section', 'confirmed', id]])
   assert.equal((await loadCommissions(id)).length, 1)
+})
+
+serial('a template change reaches scheduled Fridays when asked, but not ones edited on their own or their reserved sections', async () => {
+  const s = await setup()
+  await paidSection(s, '8', {})
+  const all = await loadSessions()
+  await updateSession(all[1], { ...all[1].settings, title: 'Guest DJ' }, 'owner')
+  const before = (await loadExperience())!.template
+  const after = { ...before, sectionFeeCents: 15_000, admissions: before.admissions.map((a) => (a.key === 'ga' ? { ...a, priceCents: 1000 } : a)) }
+  await updateExperience({ template: after }, 'owner')
+  const r = await applyTemplate(before, after, 'owner', NOW)
+  assert.deepEqual(r.skipped, [all[1].date])
+  assert.equal(r.changed.length, all.length - 1)
+  const ga = (await admissionStates(all[0].id, NOW)).find((a) => a.key === 'ga')
+  assert.equal(ga?.priceCents, 1000)
+  assert.equal(ga?.active, true)
+  assert.ok(!(await admissionStates(all[0].id, NOW)).some((a) => ['early', 'late', 'occasion'].includes(a.key)))
+  assert.equal((await admissionStates(all[1].id, NOW)).some((a) => a.key === 'ga'), false)
+  const sections = await sectionStates(all[0].id, NOW)
+  assert.equal(sections.find((x) => x.code === '8')?.feeCents, 10_000)
+  assert.equal(sections.find((x) => x.code === '9')?.feeCents, 15_000)
+  assert.deepEqual(await applyTemplate(before, after, 'owner', NOW), { changed: [], skipped: [all[1].date] })
 })

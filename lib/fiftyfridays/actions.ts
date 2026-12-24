@@ -8,12 +8,13 @@ import { siteOrigin } from '@/lib/tickets/config'
 import { getPrisma } from '@/lib/tickets/db'
 import { can, Forbidden, requireCapability, type Capability, type Viewer } from './access'
 import { decideCelebration, issueStaffEntry, releaseSection, type BookingResult } from './booking'
-import { FF, PLAN_SECTIONS, TARGETS } from './config'
+import { FF, parseSettings, PLAN_SECTIONS, TARGETS } from './config'
+import { fridayLabel } from './time'
 import { checkInBooking, doorSession } from './door'
 import { COMMISSION_NEXT, DEFAULT_BAR_TERMS, parseBarTerms } from './finance'
 import { promoterCorrection } from './promoters'
 import { loadFinance } from './reports'
-import { audit, ensureSessions, loadExperience, sessionByDate, SettingsError, setSessionStatus, updateExperience, updateSession, type Session } from './store'
+import { applyTemplate, audit, ensureSessions, loadExperience, sessionByDate, SettingsError, setSessionStatus, updateExperience, updateSession, type Session } from './store'
 import { runSyncJobs } from './sync'
 
 /**
@@ -120,7 +121,9 @@ export async function settingsAction(f: FormData) {
       return 'Saved for this Friday only.'
     }
     await updateExperience({ template: next }, v.email)
-    return 'Saved. New Fridays will use this. Fridays already on the schedule did not change.'
+    if (f.get('applyAll') == null) return 'Saved. New Fridays will use this. Fridays already on the schedule did not change.'
+    const { changed, skipped } = await applyTemplate(cur, parseSettings(next), v.email)
+    return `Saved. ${changed.length} scheduled Friday${changed.length === 1 ? '' : 's'} updated.${skipped.length ? ` Not changed, because they have their own settings or bookings: ${skipped.map((d) => fridayLabel(d, 'short')).join(', ')}. Use Weekly schedule, then Edit.` : ''}`
   })
 }
 

@@ -11,7 +11,8 @@ export type BarTerms = {
 export type Expense = { label: string; cents: number }
 
 export const DEFAULT_BAR_TERMS: BarTerms = {
-  method: 'unset',
+  // Confirmed by the owner: the rate applies to the whole bar total. No maximum was given.
+  method: 'full',
   tiers: [
     { fromCents: 500_000, bps: 1000 }, { fromCents: 1_000_000, bps: 1500 }, { fromCents: 1_500_000, bps: 2000 },
     { fromCents: 2_000_000, bps: 2500 }, { fromCents: 2_500_000, bps: 3000 },
