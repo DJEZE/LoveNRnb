@@ -17,9 +17,9 @@ export function FhgNav({ brands, ticketsHref }: { brands: NavBrand[]; ticketsHre
   const navRef = useRef<HTMLElement>(null)
   const links: Item[] = [
     { href: '/', label: 'Home' },
+    { href: '/about', label: 'About', under: [{ href: '/about', label: 'About us' }, { href: '/recaps', label: 'Recaps' }], also: ['/recaps', '/gallery', '/videos'] },
     { href: '/brands', label: 'Our Brands', under: [...brands.map((b) => ({ href: `/brands/${b.slug}`, label: b.name })), { href: '/brands', label: 'See all brands' }] },
     { href: '/calendar', label: 'Calendar' },
-    { href: '/about', label: 'About', under: [{ href: '/about', label: 'About us' }, { href: '/recaps', label: 'Recaps' }], also: ['/recaps', '/gallery', '/videos'] },
     { href: '/partnerships', label: 'Partnerships' },
   ]
   const closeRef = useRef<HTMLButtonElement>(null)
