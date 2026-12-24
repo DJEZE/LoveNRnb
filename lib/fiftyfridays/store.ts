@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client'
 import { getPrisma, type Tx } from '@/lib/tickets/db'
 import { savePerPersonLimit } from '@/lib/tickets/per-person'
 import { saveTypeScanRule } from '@/lib/tickets/type-scan-window'
-import { DEFAULT_SETTINGS, FF, FF_EVENT_PREFIX, LADIES_KEY, parseSettings, PLAN_BY_CODE, PLAN_SECTIONS, TONES, type SessionSettings } from './config'
+import { DEFAULT_SETTINGS, FF, FF_EVENT_PREFIX, LADIES_KEY, OWNER_SECTIONS, parseSettings, PLAN_BY_CODE, PLAN_SECTIONS, TONES, type SessionSettings } from './config'
 import { bookingFridays, clockLabel, fridayLabel, localDate, nightTime } from './time'
 
 /** FIFTY FRIDAYS tables (20261228000000_fifty_fridays). Everything is server-side raw SQL. */
@@ -137,7 +137,7 @@ async function writeCatalog(tx: Tx, session: { id: string; date: string; eventId
     description: `Reservation fee only. Bottles are not included: a ${bottles} bottle minimum is bought at the venue. Taxes, gratuity and venue charges may apply. Entry for up to ${settings.sectionGuests} guests.`,
     priceCents: settings.sectionFeeCents, isActive: !blocked, saleEndsAt: close, admits: settings.sectionGuests, bundleSize: 1,
   })
-  const reserved = PLAN_SECTIONS.find((p) => isBlocked(p.code) && (known.get(p.code)?.sold_count ?? 0) > 0)
+  const reserved = PLAN_SECTIONS.find((p) => !OWNER_SECTIONS.includes(p.code) && isBlocked(p.code) && (known.get(p.code)?.sold_count ?? 0) > 0)
   if (reserved) throw new SettingsError(`Section ${reserved.code} is reserved. Release it before blocking it.`)
   // A reserved section keeps the terms it was sold with, so only unsold ones change.
   const open = PLAN_SECTIONS.filter((p) => known.get(p.code)?.sold_count === 0)
@@ -183,7 +183,12 @@ export const openDates = (exp: Pick<Experience, 'startDate' | 'bookingWeeks'>, n
 export async function ensureSessions(now = new Date()): Promise<{ created: string[] }> {
   const created: string[] = []
   const start = await loadExperience()
-  if (!start || start.paused) return { created }
+  if (!start) return { created }
+  // Fridays made before the owner's section was set aside: take it off sale there too.
+  await getPrisma().$executeRaw(Prisma.sql`
+    WITH mine AS (UPDATE session_sections SET blocked = true WHERE code IN (${Prisma.join([...OWNER_SECTIONS])}) AND NOT blocked RETURNING ticket_type_id)
+    UPDATE ticket_types SET is_active = false WHERE id IN (SELECT ticket_type_id FROM mine)`)
+  if (start.paused) return { created }
   for (const day of bookingFridays({ now, startDate: start.startDate, weeks: start.bookingWeeks })) {
     if (await sessionByDate(day)) continue
     const made = await getPrisma().$transaction(async (tx) => {
@@ -292,7 +297,7 @@ export async function sectionStates(sessionId: string, now = new Date(), db: Db 
   return rows.sort((a, b) => order.get(a.code)! - order.get(b.code)!).filter((r) => PLAN_BY_CODE.has(r.code)).map((r) => ({
     code: r.code, ticketTypeId: r.ticket_type_id, bottles: r.bottle_minimum, guests: r.guests, feeCents: r.price_cents, bookingId: r.booking_id, bookingName: r.bname,
     status: r.bstatus === 'checked_in' ? 'checked_in' : r.sold ? (r.kind === 'celebration' ? 'complimentary' : 'reserved')
-      : r.bstatus === 'pending_approval' ? 'pending_approval' : r.blocked ? 'blocked' : r.paying ? 'pending_payment' : r.held ? 'held' : 'available',
+      : r.bstatus === 'pending_approval' ? 'pending_approval' : r.blocked || OWNER_SECTIONS.includes(r.code) ? 'blocked' : r.paying ? 'pending_payment' : r.held ? 'held' : 'available',
   }))
 }
 

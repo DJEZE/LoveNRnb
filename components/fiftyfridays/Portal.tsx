@@ -8,7 +8,7 @@ import {
   attributionAction, blockSectionAction, celebrationAction, checkInAction, commissionAction, financeAction, fridayStatusAction, goLiveAction, guestlistAction, memberAction, memberStatusAction,
   releaseSectionAction, scheduleAction, settingsAction, syncAction,
 } from '@/lib/fiftyfridays/actions'
-import { FF, type SessionSettings } from '@/lib/fiftyfridays/config'
+import { FF, OWNER_SECTIONS, type SessionSettings } from '@/lib/fiftyfridays/config'
 import { reconcileSession } from '@/lib/fiftyfridays/confirm'
 import { doorSession } from '@/lib/fiftyfridays/door'
 import { usd } from '@/lib/fiftyfridays/finance'
@@ -230,8 +230,8 @@ async function Tickets(c: Ctx) {
 async function Sections(c: Ctx) {
   const [states, rows, promoters] = await Promise.all([sectionStates(c.session.id), loadBookings(c.session.id, { kinds: ['section', 'celebration'] }), promoterStats(null)])
   const manage = can(c.viewer, 'manage')
-  const plan: Record<string, PlanState> = Object.fromEntries(states.map((s) => [s.code, { enabled: false, mark: s.status === 'available' ? undefined : s.status === 'blocked' ? 'taken' : 'dim', badge: SECTION[s.status].color ?? undefined, label: `Section ${s.code}: ${SECTION[s.status].label}${s.bookingName ? `, ${s.bookingName}` : ''}` }]))
-  const free = states.filter((s) => s.status === 'available' || s.status === 'blocked')
+  const plan: Record<string, PlanState> = Object.fromEntries(states.map((s) => [s.code, { enabled: false, mark: s.status === 'available' ? undefined : s.status === 'blocked' ? 'taken' : 'dim', badge: SECTION[s.status].color ?? undefined, label: `Section ${s.code}: ${OWNER_SECTIONS.includes(s.code) ? "Owner's section" : SECTION[s.status].label}${s.bookingName ? `, ${s.bookingName}` : ''}` }]))
+  const free = states.filter((s) => (s.status === 'available' || s.status === 'blocked') && !OWNER_SECTIONS.includes(s.code))
   return (
     <>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
@@ -239,6 +239,7 @@ async function Sections(c: Ctx) {
         <div>
           <Figures items={[['Available', states.filter((s) => s.status === 'available').length], ['Reserved', states.filter((s) => s.status === 'reserved').length], ['Celebrations', states.filter((s) => s.status === 'complimentary').length], ['Checked in', states.filter((s) => s.status === 'checked_in').length], ['Blocked', states.filter((s) => s.status === 'blocked').length], ['Waiting', states.filter((s) => ['held', 'pending_payment', 'pending_approval'].includes(s.status)).length]]} />
           {manage ? <form action={blockSectionAction} className="mt-8 flex items-end gap-2"><Fields c={c} /><L t="Block or unblock for this Friday"><select name="section" className={input}>{free.map((s) => <option key={s.code} value={s.code}>Section {s.code}{s.status === 'blocked' ? ' (blocked)' : ''}</option>)}</select></L><button className={quiet}>Switch</button></form> : null}
+          <p className="mt-4 text-sm text-zinc-400">{OWNER_SECTIONS.join(', ')} is the owner&apos;s section. It never goes on sale.</p>
         </div>
       </div>
       <Panel title="Reservations" note={can(c.viewer, 'contacts') ? exportLink(c, 'sections') : undefined}>

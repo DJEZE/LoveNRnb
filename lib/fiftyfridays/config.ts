@@ -97,6 +97,8 @@ export type SessionSettings = {
   flyerUrl: string | null
 }
 
+/** The owner's section. Never sold, whatever the settings say. */
+export const OWNER_SECTIONS: readonly string[] = ['S5']
 export const LADIES_KEY = 'ladies'
 
 export const DEFAULT_SETTINGS: SessionSettings = {
@@ -115,7 +117,7 @@ export const DEFAULT_SETTINGS: SessionSettings = {
   ],
   sectionFeeCents: 10_000,
   sectionGuests: 10,
-  blockedSections: [],
+  blockedSections: [...OWNER_SECTIONS],
   celebration: {
     enabled: true,
     sections: PLAN_SECTIONS.filter((p) => p.tone === 'blue').map((p) => p.code),
@@ -168,7 +170,7 @@ export function parseSettings(raw: unknown): SessionSettings {
     }),
     sectionFeeCents: int(r.sectionFeeCents, d.sectionFeeCents, 100, 10_000_000),
     sectionGuests: int(r.sectionGuests, d.sectionGuests, 1, 50),
-    blockedSections: codes(r.blockedSections, d.blockedSections),
+    blockedSections: [...new Set([...OWNER_SECTIONS, ...codes(r.blockedSections, d.blockedSections)])],
     celebration: {
       enabled: typeof c.enabled === 'boolean' ? c.enabled : d.celebration.enabled,
       sections: codes(c.sections, d.celebration.sections),
