@@ -110,8 +110,6 @@ export const DEFAULT_SETTINGS: SessionSettings = {
     { key: LADIES_KEY, name: 'Ladies Free RSVP', priceCents: 0, cap: 150, validUntil: '23:30', audience: 'public', eligibility: 'Ladies 18+. One RSVP per person. Entry is subject to capacity and venue policy.' },
     { key: 'early', name: 'Early Bird Admission', priceCents: null, cap: 100, validUntil: null, audience: 'public', eligibility: '18+ with valid ID.' },
     { key: 'ga', name: 'General Admission', priceCents: null, cap: 200, validUntil: null, audience: 'public', eligibility: '18+ with valid ID.' },
-    { key: 'late', name: 'Late Admission', priceCents: null, cap: 100, validUntil: null, audience: 'public', eligibility: '18+ with valid ID.' },
-    { key: 'occasion', name: 'Special Occasion Admission', priceCents: null, cap: 50, validUntil: null, audience: 'public', eligibility: '18+ with valid ID.' },
     { key: 'guestlist', name: 'Promoter Guestlist', priceCents: 0, cap: 150, validUntil: '23:30', audience: 'staff', eligibility: '18+ with valid ID.' },
     { key: 'comp', name: 'Complimentary Admission', priceCents: 0, cap: 50, validUntil: null, audience: 'staff', eligibility: '18+ with valid ID.' },
   ],
