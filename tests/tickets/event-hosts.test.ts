@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { djezeEvents, residencySchedule, ticketUrl } from '../../lib/brands/djeze'
-import { brandRoute, parseBrandDomains, siteForHost } from '../../lib/brands/domains'
+import { brandDomains, brandRoute, parseBrandDomains, siteForHost } from '../../lib/brands/domains'
 import { displayHosts, hostedByLabel, hostNames, type PublicHost } from '../../lib/hosts/label'
 import { slugify } from '../../lib/hosts/store'
 import type { PublicEvent } from '../../lib/tickets/catalog'
@@ -168,4 +168,21 @@ test('app: DJEZE & Friends events go in the Bald Kitty Fridays tile', async () =
   assert.equal(brandKeyForEvent({ name: 'The Valentines Experience', slug: 'v', brand: 'lovenrnb', hostSlugs: ['lovenrnb'] }), 'live')
   assert.ok(BRAND_KEYS.includes('baldkittyfridays'))
   assert.equal(brandContent('baldkittyfridays', '').name, 'Bald Kitty Fridays')
+})
+
+test('fiftyhospitality.com works with no setting, and a broken setting cannot turn it off', () => {
+  const before = process.env.BRAND_DOMAINS
+  try {
+    for (const value of [undefined, '', '{broken', '{"djeze.com":"/djeze"}']) {
+      if (value === undefined) delete process.env.BRAND_DOMAINS
+      else process.env.BRAND_DOMAINS = value
+      for (const host of ['fiftyhospitality.com', 'www.fiftyhospitality.com']) {
+        assert.deepEqual(brandRoute(host, '/', '', brandDomains()), { kind: 'rewrite', path: '/fiftyhospitality', canonical: 'https://fiftyhospitality.com/' })
+      }
+      assert.equal(brandRoute('www.lovenrnb.com', '/', '', brandDomains()), null)
+    }
+  } finally {
+    if (before === undefined) delete process.env.BRAND_DOMAINS
+    else process.env.BRAND_DOMAINS = before
+  }
 })

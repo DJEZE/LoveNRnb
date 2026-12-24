@@ -1,9 +1,9 @@
 import { clerkMiddleware } from '@clerk/nextjs/server'
 import { type NextFetchEvent, type NextRequest, NextResponse } from 'next/server'
 import { verifyAdminJWT, ADMIN_JWT_COOKIE } from '@/lib/admin/jwt'
-import { brandRoute, parseBrandDomains } from '@/lib/brands/domains'
+import { brandDomains, brandRoute } from '@/lib/brands/domains'
 
-const BRAND_DOMAINS = parseBrandDomains(process.env.BRAND_DOMAINS)
+const BRAND_DOMAINS = brandDomains()
 
 
 async function adminMiddleware(request: NextRequest): Promise<NextResponse> {
@@ -60,7 +60,7 @@ function hasClerkCookie(request: NextRequest) {
 }
 
 export default async function middleware(request: NextRequest, event: NextFetchEvent) {
-  // Brand domains (BRAND_DOMAINS) serve their own pages from this same app. Unset = no change at all.
+  // Brand domains serve their own pages from this same app.
   const route = brandRoute(request.headers.get('host'), request.nextUrl.pathname, request.nextUrl.search, BRAND_DOMAINS)
   if (route?.kind === 'redirect') return NextResponse.redirect(route.url, 308)
   if (route?.kind === 'rewrite') {
