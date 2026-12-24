@@ -1,4 +1,5 @@
 import { FF_EVENT_PREFIX, isFiftyFridaysSlug, notRecurring } from '@/lib/fiftyfridays/config'
+import { loadExperience, openDates } from '@/lib/fiftyfridays/store'
 import { displayHosts, hostedByLabel } from '@/lib/hosts/label'
 import { loadEventHosts } from '@/lib/hosts/store'
 import { getPrisma } from '@/lib/tickets/db'
@@ -40,12 +41,13 @@ export function firstFlyer(value: string | null): string | null {
 /** Same filter the public listing and /live use: published, founder confirmed, not sample, not over. */
 /** `fridays` loads the FIFTY FRIDAYS nights for their own page in the app; every other list leaves them out. */
 export async function loadMobileEvents(origin: string, fridays = false) {
+  const fridayExp = fridays ? await loadExperience() : null
   const events = await getPrisma().event.findMany({
     where: {
       status: 'published',
       confirmation: 'founder_confirmed',
       isSample: false,
-      ...(fridays ? { slug: { startsWith: FF_EVENT_PREFIX } } : notRecurring),
+      ...(fridays ? { slug: { in: fridayExp ? openDates(fridayExp).map((d) => FF_EVENT_PREFIX + d) : [] } } : notRecurring),
       startsAt: { gte: new Date(Date.now() - 6 * 60 * 60 * 1000) },
     },
     select: {

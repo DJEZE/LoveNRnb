@@ -9,7 +9,7 @@ export const FF = {
   hostName: 'FIFTY FRIDAYS by Fifty Hospitality',
   timeZone: 'America/Chicago',
   startDate: '2027-01-22',
-  bookingWeeks: 8,
+  bookingWeeks: 4,
   venue: { name: 'Supreme', address: '1515 Pease St', city: 'Houston', state: 'TX', postalCode: '77002' },
   agePolicy: '18+ to enter, 21+ to drink. Valid ID required.',
   instagram: { handle: '@fiftyfridays', href: 'https://www.instagram.com/fiftyfridays' },

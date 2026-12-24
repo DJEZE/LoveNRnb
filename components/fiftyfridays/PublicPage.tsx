@@ -40,7 +40,7 @@ export function FiftyFridaysPage({ fridays, night }: { fridays: PublicFriday[]; 
         <div className="mx-auto grid max-w-6xl gap-10 px-5 py-16 md:grid-cols-2">
           <Image src="/images/brands/supreme-room.jpg" alt="Inside Supreme: booths, tables and the bar" width={438} height={316} sizes="(min-width: 768px) 50vw, 100vw" className="h-auto w-full grayscale" />
           <div className="font-body text-base text-white/80">
-            <h2 className="font-display text-5xl font-black uppercase leading-none text-white">{FF.venue.name}</h2>
+            <h2><Image src="/images/brands/supreme-htx-logo.webp" alt="Supreme HTX" width={1381} height={490} sizes="(min-width: 768px) 448px, 92vw" className="h-auto w-full max-w-md" /></h2>
             <p className="mt-4"><a className="underline underline-offset-4" href={`https://maps.google.com/?q=${encodeURIComponent(`${FF.venue.name}, ${address}`)}`} target="_blank" rel="noopener noreferrer">{address}</a></p>
             <h3 className="mt-8 font-display text-2xl font-black uppercase text-white">Entry</h3>
             <ul className="mt-2 list-disc space-y-1 pl-5">
