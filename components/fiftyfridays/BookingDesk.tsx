@@ -192,6 +192,8 @@ export function BookingDesk({ fridays, initial, publishableKey }: { fridays: Pub
           <p className="mt-2 font-body text-base text-white/75">{night.title ? `${night.title}. ` : ''}Doors {night.doors}, close {night.close}.{night.guests ? ` ${night.guests}` : ''}</p>
         </div>
         {!night.open ? <p className="font-body text-base text-white">Bookings are closed for this Friday.</p> : null}
+        {/* eslint-disable-next-line @next/next/no-img-element -- the flyer can be hosted anywhere */}
+        {night.flyerUrl ? <img src={night.flyerUrl} alt={`Flyer for ${night.label}`} className="max-h-[32rem] w-full object-contain object-left" /> : null}
       </div>
       <div role="tablist" aria-label="What to book" className="mt-7 flex gap-6 overflow-x-auto border-b border-white/20">
         {modes.filter((m) => m.show).map((m) => (
