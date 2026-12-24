@@ -10,7 +10,7 @@ import { calendarMonths } from '../../lib/calendar'
 import { FHG_BRANDS } from '../../lib/fhg/brands'
 import { calendarList, selectEvents, type FridaySummary } from '../../lib/fhg/events'
 import { buildLibrary, findVideo, homepagePhotos, interleave, leadVideo, photosOf, publicLibrary, videoCollections, youtubeId, type AlbumRow, type MediaRow, type Sources } from '../../lib/fhg/library'
-import { DEFAULT_SETTINGS, sanitizeSettings, siteBrands } from '../../lib/fhg/settings'
+import { DEFAULT_SETTINGS, loadSettingsFresh, sanitizeSettings, saveSettings, SETTINGS_KEY, siteBrands } from '../../lib/fhg/settings'
 import { HOMEPAGE_PHOTOS, STATIC_ALBUMS } from '../../lib/fhg/static-media'
 import { insertInquiry, listInquiries, updateInquiry } from '../../lib/fhg/store'
 import { listsFor, pushSubscriber, retrySubscribers, saveSubscriber, syncSubscriber, type Subscriber } from '../../lib/fhg/subscribers'
@@ -186,4 +186,20 @@ test('videos use their real YouTube titles and the CARRO live session leads unti
   assert.ok(only.items.some((i) => i.youtubeId === 'ddddddddddd'))
   const row = { key: 'yt:otherother1', source: 'override', kind: 'video', featured: true, hidden: false, published: true, brands: null, albums: null } as unknown as MediaRow
   assert.equal(leadVideo(buildLibrary({ ...src, rows: [row] }).items)?.title, 'Someone Else')
+})
+
+test('settings: an older save gets the TikTok link, and removing it in admin sticks', async () => {
+  const db = getPrisma(), where = { brandKey: SETTINGS_KEY }, before = await db.brandContent.findUnique({ where })
+  const [ig, tiktok] = DEFAULT_SETTINGS.socials
+  try {
+    const data = { socials: [ig] }
+    await db.brandContent.upsert({ where, create: { brandKey: SETTINGS_KEY, data }, update: { data } })
+    const now = await loadSettingsFresh()
+    assert.deepEqual(now.socials, [ig, tiktok])
+    await saveSettings(sanitizeSettings({ ...now, socials: [ig] }))
+    assert.deepEqual((await loadSettingsFresh()).socials, [ig])
+  } finally {
+    if (before) await db.brandContent.update({ where, data: { data: before.data as object } })
+    else await db.brandContent.deleteMany({ where })
+  }
 })

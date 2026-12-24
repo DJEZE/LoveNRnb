@@ -104,5 +104,8 @@ export const VIDEO_CATEGORY_LABEL: Record<VideoCategory, string> = {
   performance: 'Performance', behind_the_scenes: 'Behind The Scenes', tour: 'Tour',
 }
 
-export const FHG_SOCIALS = [{ label: 'Instagram', href: 'https://www.instagram.com/fiftyhospitality' }]
+export const FHG_SOCIALS = [
+  { label: 'Instagram', href: 'https://www.instagram.com/fiftyhospitality' },
+  { label: 'TikTok', href: 'https://www.tiktok.com/@fiftyhospitality' },
+]
 export const DJEZE_SITE = `${SITE}/djeze`
