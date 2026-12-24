@@ -4,7 +4,7 @@ import { getPrisma, type Tx } from '@/lib/tickets/db'
 import { savePerPersonLimit } from '@/lib/tickets/per-person'
 import { saveTypeScanRule } from '@/lib/tickets/type-scan-window'
 import { DEFAULT_SETTINGS, FF, FF_EVENT_PREFIX, LADIES_KEY, parseSettings, PLAN_BY_CODE, PLAN_SECTIONS, TONES, type SessionSettings } from './config'
-import { bookingFridays, clockLabel, fridayLabel, nightTime } from './time'
+import { bookingFridays, clockLabel, fridayLabel, localDate, nightTime } from './time'
 
 /** FIFTY FRIDAYS tables (20261228000000_fifty_fridays). Everything is server-side raw SQL. */
 type Db = Tx | ReturnType<typeof getPrisma>
@@ -212,6 +212,36 @@ export async function updateSession(session: Session, raw: unknown, actor: strin
     await tx.$executeRaw(Prisma.sql`UPDATE experience_sessions SET settings = ${JSON.stringify(next)}::jsonb, updated_at = now() WHERE id = ${session.id}`)
     await audit(actor, 'friday_edited', session.date, { before: session.settings, after: next }, tx)
   }, { timeout: 30_000 })
+}
+
+/**
+ * Carries a template change onto upcoming Fridays, only when the owner asks for it. A Friday that was edited on
+ * its own is left alone and reported. Reserved sections and issued tickets keep their terms (see writeCatalog).
+ */
+export async function applyTemplate(before: SessionSettings, after: SessionSettings, actor: string, now = new Date()): Promise<{ changed: string[]; skipped: string[] }> {
+  const same = (a: SessionSettings, b: SessionSettings) => JSON.stringify(parseSettings(a)) === JSON.stringify(parseSettings(b))
+  const today = localDate(now)
+  const upcoming = (await loadSessions()).filter((s) => s.date >= today && s.status !== 'canceled')
+  const changed: string[] = []
+  const skipped: string[] = []
+  const todo = upcoming.filter((s) => {
+    if (same(s.settings, after)) return false
+    if (same(s.settings, before)) return true
+    skipped.push(s.date)
+    return false
+  })
+  for (let i = 0; i < todo.length; i += 4) {
+    await Promise.all(todo.slice(i, i + 4).map(async (s) => {
+      try {
+        await updateSession(s, after, actor)
+        changed.push(s.date)
+      } catch (error) {
+        if (!(error instanceof SettingsError)) throw error
+        skipped.push(s.date)
+      }
+    }))
+  }
+  return { changed: changed.sort(), skipped: skipped.sort() }
 }
 
 export async function setSessionStatus(session: Session, status: Session['status'], actor: string): Promise<void> {

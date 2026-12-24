@@ -58,7 +58,7 @@ test('settings: no paid price is on sale until one is approved, and junk falls b
 test('bar commission: unknown until the contract method is confirmed, then full or incremental, with an optional cap', () => {
   const full = { ...DEFAULT_BAR_TERMS, method: 'full' as const }
   const inc = { ...DEFAULT_BAR_TERMS, method: 'incremental' as const }
-  assert.equal(barCommission(1_200_000, DEFAULT_BAR_TERMS), null)
+  assert.equal(barCommission(1_200_000, { ...DEFAULT_BAR_TERMS, method: 'unset' }), null)
   assert.equal(barCommission(null, full), null)
   assert.deepEqual([499_999, 500_000, 1_200_000, 2_500_000].map((c) => barCommission(c, full)), [0, 50_000, 180_000, 750_000])
   assert.equal(barCommission(1_200_000, inc), 50_000 + 30_000)
@@ -67,7 +67,7 @@ test('bar commission: unknown until the contract method is confirmed, then full 
 
 test('P&L: promoter commission is a liability, not revenue; unreported bar sales are not $0 commission', () => {
   assert.equal(DEFAULT_EXPENSES.reduce((s, e) => s + e.cents, 0), 77_500)
-  const base = { admissionCents: 100_000, retainedFeesCents: 5_000, sectionFeesCents: 30_000, promoterCommissionCents: 20_000, sectionBottleCents: null, generalBarCents: null, sponsorshipCents: 0, otherRevenueCents: 0, expenses: DEFAULT_EXPENSES, barTerms: DEFAULT_BAR_TERMS }
+  const base = { admissionCents: 100_000, retainedFeesCents: 5_000, sectionFeesCents: 30_000, promoterCommissionCents: 20_000, sectionBottleCents: null, generalBarCents: null, sponsorshipCents: 0, otherRevenueCents: 0, expenses: DEFAULT_EXPENSES, barTerms: { ...DEFAULT_BAR_TERMS, method: 'unset' as const } }
   const a = weeklyPnl(base)
   assert.deepEqual([a.retainedSectionCents, a.revenueCents, a.profitCents, a.barCommissionCents, a.complete], [10_000, 115_000, 37_500, null, false])
   const b = weeklyPnl({ ...base, sectionBottleCents: 700_000, generalBarCents: 500_000, barTerms: { ...DEFAULT_BAR_TERMS, method: 'full' } })
@@ -145,4 +145,8 @@ test('every portal action goes through the role check, and staff APIs refuse wit
   assert.equal((src.match(/export async function/g) ?? []).length, actions.length)
   assert.match(src, /await work\(await requireCapability\(\.\.\.caps\)\)/)
   for (const f of ['scan', 'export']) assert.match(fs.readFileSync(path.join(root, `app/api/fiftyfridays/${f}/route.ts`), 'utf8'), /const viewer = await currentViewer\(\)\n  if \(!viewer \|\| /)
+})
+
+test('bar commission uses the whole bar total by default, as the owner confirmed', () => {
+  assert.equal(barCommission(1_200_000, DEFAULT_BAR_TERMS), 180_000)
 })
