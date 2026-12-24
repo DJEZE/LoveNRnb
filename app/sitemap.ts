@@ -40,6 +40,7 @@ function lovenrnbPages(): MetadataRoute.Sitemap {
     { url: `${BASE}/offthewall`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.8 },
     { url: `${BASE}/offthewall/events`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.8 },
     { url: `${BASE}/offthewall/recap`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.7 },
+    { url: `${BASE}/fiftyfridays`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.9 },
     ...(['/closequarterz', '/djeze', '/djeze/djeze-and-friends'] as const).map((path) => ({ url: `${BASE}${path}`, lastModified: new Date(), changeFrequency: 'weekly' as const, priority: 0.7 })),
   ]
 }

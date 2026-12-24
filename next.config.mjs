@@ -3,6 +3,8 @@
 const nextConfig = {
   async redirects() {
     return [
+      // FIFTY FRIDAYS has its own page: its internal Friday records are never shown as events.
+      { source: '/e/fiftyfridays-:date', destination: '/fiftyfridays/:date', permanent: false },
       { source: '/live/charlotte', destination: '/live', permanent: false },
       { source: '/buy/:slug((?!success$)[^/]+)', destination: '/e/:slug', permanent: false },
     ]

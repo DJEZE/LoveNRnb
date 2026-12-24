@@ -69,13 +69,13 @@ export async function syncBuyerToLaylo(buyer: {
   // Kept so checkout and account callers stay compatible. subscribeToUser has no name fields.
   firstName?: string | null
   lastName?: string | null
-}): Promise<LayloSyncResult> {
+}, dropOverride?: string): Promise<LayloSyncResult> {
   const token = process.env.LAYLO_API_TOKEN
   if (!token) return { ok: false, skipped: true }
 
   const phone = toE164(buyer.phone)
   const email = buyer.email?.trim() ?? ''
-  const dropId = process.env.LAYLO_DROP_ID?.trim()
+  const dropId = (dropOverride || process.env.LAYLO_DROP_ID)?.trim()
 
   const variables: { email?: string; phoneNumber?: string; productId?: string } = {}
   if (phone) variables.phoneNumber = phone

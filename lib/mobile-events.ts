@@ -1,10 +1,11 @@
+import { FF_EVENT_PREFIX, isFiftyFridaysSlug, notRecurring } from '@/lib/fiftyfridays/config'
 import { displayHosts, hostedByLabel } from '@/lib/hosts/label'
 import { loadEventHosts } from '@/lib/hosts/store'
 import { getPrisma } from '@/lib/tickets/db'
 import { absoluteUrl } from '@/lib/mobile-url'
 import { publicEventUrl } from '@/lib/tickets/public-url'
 
-export type BrandKey = 'live' | 'fest' | 'offthewall' | 'closequarterz' | 'baldkittyfridays'
+export type BrandKey = 'live' | 'fest' | 'offthewall' | 'closequarterz' | 'baldkittyfridays' | 'fiftyfridays'
 
 /**
  * Which brand page an event belongs to.
@@ -13,6 +14,7 @@ export type BrandKey = 'live' | 'fest' | 'offthewall' | 'closequarterz' | 'baldk
  */
 export function brandKeyForEvent(e: { name: string; slug: string; brand: string; hostSlugs?: string[] }): BrandKey {
   const text = `${e.name} ${e.slug}`
+  if (isFiftyFridaysSlug(e.slug)) return 'fiftyfridays'
   // Bald Kitty Fridays: every DJEZE & Friends event, plus anything named Bald Kitty Fridays.
   if (e.hostSlugs?.includes('djeze-and-friends') || /bald[\s-]*kitty[\s-]*fridays?/i.test(text)) return 'baldkittyfridays'
   if (/close[\s-]*quarterz/i.test(text)) return 'closequarterz'
@@ -36,12 +38,14 @@ export function firstFlyer(value: string | null): string | null {
 }
 
 /** Same filter the public listing and /live use: published, founder confirmed, not sample, not over. */
-export async function loadMobileEvents(origin: string) {
+/** `fridays` loads the FIFTY FRIDAYS nights for their own page in the app; every other list leaves them out. */
+export async function loadMobileEvents(origin: string, fridays = false) {
   const events = await getPrisma().event.findMany({
     where: {
       status: 'published',
       confirmation: 'founder_confirmed',
       isSample: false,
+      ...(fridays ? { slug: { startsWith: FF_EVENT_PREFIX } } : notRecurring),
       startsAt: { gte: new Date(Date.now() - 6 * 60 * 60 * 1000) },
     },
     select: {

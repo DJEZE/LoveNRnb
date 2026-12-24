@@ -1,15 +1,18 @@
 import { NextResponse } from 'next/server'
 import { BRAND_KEYS, docToAppContent, loadBrandDoc } from '@/lib/brand-doc'
+import { loadExperience } from '@/lib/fiftyfridays/store'
 import { publicOrigin } from '@/lib/mobile-url'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-/** The four brand tiles on the app Home: name, subtitle and image, from the same editable content. */
+/** The brand tiles on the app Home: name, subtitle and image, from the same editable content. */
 export async function GET() {
   const origin = publicOrigin()
+  // The FIFTY FRIDAYS tile appears once the owner goes live.
+  const live = (await loadExperience().catch(() => null))?.status === 'live'
   const brands = await Promise.all(
-    BRAND_KEYS.map(async (key) => {
+    BRAND_KEYS.filter((key) => key !== 'fiftyfridays' || live).map(async (key) => {
       const c = docToAppContent(key, await loadBrandDoc(key), origin)
       return { key, name: c.name, tagline: c.tagline, image: c.heroImage }
     }),

@@ -34,6 +34,20 @@ const P = (path: string, origin: string) => `${origin}${path}`
 export function brandContent(key: BrandKey, origin: string): BrandContent {
   const img = (path: string) => P(path, origin)
   switch (key) {
+    case 'fiftyfridays':
+      return {
+        key,
+        name: 'FIFTY FRIDAYS',
+        tagline: 'By Fifty Hospitality · Houston',
+        headline: 'Every Friday at Supreme.',
+        intro: 'Pick your Friday to RSVP, buy admission or reserve a section. 18+ to enter, 21+ to drink. Valid ID required.',
+        heroImage: img('/images/brands/5ifty-fridays-og.png'),
+        blocks: [
+          { id: 'sections', kicker: 'Sections', paragraphs: ['The reservation fee holds your section. Bottles are not included: each section has a 2 to 5 bottle minimum, bought at the venue. Taxes, gratuity and venue charges may apply.'] },
+          { id: 'venue', kicker: 'Where', items: [{ label: 'Supreme', sub: '1515 Pease St, Houston, TX 77002' }] },
+          { id: 'property', paragraphs: ['Hosted by FIFTY FRIDAYS by Fifty Hospitality. Tickets powered by LoveNRnB.'] },
+        ],
+      }
     case 'baldkittyfridays':
       return {
         key,
@@ -211,4 +225,4 @@ export function brandContent(key: BrandKey, origin: string): BrandContent {
   }
 }
 
-export const BRAND_KEYS: BrandKey[] = ['live', 'fest', 'offthewall', 'closequarterz', 'baldkittyfridays']
+export const BRAND_KEYS: BrandKey[] = ['live', 'fest', 'offthewall', 'closequarterz', 'baldkittyfridays', 'fiftyfridays']

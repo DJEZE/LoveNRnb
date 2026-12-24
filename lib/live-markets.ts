@@ -1,3 +1,4 @@
+import { notRecurring } from '@/lib/fiftyfridays/config'
 import { getPrisma } from '@/lib/tickets/db'
 
 export type LiveMarket = {
@@ -56,7 +57,7 @@ export async function loadLiveMarkets(now = new Date()): Promise<LiveMarket[]> {
         isSample: false,
         brand: 'lovenrnb',
         startsAt: { gte: new Date(now.getTime() - 6 * 60 * 60 * 1000) },
-        NOT: { slug: { contains: 'sxsw' } },
+        AND: [{ NOT: { slug: { contains: 'sxsw' } } }, notRecurring],
       },
       select: { slug: true, name: true, description: true, startsAt: true, venue: { select: { city: true, state: true, timezone: true } } },
       orderBy: { startsAt: 'asc' },

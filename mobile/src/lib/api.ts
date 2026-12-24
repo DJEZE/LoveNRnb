@@ -29,7 +29,7 @@ function warnOnRedirect(requested: string, res: Response) {
   } catch {}
 }
 
-export type BrandKey = 'live' | 'fest' | 'offthewall' | 'closequarterz' | 'baldkittyfridays'
+export type BrandKey = 'live' | 'fest' | 'offthewall' | 'closequarterz' | 'baldkittyfridays' | 'fiftyfridays'
 export type Venue = { name: string; address: string; city: string; state: string; timezone: string }
 export type AppEvent = {
   slug: string

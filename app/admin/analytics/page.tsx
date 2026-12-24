@@ -1,3 +1,4 @@
+import { notRecurring } from '@/lib/fiftyfridays/config'
 import Link from 'next/link'
 import { requireAdminPage } from '@/lib/admin/page-guard'
 import { getPrisma } from '@/lib/tickets/db'
@@ -14,6 +15,7 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
   const brand = (await searchParams).brand ?? 'all'
 
   const allEvents = await prisma.event.findMany({
+    where: notRecurring,
     orderBy: { startsAt: 'desc' },
     include: {
       venue: { select: { name: true, city: true, state: true } },

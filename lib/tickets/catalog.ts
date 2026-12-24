@@ -1,3 +1,4 @@
+import { notRecurring } from '@/lib/fiftyfridays/config'
 import crypto from 'node:crypto'
 import { unstable_cache } from 'next/cache'
 import { eventSites, NO_HOSTS, type BrandSiteKey, type EventHosts } from '@/lib/hosts/label'
@@ -330,7 +331,7 @@ function withPersonCap<E extends { ticketTypes: { id: string; maxPerOrder: numbe
 async function _listPublicEvents(now: Date): Promise<PublicEvent[]> {
   const prisma = getPrisma()
   const events = await prisma.event.findMany({
-    where: publicEventWhere,
+    where: { ...publicEventWhere, ...notRecurring },
     include: { venue: true, ticketTypes: true, ticketGroups: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] }, performers: { orderBy: { sortOrder: 'asc' } } },
     orderBy: { startsAt: 'asc' },
   })

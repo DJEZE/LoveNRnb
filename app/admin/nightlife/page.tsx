@@ -1,3 +1,4 @@
+import { notRecurring } from '@/lib/fiftyfridays/config'
 import Link from 'next/link'
 import { requireAdminPage } from '@/lib/admin/page-guard'
 import { getPrisma } from '@/lib/tickets/db'
@@ -25,7 +26,7 @@ export default async function NightlifeAdmin({ searchParams }: { searchParams: P
   const sp = await searchParams
   const ready = await nightlifeReady()
   const events = await getPrisma().event.findMany({
-    where: { startsAt: { gte: new Date(Date.now() - 2 * 86_400_000) }, isSample: false, status: { not: 'cancelled' } },
+    where: { startsAt: { gte: new Date(Date.now() - 2 * 86_400_000) }, isSample: false, status: { not: 'cancelled' }, ...notRecurring },
     select: { id: true, name: true, startsAt: true, status: true, venue: { select: { name: true, timezone: true } } },
     orderBy: { startsAt: 'asc' },
     take: 100,
