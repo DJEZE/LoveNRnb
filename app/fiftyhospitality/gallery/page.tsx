@@ -1,5 +1,5 @@
 import { GalleryBrowser } from '@/components/fhg/Gallery'
-import { GalleryTabs } from '@/components/fhg/GalleryTabs'
+import { RecapTabs } from '@/components/fhg/RecapTabs'
 import { TrackView } from '@/components/fhg/base'
 import { Empty, PageHead } from '@/components/fhg/ui'
 import { interleave, photosOf } from '@/lib/fhg/library'
@@ -21,7 +21,7 @@ export default async function Gallery() {
   return (
     <>
       <TrackView metric="gallery_view" id="gallery" />
-      <PageHead title="Gallery"><GalleryTabs on="all" /></PageHead>
+      <PageHead title="Recaps"><RecapTabs on="photos" /></PageHead>
       <div className="px-[clamp(0.5rem,1vw,1rem)] pb-28">
         {all.length ? <GalleryBrowser first={site.photos(all.slice(0, PAGE_SIZE))} total={all.length} facets={facets} /> : <Empty title="Photos are on the way.">New albums appear here as soon as they are published.</Empty>}
       </div>

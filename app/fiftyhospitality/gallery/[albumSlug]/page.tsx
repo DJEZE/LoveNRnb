@@ -48,8 +48,8 @@ export default async function AlbumPage({ params }: Props) {
         </div></div>
       </header>
       <div className="px-[clamp(0.5rem,1vw,1rem)]"><PhotoSet photos={photos} /></div>
-      {videos.length ? <Section label="Related videos" className="!pb-0"><Head title={own.length ? 'Watch' : `More from ${ownerName(a.brand)}`} href="/videos" action="View All Videos" /><VideoRail videos={videos} /></Section> : null}
-      {events.length ? <Section label="Related events" className="!pb-0"><Head title="Coming up" href="/events" action="All events" /><div className="grid gap-x-8 gap-y-14 sm:grid-cols-2 xl:grid-cols-3">{events.map((e) => <EventCard key={e.id} e={e} />)}</div></Section> : null}
+      {videos.length ? <Section label="Related videos" className="!pb-0"><Head title={own.length ? 'Watch' : `More from ${ownerName(a.brand)}`} href="/recaps" action="View All Recaps" /><VideoRail videos={videos} /></Section> : null}
+      {events.length ? <Section label="Related events" className="!pb-0"><Head title="Coming up" href="/calendar" action="Full calendar" /><div className="grid gap-x-8 gap-y-14 sm:grid-cols-2 xl:grid-cols-3">{events.map((e) => <EventCard key={e.id} e={e} />)}</div></Section> : null}
       {more.length ? <Section label="More albums"><Head title="More albums" href="/gallery/albums" action="All albums" /><div className="grid gap-8 md:grid-cols-2">{more.map((x) => <AlbumCard key={x.slug} a={x} />)}</div></Section> : <Section><FLink href="/gallery/albums" className={textLink}>All albums</FLink></Section>}
     </>
   )

@@ -1,4 +1,4 @@
-import { GalleryTabs } from '@/components/fhg/GalleryTabs'
+import { RecapTabs } from '@/components/fhg/RecapTabs'
 import { AlbumCard } from '@/components/fhg/AlbumCard'
 import { Empty, PageHead } from '@/components/fhg/ui'
 import { loadSite, pageMeta } from '@/lib/fhg/page'
@@ -10,7 +10,7 @@ export default async function Albums() {
   const { albums } = await loadSite()
   return (
     <>
-      <PageHead title="Gallery"><GalleryTabs on="albums" /></PageHead>
+      <PageHead title="Recaps"><RecapTabs on="albums" /></PageHead>
       <div className="fhg-pad pb-28"><div className="fhg-wrap">
         {albums.length ? <div className="grid gap-x-[clamp(1rem,2vw,2rem)] gap-y-14 md:grid-cols-2">{albums.map((a) => <AlbumCard key={a.slug} a={a} />)}</div> : <Empty title="Albums are on the way." />}
       </div></div>

@@ -1,19 +1,21 @@
 import { EventBrowser } from '@/components/fhg/Events'
+import { MonthCalendar } from '@/components/fhg/MonthCalendar'
 import { JsonLd, PageHead } from '@/components/fhg/ui'
 import { loadFridays, loadSiteEvents } from '@/lib/fhg/events'
 import { absolute, loadSite, pageMeta } from '@/lib/fhg/page'
 
 export const revalidate = 60
-export const generateMetadata = () => pageMeta({ title: 'Events', description: 'Upcoming festivals, concerts and nights from LoveNRnB, OFFTHEWALL, Close Quarterz, DJEZE & Friends and 5IFTY Fridays.', path: '/events' })
+export const generateMetadata = () => pageMeta({ title: 'Calendar', description: 'Upcoming festivals, concerts and nights from LoveNRnB, OFFTHEWALL, Close Quarterz, DJEZE & Friends and 5IFTY Fridays.', path: '/calendar' })
 
-export default async function Events() {
+export default async function Calendar() {
   const site = await loadSite()
   const [events, fridays] = await Promise.all([loadSiteEvents(site.settings), loadFridays()])
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
   const fri = site.brands.find((b) => b.slug === 'fifty-fridays')
   return (
     <>
-      <PageHead title="Events" />
-      <div className="fhg-pad pb-28"><div className="fhg-wrap"><EventBrowser events={events} fridays={fri && fridays.live ? fridays : null} fridaysImage={fri?.cover ?? '/images/fiftyhospitality/fridays-01.jpg'} brands={site.names} /></div></div>
+      <PageHead title="Calendar" />
+      <div className="fhg-pad pb-28"><div className="fhg-wrap"><MonthCalendar events={events} fridays={fri && fridays.live ? fridays : null} today={today} /><div className="mt-24" /><EventBrowser events={events} fridays={fri && fridays.live ? fridays : null} fridaysImage={fri?.cover ?? '/images/fiftyhospitality/fridays-01.jpg'} brands={site.names} /></div></div>
       {events.length ? (
         <JsonLd data={{
           '@context': 'https://schema.org', '@graph': events.map((e) => ({

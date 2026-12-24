@@ -19,12 +19,12 @@ export function FhgFooter({ brands, settings }: { brands: SiteBrand[]; settings:
           </div>
           <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4">
             <Col title="Company">
-              <FLink href="/about" className={a}>About</FLink><FLink href="/brands" className={a}>Our Brands</FLink><FLink href="/events" className={a}>Events</FLink>
-              <FLink href="/partnerships" className={a}>Partnerships</FLink><FLink href="/contact" className={a}>Contact</FLink><FLink href="/join" className={a}>Join Our Team</FLink>
+              <FLink href="/about" className={a}>About</FLink><FLink href="/brands" className={a}>Our Brands</FLink><FLink href="/calendar" className={a}>Calendar</FLink>
+              <FLink href="/partnerships" className={a}>Partnerships</FLink><FLink href="/join" className={a}>Join Our Team</FLink>
             </Col>
             <Col title="Brands">{brands.map((b) => <FLink key={b.slug} href={`/brands/${b.slug}`} className={a}>{b.name}</FLink>)}</Col>
             <Col title="Media">
-              <FLink href="/gallery" className={a}>Photography</FLink><FLink href="/videos" className={a}>Videos</FLink>
+              <FLink href="/recaps" className={a}>Recaps</FLink><FLink href="/gallery" className={a}>Gallery</FLink>
               {youtube.map((y) => <a key={y.href} href={y.href} target="_blank" rel="noopener noreferrer" className={a}>YouTube: {y.name}</a>)}
             </Col>
             <Col title="Support">

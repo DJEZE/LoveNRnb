@@ -158,3 +158,18 @@ test('admin changes refuse anyone without an admin sign-in', async () => {
   for (const [, body] of src.matchAll(/^export async function \w+Action\([^]*?\{\n?([^]*?)^\}/gm)) assert.match(body, /return run\(|return saveSettingsAction\(/)
   assert.match(fs.readFileSync('app/admin/content/fifty-hospitality/[[...tab]]/page.tsx', 'utf8'), /await requireAdminPage\(\)/)
 })
+
+test('videos use their real YouTube titles and the CARRO live session leads until an admin picks another', async () => {
+  const { youtubeTitles } = await import('../../lib/fhg/youtube-titles')
+  const http = (async (u: string) => { if (u.includes('badbadbadba')) throw new Error('down'); return new Response(JSON.stringify({ title: 'CARRO | Live at Close Quarterz' })) }) as unknown as typeof fetch
+  const titles = await youtubeTitles(['carrocarro1', 'badbadbadba'], http)
+  assert.deepEqual(titles, { carrocarro1: 'CARRO | Live at Close Quarterz' })
+  const cq = (id: string, title: string, featured = false) => ({ youtubeId: id, title, description: null, publishedAt: '2026-12-01T00:00:00Z', isShort: false, category: null, artistName: null, isFeatured: featured, thumbnailUrl: null })
+  const src: Sources = { ...none, cq: [cq('otherother1', 'Someone Else', true), { ...cq('carrocarro1', 'Session'), unreviewed: true }], titles }
+  assert.equal(leadVideo(buildLibrary(src).items)?.title, 'CARRO | Live at Close Quarterz')
+  assert.equal(leadVideo(buildLibrary({ ...src, titles: {} }).items)?.title, 'Someone Else')
+  const only = buildLibrary({ ...none, cq: [{ ...cq('carrocarro1', 'CARRO Live'), unreviewed: true }], cqFallback: ['ddddddddddd'] })
+  assert.ok(only.items.some((i) => i.youtubeId === 'ddddddddddd'))
+  const row = { key: 'yt:otherother1', source: 'override', kind: 'video', featured: true, hidden: false, published: true, brands: null, albums: null } as unknown as MediaRow
+  assert.equal(leadVideo(buildLibrary({ ...src, rows: [row] }).items)?.title, 'Someone Else')
+})

@@ -18,7 +18,7 @@ export function PromoVideo() {
   return (
     <div className="relative mx-auto w-full max-w-sm md:mx-0">
       <video
-        ref={ref} src="/images/brands/fifty-fridays-promo.mp4" poster="/images/brands/fifty-fridays-promo.jpg" width={720} height={1280} muted={muted} loop playsInline preload="none"
+        ref={ref} src="/images/brands/fifty-fridays-promo-hd.mp4" poster="/images/brands/fifty-fridays-promo-hd.jpg" width={1080} height={1920} muted={muted} loop playsInline preload="none"
         aria-label="FIFTY FRIDAYS at Supreme: the crowd, sparklers and bottle service" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} className="aspect-[9/16] h-auto w-full bg-zinc-950 object-cover"
       />
       <div className="absolute bottom-3 left-3 right-3 flex justify-between gap-2">

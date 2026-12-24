@@ -44,7 +44,7 @@ export type Album = {
 }
 export type Library = { items: MediaItem[]; albums: Album[] }
 
-export type CqRow = { youtubeId: string; title: string; description: string | null; publishedAt: string | null; isShort: boolean; category: string | null; artistName: string | null; isFeatured: boolean; thumbnailUrl: string | null }
+export type CqRow = { youtubeId: string; title: string; description: string | null; publishedAt: string | null; isShort: boolean; category: string | null; artistName: string | null; isFeatured: boolean; thumbnailUrl: string | null; unreviewed?: boolean }
 export type MediaRow = {
   key: string; source: string; kind: string; url: string | null; youtube_id: string | null; thumb_url: string | null; title: string | null; description: string | null; alt: string | null
   brands: string[] | null; albums: string[] | null; category: string | null; city: string | null; venue: string | null; taken_on: string | null; photographer: string | null
@@ -59,6 +59,8 @@ export type Sources = {
   cq: CqRow[]
   cqFallback: readonly string[]
   otwVideos: { id: string; title: string }[]
+  /** Real YouTube titles by video id. Used over any label typed on a brand page. */
+  titles?: Record<string, string>
   rows: MediaRow[]
   albumRows: AlbumRow[]
   events: Map<string, EventFacts>
@@ -191,12 +193,20 @@ export function buildLibrary(s: Sources): Library {
       description: v.description, category: v.category === 'dj_session' ? 'dj_set' : 'artist_session', isShort: v.isShort, date: v.publishedAt?.slice(0, 10) ?? null, featured: v.isFeatured,
     })
   }
-  if (s.cq.length === 0) for (const [n, id] of s.cqFallback.entries()) video(id, `Close Quarterz Session ${n + 1}`, ['closequarterz'], 'Close Quarterz page', { category: 'artist_session' })
+  if (!s.cq.some((v) => !v.unreviewed)) for (const [n, id] of s.cqFallback.entries()) video(id, `Close Quarterz Session ${n + 1}`, ['closequarterz'], 'Close Quarterz page', { category: 'artist_session' })
   for (const v of s.otwVideos) video(v.id, `OFFTHEWALL: ${v.title}`, ['offthewall'], 'OFFTHEWALL page', { category: 'event_recap' })
   add({
     key: `file:${FRIDAYS_FILM.file}`, kind: 'video', source: '5IFTY Fridays page', brands: ['fifty-fridays'], title: FRIDAYS_FILM.title, src: FRIDAYS_FILM.file, thumb: FRIDAYS_FILM.poster,
-    width: 720, height: 1280, isShort: true, category: 'event_recap', venue: 'Supreme', city: 'Houston', albums: ['fifty-fridays-at-supreme'],
+    width: 1080, height: 1920, isShort: true, category: 'event_recap', venue: 'Supreme', city: 'Houston', albums: ['fifty-fridays-at-supreme'],
   })
+
+  for (const i of items.values()) if (i.youtubeId && s.titles?.[i.youtubeId]) { if (i.alt === i.title) i.alt = s.titles[i.youtubeId]; i.title = s.titles[i.youtubeId] }
+  // The CARRO live session leads the videos until an admin features something else.
+  const carro = pickCarro([...items.values()].filter((i) => i.kind === 'video' && i.brands.includes('closequarterz')))
+  if (carro) {
+    const chosen = s.rows.some((r) => r.kind === 'video' && r.featured && !r.hidden && r.key !== carro.key)
+    for (const i of items.values()) if (i.kind === 'video') i.featured = !chosen && i === carro
+  }
 
   // 5. Albums and items the admin added or changed here.
   for (const r of s.albumRows) {
@@ -299,6 +309,10 @@ export function videoCollections(items: MediaItem[], brands: readonly { slug: st
   return rows.filter((r) => r.videos.length > 0)
 }
 /** The big video at the top: an admin's pick, else the newest full-length one, else whatever there is. */
+const pickCarro = (v: MediaItem[]): MediaItem | null => {
+  const score = (i: MediaItem) => (i.isShort ? 0 : 2) + (/\blive\b/i.test(i.title) ? 1 : 0)
+  return v.filter((i) => /\bcarro\b/i.test(i.title)).sort((a, b) => score(b) - score(a) || newest(a, b))[0] ?? null
+}
 export function leadVideo(items: MediaItem[]): MediaItem | null {
   const v = items.filter((i) => i.kind === 'video')
   return v.find((x) => x.featured && !x.isShort) ?? [...v].filter((x) => !x.isShort).sort(newest)[0] ?? v[0] ?? null

@@ -5,6 +5,9 @@ const nextConfig = {
     return [
       // FIFTY FRIDAYS has its own page: its internal Friday records are never shown as events.
       { source: '/e/fiftyfridays-:date', destination: '/fiftyfridays/:date', permanent: false },
+      { source: '/fiftyhospitality/events', destination: '/fiftyhospitality/calendar', permanent: false },
+      { source: '/fiftyhospitality/videos', destination: '/fiftyhospitality/recaps', permanent: false },
+      { source: '/fiftyhospitality/contact', destination: '/fiftyhospitality/partnerships', permanent: false },
       { source: '/live/charlotte', destination: '/live', permanent: false },
       { source: '/buy/:slug((?!success$)[^/]+)', destination: '/e/:slug', permanent: false },
     ]

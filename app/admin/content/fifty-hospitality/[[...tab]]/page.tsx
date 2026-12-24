@@ -61,6 +61,7 @@ async function panel(tab: string, s: FhgSettings) {
 
 async function Inquiries({ kind }: { kind: 'partnership' | 'contact' }) {
   const list = await listInquiries(kind)
+  if (kind === 'contact' && !list.length) return null // the site no longer has a contact form
   const statuses = INQUIRY_STATUSES.map((x) => [x, INQUIRY_STATUS_LABEL[x]] as const)
   return (
     <Card title={kind === 'partnership' ? 'Partnership inquiries' : 'Contact inquiries'} note="Business contacts only. They are never added to a marketing list.">

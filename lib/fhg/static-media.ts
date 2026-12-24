@@ -33,12 +33,12 @@ export const STATIC_ALBUMS: StaticAlbum[] = [
     slug: 'fifty-fridays-at-supreme', title: '5IFTY Fridays at Supreme', brand: 'fifty-fridays', venue: 'Supreme', city: 'Houston',
     description: 'Stills from the 5IFTY Fridays film.',
     photos: [
-      { src: '/images/fiftyhospitality/fridays-01.jpg', alt: 'Guests holding sparklers over the crowd at Supreme' },
-      { src: '/images/fiftyhospitality/fridays-02.jpg', alt: 'Guests in a section as confetti falls at Supreme' },
+      { src: '/images/fiftyhospitality/fridays-01.jpg', alt: 'Bottle and sparklers held over a packed crowd at Supreme' },
+      { src: '/images/fiftyhospitality/fridays-02.jpg', alt: 'Sparklers and the Supreme sign held over the crowd' },
       { src: '/images/fiftyhospitality/fridays-03.jpg', alt: 'Bottle presentation with sparklers at Supreme' },
-      { src: '/images/fiftyhospitality/fridays-04.jpg', alt: 'Guests dancing on the main floor at Supreme' },
-      { src: '/images/fiftyhospitality/fridays-05.jpg', alt: 'Guest dancing at Supreme' },
-      { src: '/images/fiftyhospitality/fridays-06.jpg', alt: 'Hands up in the crowd at Supreme' },
+      { src: '/images/fiftyhospitality/fridays-04.jpg', alt: 'Guest laughing in the crowd at Supreme, in black and white' },
+      { src: '/images/fiftyhospitality/fridays-05.jpg', alt: 'Two guests posing together at Supreme' },
+      { src: '/images/fiftyhospitality/fridays-06.jpg', alt: 'Sparklers in the air as confetti falls at Supreme' },
     ],
   },
 ]
@@ -60,5 +60,5 @@ export const HOMEPAGE_PHOTOS = [
 ]
 
 export const FRIDAYS_FILM = {
-  file: '/images/brands/fifty-fridays-promo.mp4', poster: '/images/brands/fifty-fridays-promo.jpg', title: '5IFTY Fridays at Supreme',
+  file: '/images/brands/fifty-fridays-promo-hd.mp4', poster: '/images/brands/fifty-fridays-promo-hd.jpg', title: '5IFTY Fridays at Supreme',
 }

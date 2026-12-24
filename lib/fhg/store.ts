@@ -9,8 +9,9 @@ import { loadEventHosts } from '@/lib/hosts/store'
 import { OTW_VIDEOS } from '@/lib/offthewall-videos'
 import { getPrisma } from '@/lib/tickets/db'
 import { ownerForHost } from './brands'
-import { buildLibrary, publicLibrary, type AlbumRow, type EventFacts, type Library, type MediaRow } from './library'
+import { buildLibrary, publicLibrary, youtubeId, type AlbumRow, type EventFacts, type Library, type MediaRow } from './library'
 import type { FhgSettings } from './settings'
+import { youtubeTitles } from './youtube-titles'
 
 /** Reads and writes for the Fifty Hospitality tables (20261229000000). Reads fail soft until the SQL is run. */
 
@@ -46,15 +47,20 @@ export async function loadLibraryFresh(): Promise<Library> {
   const [fest, live, offthewall, content, cq, rows, albums] = await Promise.all([
     soft(() => loadBrandDoc('fest'), null), soft(() => loadBrandDoc('live'), null), soft(() => loadBrandDoc('offthewall'), null), allContent(),
     soft(() => getPrisma().cQVideo.findMany({
-      where: { isPublished: true }, orderBy: { publishedAt: 'desc' },
-      select: { youtubeId: true, title: true, description: true, publishedAt: true, isShort: true, category: true, artistName: true, isFeatured: true, thumbnailUrl: true },
+      // The owner asked for the CARRO live session by name, so it does not wait for review.
+      where: { OR: [{ isPublished: true }, { isShort: false, title: { contains: 'carro', mode: 'insensitive' } }] }, orderBy: { publishedAt: 'desc' },
+      select: { isPublished: true, youtubeId: true, title: true, description: true, publishedAt: true, isShort: true, category: true, artistName: true, isFeatured: true, thumbnailUrl: true },
     }), []),
     mediaRows(), albumRows(),
   ])
   const events = await soft(() => publicEventFacts([...new Set([...content.map((c) => c.eventId), ...albums.map((a) => a.event_id)].filter((x): x is string => !!x))]), new Map<string, EventFacts>())
+  // Close Quarterz titles already come from YouTube every day; everything else is looked up here.
+  const synced = new Set(cq.map((v) => v.youtubeId))
+  const fallback = cq.some((v) => v.isPublished) ? [] : CQ_STATIC_VIDEO_IDS.filter((id) => !synced.has(id))
+  const titles = await youtubeTitles([...fallback, ...OTW_VIDEOS.map((v) => v.id), ...content.map((c) => youtubeId(c.videoUrl))].filter((x): x is string => !!x && !synced.has(x)))
   return buildLibrary({
-    docs: { fest, live, offthewall }, content, cqFallback: CQ_STATIC_VIDEO_IDS, otwVideos: OTW_VIDEOS, rows, albumRows: albums, events,
-    cq: cq.map((v) => ({ ...v, description: v.description?.slice(0, 1500) ?? null, publishedAt: v.publishedAt?.toISOString() ?? null })),
+    titles, docs: { fest, live, offthewall }, content, cqFallback: CQ_STATIC_VIDEO_IDS, otwVideos: OTW_VIDEOS, rows, albumRows: albums, events,
+    cq: cq.map(({ isPublished, ...v }) => ({ ...v, unreviewed: !isPublished, description: v.description?.slice(0, 1500) ?? null, publishedAt: v.publishedAt?.toISOString() ?? null })),
   })
 }
 

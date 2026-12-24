@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { headers } from 'next/headers'
 import { fhgSitemapPaths } from '@/lib/fhg/seo'
-import { brandOrigin, BRAND_SITES, brandDomains, siteForHost, SITE_PAGES } from '@/lib/brands/domains'
+import { FHG_MOVED, brandOrigin, BRAND_SITES, brandDomains, siteForHost, SITE_PAGES } from '@/lib/brands/domains'
 
 const BASE = 'https://lovenrnb.com'
 
@@ -12,7 +12,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (site) {
     const origin = brandOrigin(site, domains)!
     const extra = site === '/fiftyhospitality' ? (await fhgSitemapPaths()).map((p) => ({ url: `${origin}/${p.path}`, lastModified: p.date ? new Date(p.date) : new Date(), changeFrequency: 'weekly' as const, priority: 0.6 })) : []
-    return [...SITE_PAGES[site].map((page) => ({ url: page ? `${origin}/${page}` : origin, lastModified: new Date(), changeFrequency: 'weekly' as const, priority: page ? 0.7 : 1 })), ...extra]
+    return [...SITE_PAGES[site].filter((page) => site !== '/fiftyhospitality' || !FHG_MOVED[`/${page}`]).map((page) => ({ url: page ? `${origin}/${page}` : origin, lastModified: new Date(), changeFrequency: 'weekly' as const, priority: page ? 0.7 : 1 })), ...extra]
   }
   const moved = BRAND_SITES.filter((s) => brandOrigin(s, domains))
   return lovenrnbPages().filter((entry) => !moved.some((s) => new URL(entry.url).pathname.startsWith(s)))

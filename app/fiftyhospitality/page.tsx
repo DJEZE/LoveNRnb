@@ -36,7 +36,8 @@ export default async function FhgHome() {
   // One from each brand first, so the row is never all one brand.
   const mixed = [...new Set([...rest.filter((v) => v.featured), ...brands.flatMap((b) => rest.filter((v) => v.brands.includes(b.slug)).slice(0, 2)), ...rest])].slice(0, 10)
   const videos = site.videos(lead ? [lead, ...mixed] : mixed)
-  const cqStill = site.videos(items.filter((i) => i.kind === 'video' && i.brands.includes('closequarterz') && !i.isShort)).at(0) ?? null
+  const cqLead = leadVideo(items.filter((i) => i.brands.includes('closequarterz')))
+  const cqStill = cqLead ? site.videos([cqLead])[0] : null
   const ordered = [...events.filter((e) => e.featured), ...events.filter((e) => !e.featured)]
 
   return (
@@ -53,7 +54,7 @@ export default async function FhgHome() {
       </section>
 
       <Section id="events" label="Upcoming experiences">
-        <Head title="Upcoming Experiences" href="/events" action="All events" />
+        <Head title="Upcoming Experiences" href="/calendar" action="Full calendar" />
         <EventBrowser events={ordered} fridays={fri && fridays.live ? fridays : null} fridaysImage={fri?.cover ?? '/images/fiftyhospitality/fridays-01.jpg'} brands={site.names} limit={6} />
       </Section>
 
@@ -66,7 +67,7 @@ export default async function FhgHome() {
 
       {videos.length ? (
         <Section label="Videos">
-          <Head title="Relive The Experience." href="/videos" action="View All Videos" />
+          <Head title="Relive The Experience." href="/recaps" action="View All Recaps" />
           <VideoFeature v={videos[0]} list={videos} />
           {videos.length > 1 ? <div className="mt-14"><VideoRail videos={videos.slice(1)} /></div> : null}
         </Section>

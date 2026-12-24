@@ -68,7 +68,7 @@ export function FhgHero({ line1, line2, copy, mode, videoUrl, posterUrl, slides 
               <p className="max-w-xl font-body text-lg leading-relaxed text-white/90 sm:text-xl">{copy}</p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <FLink href="/brands" className={btnSolid}>Explore Our Brands</FLink>
-                <FLink href="/events" className={btnLine}>Upcoming Events</FLink>
+                <FLink href="/calendar" className={btnLine}>Upcoming Events</FLink>
               </div>
             </div>
             <div className="flex items-center gap-6">

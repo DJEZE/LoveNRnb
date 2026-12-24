@@ -55,7 +55,7 @@ function Theater({ v, list, open, close: shut }: { v: Video; list: Video[]; open
         <div ref={box} className={`relative mx-auto w-full bg-black ${v.isShort ? 'aspect-[9/16] max-h-[78svh] max-w-[calc(78svh*9/16)]' : 'aspect-video max-h-[78svh]'}`}><Player key={v.key} v={v} autoplay /></div>
         <div className="mt-7 flex flex-wrap items-start justify-between gap-6">
           <div className="max-w-3xl">
-            <h2 className="fhg-d fhg-md">{v.title}</h2>
+            <h2 className="fhg-d fhg-md !normal-case">{v.title}</h2>
             <p className="mt-3 font-body text-base text-white/70">{[v.brand, v.label, v.date].filter(Boolean).join(' · ')}</p>
             {v.description ? <p className="mt-4 line-clamp-4 whitespace-pre-line font-body text-base leading-relaxed text-white/75">{v.description}</p> : null}
           </div>
@@ -111,7 +111,7 @@ export function VideoFeature({ v, list, as: Tag = 'h3' }: { v: Video; list: Vide
     <FLink href={`/videos/${v.slug}`} prefetch={false} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); open(v, list) }} className="group block">
       <span className="fhg-zoom relative block aspect-video overflow-hidden bg-[#121214] lg:aspect-[21/10]"><Thumb v={v} big className={v.isShort ? '!object-contain' : ''} /><PlayMark big /></span>
       <span className="mt-6 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
-        <Tag className="fhg-d fhg-md max-w-4xl">{v.title}</Tag>
+        <Tag className="fhg-d fhg-md max-w-4xl !normal-case">{v.title}</Tag>
         <span className="font-body text-base text-white/70">{[v.brand, v.label, v.date].filter(Boolean).join(' · ')}</span>
       </span>
     </FLink>

@@ -10,6 +10,7 @@ import { btnLine, btnRed, btnSolid, Empty, Head, Section, textLink } from '@/com
 import { FHG_BRANDS, TICKETS } from '@/lib/fhg/brands'
 import { loadFridayNight, loadFridays, loadSiteEvents } from '@/lib/fhg/events'
 import { leadVideo, photosOf } from '@/lib/fhg/library'
+import { PHOTO_SIZES } from '@/lib/fhg/photo-sizes'
 import { loadSite, pageMeta } from '@/lib/fhg/page'
 import { Fridays } from '@/components/fhg/Fridays'
 
@@ -43,6 +44,10 @@ export default async function BrandPage({ params }: Props) {
   const events = all.filter((e) => (e.owners as string[]).includes(b.slug))
   const photoItems = photosOf(site.items, { brand: b.slug })
   const photos = site.photos(photoItems)
+  // A phone-shaped cover goes soft stretched across a computer, so wide screens show three side by side.
+  const tall = (src: string) => { const s = PHOTO_SIZES[src]; return !!s && s[1] / s[0] > 1.7 }
+  const beside = b.cover && tall(b.cover) ? photos.map((p) => p.src).filter((src) => src !== b.cover && tall(src)).slice(0, 2) : []
+  const trio = beside.length === 2 ? [b.cover!, ...beside] : null
   const videoItems = site.items.filter((i) => i.kind === 'video' && i.brands.includes(b.slug))
   const lead = leadVideo(videoItems)
   const videos = site.videos(lead ? [lead, ...videoItems.filter((v) => v.key !== lead.key)] : [])
@@ -55,7 +60,7 @@ export default async function BrandPage({ params }: Props) {
 
   const videoSection = videos.length ? (
     <Section key="videos" label="Videos" className={cq ? '!pt-16' : ''}>
-      <Head title={cq ? 'Featured session' : 'Watch'} href="/videos" action="View All Videos" />
+      <Head title={cq ? 'Featured session' : 'Watch'} href="/recaps" action="View All Recaps" />
       <VideoFeature v={videos[0]} list={videos} />
       {cq ? (
         <div className="mt-20 grid grid-cols-[minmax(0,1fr)] gap-16">
@@ -71,7 +76,11 @@ export default async function BrandPage({ params }: Props) {
       <TrackView metric="brand_view" id={b.slug} brand={b.name} />
       <header className="relative isolate flex min-h-[92svh] flex-col justify-end overflow-hidden">
         <div className="absolute inset-0 -z-10">
-          {b.cover ? <Cover src={b.cover} alt="" sizes="100vw" priority position={b.coverPosition} className={tone} /> : videos[0] ? <VideoStill v={videos[0]} /> : null}
+          {trio ? (
+            <div className="absolute inset-0 lg:grid lg:grid-cols-3">
+              {trio.map((src, i) => <div key={src} className={i ? 'relative hidden lg:block' : 'relative h-full'}><Cover src={src} alt="" sizes="(min-width: 1024px) 34vw, 100vw" priority={!i} position={b.coverPosition} /></div>)}
+            </div>
+          ) : b.cover ? <Cover src={b.cover} alt="" sizes="100vw" priority position={b.coverPosition} className={tone} /> : videos[0] ? <VideoStill v={videos[0]} /> : null}
           <div className="absolute inset-0 bg-gradient-to-t from-[#090909] via-black/45 to-black/50" />
         </div>
         <div className="fhg-pad pb-14 pt-40"><div className="fhg-wrap">
@@ -88,7 +97,7 @@ export default async function BrandPage({ params }: Props) {
       {cq ? videoSection : null}
       {weekly ? <Fridays f={weekly} night={night} /> : (
         <Section label="Upcoming events">
-          <Head title="Upcoming" href="/events" action="All events" />
+          <Head title="Upcoming" href="/calendar" action="Full calendar" />
           {events.length ? <div className="grid gap-x-[clamp(1rem,2vw,2rem)] gap-y-14 sm:grid-cols-2 xl:grid-cols-3">{events.slice(0, 6).map((e) => <EventCard key={e.id} e={e} />)}</div>
             : <Empty title="Next date coming soon."><FLink href="/#newsletter" className={textLink}>Pick {b.name} on our list to hear first</FLink></Empty>}
         </Section>

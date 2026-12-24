@@ -9,7 +9,8 @@ import type { FhgSettings } from './settings'
 
 export type SiteEvent = {
   id: string; slug: string; name: string; image: string | null; owners: OwnerSlug[]; hostedBy: string; startsAt: string; endsAt: string | null
-  day: string; time: string; month: string; monthLabel: string; city: string; state: string; venue: string; address: string; age: string
+  /** Calendar day at the venue, YYYY-MM-DD. */
+  date: string; day: string; time: string; month: string; monthLabel: string; city: string; state: string; venue: string; address: string; age: string
   status: 'tickets' | 'rsvp' | 'sold_out' | 'info'; note: string; cta: string; href: string; priceCents: number | null; featured: boolean
 }
 
@@ -29,7 +30,7 @@ export function toSiteEvent(e: PublicEvent, featured = false): SiteEvent | null 
   const status = a.soldOut ? 'sold_out' : a.label !== 'On sale' ? 'info' : a.from === 0 ? 'rsvp' : 'tickets'
   return {
     id: e.id, slug: e.slug, name: e.name, image: e.heroImageUrl, owners, hostedBy: hostedByLabel(hosts) ?? 'Hosted by Fifty Hospitality Group', startsAt: e.startsAt, endsAt: e.endsAt,
-    day: f({ weekday: 'short', month: 'short', day: 'numeric' }), time: f({ hour: 'numeric', minute: '2-digit' }), month: f({ year: 'numeric', month: '2-digit' }, 'en-CA').slice(0, 7), monthLabel: f({ month: 'long', year: 'numeric' }),
+    date: f({ year: 'numeric', month: '2-digit', day: '2-digit' }, 'en-CA'), day: f({ weekday: 'short', month: 'short', day: 'numeric' }), time: f({ hour: 'numeric', minute: '2-digit' }), month: f({ year: 'numeric', month: '2-digit' }, 'en-CA').slice(0, 7), monthLabel: f({ month: 'long', year: 'numeric' }),
     city: e.venue.city, state: e.venue.state, venue: e.venue.name, address: e.venue.address, age: e.agePolicy, status,
     note: status === 'sold_out' ? 'Sold out' : status === 'rsvp' ? 'Free with RSVP' : status === 'tickets' ? (a.from ? `From $${(a.from / 100).toFixed(2)}` : 'On sale') : e.salesMode === 'onsale' ? 'On sale soon' : 'Official information',
     cta: status === 'tickets' ? 'Get Tickets' : status === 'rsvp' ? 'RSVP' : status === 'sold_out' ? 'Sold Out' : 'Event Info',

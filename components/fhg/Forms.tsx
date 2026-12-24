@@ -63,23 +63,6 @@ export function PartnershipForm({ brands }: { brands: Brand[] }) {
   )
 }
 
-export function ContactForm() {
-  const { state, error, send } = useSend('/api/fhg/inquiry', { content_name: 'contact' })
-  if (state === 'done') return <Done title="Message sent.">Our team will reply by email.</Done>
-  return (
-    <form onSubmit={(e) => void send({ kind: 'contact', ...Object.fromEntries(values(e)) })} className="relative grid gap-x-10 gap-y-7 sm:grid-cols-2">
-      <Trap />
-      <Field label="Full name" name="name" required autoComplete="name" />
-      <Field label="Email" name="email" type="email" required autoComplete="email" />
-      <Field label="Phone" name="phone" type="tel" autoComplete="tel" />
-      <Field label="Company" name="company" autoComplete="organization" />
-      <Field label="Message" name="message" required wide>{(id) => <textarea id={id} name="message" rows={5} required maxLength={4000} className="fhg-field font-body" />}</Field>
-      {error ? <p role="alert" className="font-body text-base text-[#ff6b81] sm:col-span-2">{error}</p> : null}
-      <div className="sm:col-span-2"><button disabled={state === 'sending'} className={`${btnSolid} disabled:opacity-50`}>{state === 'sending' ? 'Sending' : 'Send Message'}</button></div>
-    </form>
-  )
-}
-
 /** Nothing is ticked ahead of time. Email and texts are separate choices, and only picked brands are used. */
 export function NewsletterForm({ brands }: { brands: Brand[] }) {
   const { state, error, send } = useSend('/api/fhg/subscribe', { content_name: 'newsletter' })
