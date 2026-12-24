@@ -141,20 +141,27 @@ export function sanitizeSettings(input: unknown): FhgSettings {
   return out
 }
 
+const SAVE_VERSION = 2
+/** A save made before TikTok was added holds a copy of the old one-link list. Newer saves are marked, so removing a link in admin sticks. */
+export function upgradeSaved(saved: unknown): unknown {
+  const o = obj(saved), socials = links(o.socials)
+  return o.v !== SAVE_VERSION && socials.length === 1 && socials[0].href.replace(/\/$/, '') === FHG_SOCIALS[0].href ? { ...o, socials: FHG_SOCIALS } : saved
+}
+
 const readRow = unstable_cache(async (): Promise<unknown> => (await getPrisma().brandContent.findUnique({ where: { brandKey: SETTINGS_KEY }, select: { data: true } }))?.data ?? null,
   ['fhg-settings'], { revalidate: 60, tags: [SETTINGS_TAG] })
 
 export async function loadSettings(): Promise<FhgSettings> {
-  try { return sanitizeSettings(await readRow()) } catch { return sanitizeSettings(null) }
+  try { return sanitizeSettings(upgradeSaved(await readRow())) } catch { return sanitizeSettings(null) }
 }
 
 /** Uncached, so an admin always edits the latest version. Throws when the database is unreachable. */
 export async function loadSettingsFresh(): Promise<FhgSettings> {
-  return sanitizeSettings((await getPrisma().brandContent.findUnique({ where: { brandKey: SETTINGS_KEY }, select: { data: true } }))?.data)
+  return sanitizeSettings(upgradeSaved((await getPrisma().brandContent.findUnique({ where: { brandKey: SETTINGS_KEY }, select: { data: true } }))?.data))
 }
 
 export async function saveSettings(next: unknown): Promise<void> {
-  const data = JSON.parse(JSON.stringify(sanitizeSettings(next)))
+  const data = { ...JSON.parse(JSON.stringify(sanitizeSettings(next))), v: SAVE_VERSION }
   await getPrisma().brandContent.upsert({ where: { brandKey: SETTINGS_KEY }, create: { brandKey: SETTINGS_KEY, data }, update: { data } })
   refreshSite()
 }
