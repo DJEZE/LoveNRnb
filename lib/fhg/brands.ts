@@ -11,6 +11,8 @@ export type FhgBrand = {
   slug: BrandSlug
   name: string
   description: string
+  /** Shown on the brand's own page only, in place of the description. */
+  tagline?: string
   logo: Logo
   accent: string
   /** null = no event photo of this brand exists yet, so the page uses what is there. */
@@ -71,6 +73,7 @@ export const FHG_BRANDS: readonly FhgBrand[] = [
   {
     slug: 'fifty-fridays', name: '5IFTY Fridays',
     description: 'Our recurring weekly nightlife experience featuring DJs, VIP sections, birthday celebrations, special guests and premium hospitality.',
+    tagline: 'Houston’s Friday night destination. Curated sounds, VIP experiences, unforgettable celebrations and special guests. Every Friday at Supreme.',
     logo: { src: '/images/brands/5ifty-fridays-logo-clear.webp', w: 1536, h: 1024, box: [90, 152, 1441, 946] }, accent: '#F3062D',
     cover: '/images/fiftyhospitality/fridays-01.jpg', coverAlt: 'Sparklers in the crowd at Supreme in Houston', coverPosition: '50% 45%',
     hosts: ['fifty-fridays'], contentSite: null, officialUrl: `${FHG_ORIGIN}/fiftyfridays`, officialLabel: '5IFTY Fridays bookings',
