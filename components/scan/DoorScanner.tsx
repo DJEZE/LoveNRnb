@@ -38,6 +38,7 @@ export function DoorScanner({
   allowOverride = false,
   scanCutoffAt = null,
   timeZone = 'America/Chicago',
+  endpoint = '/api/tickets/scan',
 }: {
   title: string
   backHref?: string
@@ -45,6 +46,8 @@ export function DoorScanner({
   allowOverride?: boolean
   scanCutoffAt?: string | null
   timeZone?: string
+  /** Same request and answer as /api/tickets/scan. */
+  endpoint?: string
 }) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -71,7 +74,7 @@ export function DoorScanner({
     setSubmitting(true)
     let holdCooldown = true
     try {
-      const res = await fetch('/api/tickets/scan', {
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token: trimmed, override, ...(reason ? { reason } : {}) }),
@@ -110,7 +113,7 @@ export function DoorScanner({
       if (holdCooldown) window.setTimeout(() => { cooldownRef.current = false }, 2500)
       else cooldownRef.current = false
     }
-  }, [])
+  }, [endpoint])
 
   const readFrame = useCallback(() => {
     const video = videoRef.current

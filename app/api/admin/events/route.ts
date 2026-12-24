@@ -1,3 +1,4 @@
+import { notRecurring } from '@/lib/fiftyfridays/config'
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
 import { longDescriptionError, optionalText, shortDescriptionError } from '@/lib/admin/tickets'
@@ -17,6 +18,7 @@ export async function GET(req: NextRequest) {
   if (!await auth(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const events = await getPrisma().event.findMany({
+    where: notRecurring,
     orderBy: { startsAt: 'desc' },
     include: {
       venue: true,

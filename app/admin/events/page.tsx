@@ -1,3 +1,4 @@
+import { notRecurring } from '@/lib/fiftyfridays/config'
 import Link from 'next/link'
 import { requireAdminPage } from '@/lib/admin/page-guard'
 import { getPrisma } from '@/lib/tickets/db'
@@ -9,6 +10,7 @@ export const dynamic = 'force-dynamic'
 export default async function AdminEventsPage() {
   await requireAdminPage()
   const events = await getPrisma().event.findMany({
+    where: notRecurring,
     orderBy: { startsAt: 'desc' },
     include: {
       venue: { select: { name: true, city: true, state: true, timezone: true } },

@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { DjezeEventCard } from '@/components/djeze/EventCard'
 import { DjezeSubscribe } from '@/components/djeze/Subscribe'
 import { FIFTY, thisWeekend } from '@/lib/brands/fifty'
+import { loadExperience } from '@/lib/fiftyfridays/store'
 import { loadFiftyPageData } from '@/lib/brands/fifty-data'
 
 export const revalidate = 60
@@ -12,6 +13,7 @@ const cta = 'inline-block px-6 py-3 font-body text-xs font-bold uppercase tracki
 
 export default async function FiftyHome() {
   const { events } = await loadFiftyPageData()
+  const fridaysLive = (await loadExperience().catch(() => null))?.status === 'live'
   const [featured, ...rest] = events
   const weekend = thisWeekend(events).filter((e) => e.id !== featured?.id)
   const upcoming = rest.filter((e) => !weekend.includes(e)).slice(0, 6)
@@ -41,6 +43,19 @@ export default async function FiftyHome() {
             <p className="mb-4 font-body text-[11px] uppercase tracking-[0.3em] text-white/50">Featured</p>
             <DjezeEventCard event={featured} featured source="fiftyhospitality" />
           </div>
+        </section>
+      ) : null}
+
+      {fridaysLive ? (
+        <section className="px-5 pb-14">
+          <a href="https://www.lovenrnb.com/fiftyfridays" className="group mx-auto grid max-w-6xl items-center gap-8 border border-white/25 p-8 hover:border-white md:grid-cols-2">
+            <Image src="/images/brands/5ifty-fridays-logo.png" alt="5IFTY FRIDAYS" width={1130} height={685} className="h-auto w-full max-w-sm" />
+            <div>
+              <h2 className="font-display text-4xl font-black uppercase leading-none">Every Friday at Supreme</h2>
+              <p className="mt-3 font-body text-sm text-white/75">Ladies RSVP, section reservations and birthday sections.</p>
+              <span className={`${cta} mt-6 bg-white text-black`}>Book a Friday</span>
+            </div>
+          </a>
         </section>
       ) : null}
 

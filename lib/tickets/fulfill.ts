@@ -15,6 +15,7 @@ import { allocatePublicNumber } from './public-number'
 import { buyerForOrder, type StoredBuyer } from './buyer'
 import { syncBuyerToLaylo } from './laylo'
 import { syncBrevoContact } from '@/lib/accounts/brevo-contact'
+import { onOrderIssued } from '@/lib/fiftyfridays/confirm'
 
 /** City of the venue the order is for, for the buyer's Brevo CITY tag. Null on any error. */
 async function orderCity(orderId: string): Promise<string | null> {
@@ -392,9 +393,14 @@ export async function fulfillPaidSession(
     if (paidCents > 0) await completeOversellRefund(result.orderId, deps.payments, deps.sender)
   } else {
     await recordOrderAttribution(result.orderId, session.metadata)
+    // Before the email: a mail problem must never cost a FIFTY FRIDAYS guest their booking record.
+    const ownsMarketing = await onOrderIssued(result.orderId, [hold.id])
     await ensureTicketEmail(result.orderId, 'tickets', deps.sender)
+    // FIFTY FRIDAYS syncs contacts through its own consent-checked queue.
+    if (!ownsMarketing) {
     void syncBuyerToLaylo({ email: hold.buyerEmail, name: hold.buyerName, phone: hold.buyerPhone })
     void orderCity(result.orderId).then((city) => syncBrevoContact({ email: hold.buyerEmail, firstName: hold.buyerName ?? '', lastName: '', phone: hold.buyerPhone, marketingOptIn: true, city }, { apiKey: process.env.BREVO_API_KEY, listId: process.env.BREVO_LIST_ID }))
+    }
     fireCapiPurchase(result.orderId, session)
   }
   return result
@@ -565,9 +571,14 @@ export async function fulfillMultiTierSession(
   } else {
     await recordOrderAttribution(result.orderId, session.metadata)
     if (isDoorPlaceholderEmail(holds[0].buyerEmail)) return result
+    // Before the email: a mail problem must never cost a FIFTY FRIDAYS guest their booking record.
+    const ownsMarketing = await onOrderIssued(result.orderId, holdIds)
     await ensureTicketEmail(result.orderId, 'tickets', deps.sender)
+    // FIFTY FRIDAYS syncs contacts through its own consent-checked queue.
+    if (!ownsMarketing) {
     void syncBuyerToLaylo({ email: holds[0].buyerEmail, name: holds[0].buyerName, phone: holds[0].buyerPhone })
     void orderCity(result.orderId).then((city) => syncBrevoContact({ email: holds[0].buyerEmail, firstName: holds[0].buyerName ?? '', lastName: '', phone: holds[0].buyerPhone, marketingOptIn: true, city }, { apiKey: process.env.BREVO_API_KEY, listId: process.env.BREVO_LIST_ID }))
+    }
     fireCapiPurchase(result.orderId, session)
   }
   return result

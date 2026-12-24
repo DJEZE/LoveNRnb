@@ -1,3 +1,4 @@
+import { notRecurring } from '@/lib/fiftyfridays/config'
 import crypto from 'node:crypto'
 import { Prisma } from '@prisma/client'
 import { getPrisma } from '@/lib/tickets/db'
@@ -19,7 +20,8 @@ export type DoorEvent = { id: string; slug: string; name: string; startsAt: stri
 export async function listDoorEvents(now = new Date()): Promise<DoorEvent[]> {
   const since = new Date(now.getTime() - 36 * 60 * 60 * 1000)
   const events = await getPrisma().event.findMany({
-    where: { status: 'published', startsAt: { gte: since } },
+    // Only tonight's FIFTY FRIDAYS, not every Friday in the booking window.
+    where: { status: 'published', startsAt: { gte: since }, OR: [notRecurring, { startsAt: { lte: new Date(now.getTime() + 18 * 60 * 60 * 1000) } }] },
     orderBy: { startsAt: 'asc' },
     take: 40,
     include: { venue: { select: { city: true } } },

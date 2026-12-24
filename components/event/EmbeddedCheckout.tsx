@@ -40,6 +40,8 @@ type Buyer = {
   gender: string | null
 }
 
+export type StartPayment = (payer: Buyer) => Promise<{ clientSecret: string; paymentIntentId: string; amountCents: number } | { error: string }>
+
 export function EmbeddedCheckout({
   publishableKey,
   amountCents,
@@ -59,6 +61,7 @@ export function EmbeddedCheckout({
   savePaymentMethod,
   customerSessionClientSecret,
   admissions,
+  startPayment,
 }: {
   publishableKey: string
   amountCents: number
@@ -79,6 +82,8 @@ export function EmbeddedCheckout({
   customerSessionClientSecret?: string | null
   /** People admitted (a 2-pack counts 2). Same number the server sends to Meta. */
   admissions?: number
+  /** Starts the payment through another endpoint (FIFTY FRIDAYS bookings). Same Stripe fields and return page. */
+  startPayment?: StartPayment
 }) {
   const stripePromise = useMemo(() => stripeFor(publishableKey), [publishableKey])
   const options = useMemo(() => ({
@@ -119,6 +124,7 @@ export function EmbeddedCheckout({
         savePaymentMethod={savePaymentMethod}
         customerSessionClientSecret={customerSessionClientSecret}
         admissions={admissions}
+        startPayment={startPayment}
       />
     </Elements>
   )
@@ -141,6 +147,7 @@ function CheckoutFields({
   promoCodeId,
   savePaymentMethod,
   admissions,
+  startPayment,
 }: {
   amountCents: number
   currency: string
@@ -159,6 +166,8 @@ function CheckoutFields({
   savePaymentMethod?: boolean
   customerSessionClientSecret?: string | null
   admissions?: number
+  /** Starts the payment through another endpoint (FIFTY FRIDAYS bookings). Same Stripe fields and return page. */
+  startPayment?: StartPayment
 }) {
   const stripe = useStripe()
   const elements = useElements()
@@ -294,6 +303,12 @@ function CheckoutFields({
     }).catch(() => undefined)
   }
   async function startIntent(payer: Buyer): Promise<{ clientSecret: string; paymentIntentId: string } | null> {
+    if (startPayment) {
+      const own = await startPayment(payer)
+      if ('error' in own) { setError(own.error); return null }
+      if (own.amountCents !== amountCents) { setError('The price changed. Reload the page and try again.'); return null }
+      return own
+    }
     const idempotencyKey = crypto.randomUUID()
     const res = await fetch('/api/tickets/payment-intent', {
       method: 'POST',

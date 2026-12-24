@@ -16,7 +16,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ key: st
   // Admin-edited content (BrandContent table), falling back to the built-in copy in lib/mobile-brands.ts.
   const brand = docToAppContent(key as BrandKey, await loadBrandDoc(key as BrandKey), origin)
   // Events: the same published-event query as the public listing, grouped by brand rule.
-  const all = await loadMobileEvents(origin)
+  const all = await loadMobileEvents(origin, brand.key === 'fiftyfridays')
   const events = all.filter((e) => e.brandKey === brand.key)
 
   let markets: { city: string; state: string; dateLabel: string; description: string; slug: string | null }[] = []

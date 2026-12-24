@@ -1,3 +1,4 @@
+import { notRecurring } from '@/lib/fiftyfridays/config'
 import Link from 'next/link'
 import { requireAdminPage } from '@/lib/admin/page-guard'
 import { getPrisma } from '@/lib/tickets/db'
@@ -8,7 +9,7 @@ export const dynamic = 'force-dynamic'
 export default async function ScanOrdersPickerPage() {
   await requireAdminPage()
   const events = await getPrisma().event.findMany({
-    where: { status: { not: 'cancelled' } },
+    where: { status: { not: 'cancelled' }, ...notRecurring },
     orderBy: { startsAt: 'desc' },
     take: 40,
     select: {

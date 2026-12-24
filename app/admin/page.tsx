@@ -1,3 +1,4 @@
+import { notRecurring } from '@/lib/fiftyfridays/config'
 import Link from 'next/link'
 import { requireAdminPage } from '@/lib/admin/page-guard'
 import { displayNameFromEmail } from '@/lib/admin/display-name'
@@ -17,6 +18,7 @@ export default async function AdminHomePage() {
 
   const [events, orderAgg, ticketCount] = await Promise.all([
     prisma.event.findMany({
+      where: notRecurring,
       orderBy: { startsAt: 'desc' },
       take: 20,
       include: { venue: { select: { name: true, city: true, state: true } } },

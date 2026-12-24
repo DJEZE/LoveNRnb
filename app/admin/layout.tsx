@@ -66,6 +66,11 @@ const MORE: NavItem[] = [
     icon: icon('M12 4v1m0 14v1M4 12h1m14 0h1M6.343 6.343l.707.707M16.95 16.95l.707.707M6.343 17.657l.707-.707M16.95 7.05l.707-.707M12 8a4 4 0 100 8 4 4 0 000-8z'),
   },
   {
+    href: '/admin/fiftyfridays',
+    label: 'FIFTY FRIDAYS',
+    icon: icon('M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z'),
+  },
+  {
     href: '/admin/nightlife',
     label: 'Nightlife',
     icon: icon('M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z'),

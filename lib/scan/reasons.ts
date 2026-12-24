@@ -9,6 +9,7 @@ const LABELS: Record<string, string> = {
   refunded: 'Ticket refunded',
   transferred: 'Ticket transferred',
   checked_in: 'Already checked in',
+  wrong_event: 'Not a ticket for tonight',
   scan_closed: 'Scanning closed',
   entry_expired: 'Entry window expired',
   entry_not_open: 'Entry window not yet open',
