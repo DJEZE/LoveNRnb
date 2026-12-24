@@ -6,6 +6,7 @@ import type { PublicFriday, PublicNight } from '@/lib/fiftyfridays/public'
 import { metaBrandParams } from '@/lib/meta/brand-params'
 import { formatCents } from '@/lib/tickets/money'
 import { BookingDesk } from './BookingDesk'
+import { PromoVideo } from './PromoVideo'
 
 const cta = 'flex min-h-14 items-center justify-center whitespace-nowrap px-4 font-display text-2xl font-black uppercase tracking-wide'
 const address = `${FF.venue.address}, ${FF.venue.city}, ${FF.venue.state} ${FF.venue.postalCode}`
@@ -37,8 +38,8 @@ export function FiftyFridaysPage({ fridays, night }: { fridays: PublicFriday[]; 
       {night ? <main className="mx-auto max-w-6xl px-5 pb-20"><BookingDesk key={night.date} fridays={fridays.map(({ date, short, label, title, open }) => ({ date, short, label, title, open }))} initial={night} publishableKey={process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim() ?? ''} /></main> : null}
 
       <section className="border-t border-white/20">
-        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-16 md:grid-cols-2">
-          <Image src="/images/brands/supreme-room.jpg" alt="Inside Supreme: booths, tables and the bar" width={438} height={316} sizes="(min-width: 768px) 50vw, 100vw" className="h-auto w-full grayscale" />
+        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-16 md:grid-cols-2 md:items-center">
+          <PromoVideo />
           <div className="font-body text-base text-white/80">
             <h2><Image src="/images/brands/supreme-htx-logo.webp" alt="Supreme HTX" width={1381} height={490} sizes="(min-width: 768px) 448px, 92vw" className="h-auto w-full max-w-md" /></h2>
             <p className="mt-4"><a className="underline underline-offset-4" href={`https://maps.google.com/?q=${encodeURIComponent(`${FF.venue.name}, ${address}`)}`} target="_blank" rel="noopener noreferrer">{address}</a></p>
