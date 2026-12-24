@@ -19,7 +19,7 @@ const PASS_THROUGH = /^\/(api|_next|_vercel|robots\.txt|sitemap\.xml|favicon\.ic
 export const SITE_PAGES: Record<BrandSite, string[]> = {
   '/offthewall': ['', 'events', 'recap'],
   '/closequarterz': ['', 'about', 'artists', 'discover', 'dj-sets', 'partnerships', 'sessions', 'upcoming'],
-  '/fiftyhospitality': ['', 'events', 'vip', 'guestlist', 'join', 'contact', 'recaps'],
+  '/fiftyhospitality': ['', 'brands', 'events', 'gallery', 'videos', 'about', 'partnerships', 'contact', 'vip', 'guestlist', 'join', 'recaps'],
   '/djeze': ['', 'about', 'contact', 'djeze-and-friends', 'events', 'music', 'portfolio', 'press', 'journal'],
 }
 

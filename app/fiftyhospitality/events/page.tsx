@@ -1,22 +1,29 @@
-import { DjezeEventCard } from '@/components/djeze/EventCard'
-import { FiftyHeading } from '@/components/fifty/Chrome'
-import { loadFiftyPageData } from '@/lib/brands/fifty-data'
+import { EventBrowser } from '@/components/fhg/Events'
+import { JsonLd, PageHead } from '@/components/fhg/ui'
+import { loadFridays, loadSiteEvents } from '@/lib/fhg/events'
+import { absolute, loadSite, pageMeta } from '@/lib/fhg/page'
 
 export const revalidate = 60
-export const metadata = { title: 'Events' }
+export const generateMetadata = () => pageMeta({ title: 'Events', description: 'Upcoming festivals, concerts and nights from LoveNRnB, OFFTHEWALL, Close Quarterz, DJEZE & Friends and 5IFTY Fridays.', path: '/events' })
 
-export default async function FiftyEvents() {
-  const { events } = await loadFiftyPageData()
+export default async function Events() {
+  const site = await loadSite()
+  const [events, fridays] = await Promise.all([loadSiteEvents(site.settings), loadFridays()])
+  const fri = site.brands.find((b) => b.slug === 'fifty-fridays')
   return (
-    <section className="px-5 py-16">
-      <div className="mx-auto max-w-6xl">
-        <FiftyHeading kicker="Fifty Hospitality" title="Events">Weekly nights, monthly experiences, artist walkthroughs and holiday weekends.</FiftyHeading>
-        {events.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{events.map((e) => <DjezeEventCard key={e.id} event={e} source="fiftyhospitality" />)}</div>
-        ) : (
-          <p className="font-body text-sm text-white/50">No events on sale right now. New nights are announced soon.</p>
-        )}
-      </div>
-    </section>
+    <>
+      <PageHead title="Events" />
+      <div className="fhg-pad pb-28"><div className="fhg-wrap"><EventBrowser events={events} fridays={fri && fridays.live ? fridays : null} fridaysImage={fri?.cover ?? '/images/fiftyhospitality/fridays-01.jpg'} brands={site.names} /></div></div>
+      {events.length ? (
+        <JsonLd data={{
+          '@context': 'https://schema.org', '@graph': events.map((e) => ({
+            '@type': 'Event', name: e.name, startDate: e.startsAt, ...(e.endsAt ? { endDate: e.endsAt } : {}), eventStatus: 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+            ...(e.image ? { image: absolute(e.image) } : {}), url: e.href.split('?')[0], organizer: { '@type': 'Organization', name: e.hostedBy.replace(/^Hosted by /, '') },
+            location: { '@type': 'Place', name: e.venue, address: { '@type': 'PostalAddress', streetAddress: e.address, addressLocality: e.city, addressRegion: e.state, addressCountry: 'US' } },
+            ...(e.priceCents != null && e.status !== 'info' ? { offers: { '@type': 'Offer', price: (e.priceCents / 100).toFixed(2), priceCurrency: 'USD', availability: 'https://schema.org/InStock', url: e.href.split('?')[0] } } : {}),
+          })),
+        }} />
+      ) : null}
+    </>
   )
 }

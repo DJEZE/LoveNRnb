@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
 import { loadWebBrandDoc } from '@/lib/brand-doc'
+import { OTW_VIDEOS } from '@/lib/offthewall-videos'
 
 export const revalidate = 60
 
@@ -112,10 +113,7 @@ export default async function OffTheWallRecapPage() {
             ))}
 
             {/* Videos */}
-            {[
-              { id: 'zCZm9sRn7Fc', title: 'Sunday Fundsy' },
-              { id: 'EXEIXcc9CYk', title: 'Juneteenth' },
-            ].map(({ id, title }) => (
+            {OTW_VIDEOS.map(({ id, title }) => (
               <AnimatedSection key={id} className="mb-20">
                 <div className="flex items-baseline gap-4 mb-8">
                   <h2

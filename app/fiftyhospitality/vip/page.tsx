@@ -1,18 +1,19 @@
+import { pageMeta } from '@/lib/fhg/page'
 import { FiftyHeading } from '@/components/fifty/Chrome'
 import { RequestForm } from '@/components/fifty/RequestForm'
 import { loadFiftyPageData } from '@/lib/brands/fifty-data'
 
 export const dynamic = 'force-dynamic'
-export const metadata = { title: 'VIP & Sections' }
+export const generateMetadata = () => pageMeta({ title: 'VIP & Sections', description: 'Reserve a section with Fifty Hospitality Group.', path: '/vip' })
 
 export default async function FiftyVip({ searchParams }: { searchParams: Promise<{ occasion?: string; event?: string }> }) {
   const sp = await searchParams
   const { options, sections } = await loadFiftyPageData()
   const birthday = sp.occasion === 'birthday'
   return (
-    <section className="px-5 py-16">
+    <section className="fhg-pad pb-28 pt-36 sm:pt-44">
       <div className="mx-auto max-w-3xl">
-        <FiftyHeading kicker={birthday ? 'Birthdays & occasions' : 'Bottle service'} title={birthday ? 'Celebrate With Us' : 'Reserve a Section'}>
+        <FiftyHeading title={birthday ? 'Celebrate With Us' : 'Reserve a Section'}>
           Pick your night and section. Every section shows its reservation fee and bottle minimum before you send anything. Our team confirms by text or email; nothing is charged here.
         </FiftyHeading>
         {options.length === 0 ? (

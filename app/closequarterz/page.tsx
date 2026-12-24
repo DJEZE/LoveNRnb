@@ -1,17 +1,15 @@
 import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
+import { CQ_STATIC_VIDEO_IDS } from '@/lib/closequarterz/site-media'
 import { getTopVideos } from '@/lib/closequarterz/videos'
 
 export const dynamic = 'force-dynamic'
 
 // Static fallback until DB sync runs
-const STATIC_VIDEOS = [
-  { id: 's1', youtubeId: '_z1RATDQTcQ', title: null, thumbnailUrl: 'https://i.ytimg.com/vi/_z1RATDQTcQ/hqdefault.jpg', viewCount: null, artistName: null, genre: null, category: null },
-  { id: 's2', youtubeId: 'C4YvwDt94v4', title: null, thumbnailUrl: 'https://i.ytimg.com/vi/C4YvwDt94v4/hqdefault.jpg', viewCount: null, artistName: null, genre: null, category: null },
-  { id: 's3', youtubeId: 'oWMkukXqyug', title: null, thumbnailUrl: 'https://i.ytimg.com/vi/oWMkukXqyug/hqdefault.jpg', viewCount: null, artistName: null, genre: null, category: null },
-  { id: 's4', youtubeId: 'gDYLjnbiB4A', title: null, thumbnailUrl: 'https://i.ytimg.com/vi/gDYLjnbiB4A/hqdefault.jpg', viewCount: null, artistName: null, genre: null, category: null },
-]
+const STATIC_VIDEOS = CQ_STATIC_VIDEO_IDS.map((youtubeId) => ({
+  id: youtubeId, youtubeId, title: null, thumbnailUrl: `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`, viewCount: null, artistName: null, genre: null, category: null,
+}))
 
 export const metadata: Metadata = {
   title: { absolute: 'Close Quarterz — Up Close. Unfiltered. Unforgettable.' },
