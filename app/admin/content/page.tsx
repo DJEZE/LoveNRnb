@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { MultiImageUpload } from '@/components/admin/MultiImageUpload'
 import { CONTENT_KIND_LABEL, CONTENT_KINDS, CONTENT_SITE_LABEL, CONTENT_SITES, type ContentItem } from '@/lib/content/kinds'
@@ -42,6 +43,7 @@ export default function ContentAdmin() {
     <div className="mx-auto max-w-4xl px-4 py-6 text-white">
       <h1 className="text-2xl font-bold">Website content</h1>
       <p className="mb-4 mt-1 text-sm text-zinc-400">Recaps, galleries, videos, sessions, articles, press and accomplishments. Publish one item to one or more brand websites.</p>
+      <p className="mb-4 text-sm"><Link href="/admin/content/fifty-hospitality" className="underline underline-offset-4">Fifty Hospitality website: wording, photos, videos and inquiries</Link></p>
       <div className="mb-4 flex flex-wrap gap-2">
         {['all', ...CONTENT_SITES].map((s) => (
           <button key={s} onClick={() => setFilter(s)} className={`rounded-full px-3 py-1 text-xs ${filter === s ? 'bg-white text-black' : 'bg-zinc-900 text-zinc-300'}`}>{s === 'all' ? 'All sites' : CONTENT_SITE_LABEL[s as keyof typeof CONTENT_SITE_LABEL]}</button>

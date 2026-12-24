@@ -24,7 +24,7 @@ async function run(work: () => Promise<string>): Promise<Result> {
   try {
     const message = await work()
     refreshSite()
-    revalidatePath('/admin/fifty-hospitality', 'layout')
+    revalidatePath('/admin/content/fifty-hospitality', 'layout')
     return { ok: true, message }
   } catch (e) {
     const m = e instanceof Error ? e.message : ''

@@ -156,5 +156,5 @@ test('admin changes refuse anyone without an admin sign-in', async () => {
   assert.equal((await getPrisma().$queryRaw<{ n: number }[]>`SELECT count(*)::int n FROM fhg_media`)[0].n, 0)
   const src = fs.readFileSync('lib/fhg/admin-actions.ts', 'utf8')
   for (const [, body] of src.matchAll(/^export async function \w+Action\([^]*?\{\n?([^]*?)^\}/gm)) assert.match(body, /return run\(|return saveSettingsAction\(/)
-  assert.match(fs.readFileSync('app/admin/fifty-hospitality/[[...tab]]/page.tsx', 'utf8'), /await requireAdminPage\(\)/)
+  assert.match(fs.readFileSync('app/admin/content/fifty-hospitality/[[...tab]]/page.tsx', 'utf8'), /await requireAdminPage\(\)/)
 })

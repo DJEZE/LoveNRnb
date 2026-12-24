@@ -4,7 +4,7 @@ import type { VideoCategory } from './brands'
 import { loadSettingsFresh, type YoutubeSource } from './settings'
 
 /**
- * Brings in public videos from the YouTube channels and playlists listed in Admin → Fifty Hospitality → Videos.
+ * Brings in public videos from the YouTube channels and playlists listed in Admin → Website content → Fifty Hospitality website → Videos.
  * Close Quarterz has its own sync, so it is not needed here. Videos that become private are taken down; titles an
  * admin changed are kept.
  */

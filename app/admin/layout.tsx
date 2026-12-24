@@ -51,11 +51,6 @@ const PRIMARY: NavItem[] = [
 
 const MORE: NavItem[] = [
   {
-    href: '/admin/fifty-hospitality',
-    label: 'Fifty Hospitality',
-    icon: icon('M3 21h18M5 21V5a2 2 0 012-2h10a2 2 0 012 2v16M9 7h1m4 0h1M9 11h1m4 0h1M9 15h1m4 0h1'),
-  },
-  {
     href: '/admin/brands',
     label: 'Brand pages',
     icon: icon('M4 6h16M4 12h16M4 18h10'),

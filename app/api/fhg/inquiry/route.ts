@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
   const notify = () => notifyTeam(`${label}: ${q.company ?? q.name}`, {
     Name: q.name, Company: q.company, 'Job title': q.job_title, Email: q.email, Phone: q.phone, Website: q.website, 'Partnership type': q.partnership_type, Brand: q.brand ? ownerName(q.brand) : null,
     Budget: q.budget, City: q.city, Timeline: q.timeline, Message: q.message,
-  }, 'Manage it in Admin → Fifty Hospitality.')
+  }, 'Manage it in Admin → Website content → Fifty Hospitality website.')
   try {
     await insertInquiry(q)
   } catch {
