@@ -73,7 +73,7 @@ export function FhgHero({ line1, line2, copy, mode, videoUrl, posterUrl, slides 
             </div>
             <div className="flex items-center gap-6">
               {play !== 'still' ? <button type="button" onClick={() => setPaused((p) => !p)} className="min-h-11 font-body text-sm text-white/80 hover:text-white">{paused ? 'Play background' : 'Pause background'}</button> : null}
-              <a href="#impact" aria-label="Scroll down" className="hidden h-14 w-11 justify-center sm:flex"><span aria-hidden className="fhg-cue block h-full w-px bg-white" /></a>
+              <a href="#brands" aria-label="Scroll down" className="hidden h-14 w-11 justify-center sm:flex"><span aria-hidden className="fhg-cue block h-full w-px bg-white" /></a>
             </div>
           </div>
         </div>
