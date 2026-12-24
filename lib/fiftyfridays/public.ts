@@ -2,8 +2,8 @@ import { buyerFeeQuote } from '@/lib/tickets/buyer-fee'
 import { feeUnitsPerPurchase } from '@/lib/tickets/bundle'
 import { FF, LADIES_KEY } from './config'
 import { reconcileSession } from './confirm'
-import { admissionStates, loadExperience, loadSessions, sectionStates, type Experience, type Session } from './store'
-import { bookingFridays, clockLabel, fridayLabel } from './time'
+import { admissionStates, loadExperience, loadSessions, openDates, sectionStates, type Experience, type Session } from './store'
+import { clockLabel, fridayLabel } from './time'
 
 export type PublicFriday = { date: string; short: string; label: string; title: string; open: boolean }
 export type PublicTicket = { key: string; name: string; note: string; eligibility: string; totalCents: number; feeCents: number; left: number; onSale: boolean }
@@ -18,8 +18,8 @@ export type PublicNight = PublicFriday & {
 export async function publicFridays(now = new Date()): Promise<{ experience: Experience | null; fridays: (PublicFriday & { session: Session })[] }> {
   const experience = await loadExperience()
   if (experience?.status !== 'live') return { experience, fridays: [] }
-  const [first] = bookingFridays({ now, startDate: experience.startDate, weeks: 1 })
-  const sessions = (await loadSessions()).filter((s) => s.date >= first && s.status !== 'canceled')
+  const dates = openDates(experience, now)
+  const sessions = (await loadSessions()).filter((s) => dates.includes(s.date) && s.status !== 'canceled')
   return { experience, fridays: sessions.map((s) => ({ date: s.date, short: fridayLabel(s.date, 'short'), label: fridayLabel(s.date), title: s.settings.title, open: s.status === 'open', session: s })) }
 }
 

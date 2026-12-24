@@ -14,7 +14,7 @@ import { priceLines } from '@/lib/tickets/order-pricing'
 import { stripePayments, type TicketPayments } from '@/lib/tickets/payments'
 import { LADIES_KEY, OCCASIONS } from './config'
 import { confirmOrder, reconcileSession } from './confirm'
-import { admissionStates, audit, loadExperience, sectionStates, sessionByDate, type Session } from './store'
+import { admissionStates, audit, loadExperience, openDates, sectionStates, sessionByDate, type Session } from './store'
 
 /** Minutes a section stays reserved for someone at the payment step. */
 export const HOLD_MINUTES = 15
@@ -69,7 +69,7 @@ export async function book(input: BookingRequest, ctx: BookingContext, deps: Dep
   const now = deps.now ?? new Date()
   if (!/^[A-Za-z0-9-]{16,80}$/.test(input.key ?? '')) return fail(400, 'Reload the page and try again.')
   const exp = await loadExperience()
-  const session = exp?.status === 'live' ? await sessionByDate(input.date) : null
+  const session = exp?.status === 'live' && openDates(exp, now).includes(input.date) ? await sessionByDate(input.date) : null
   if (!session || session.status === 'canceled') return fail(404, 'That Friday is not available.')
   if (session.status !== 'open') return fail(409, 'Bookings are closed for that Friday.')
   if (input.terms !== true) return fail(400, 'Agree to the terms to continue.')

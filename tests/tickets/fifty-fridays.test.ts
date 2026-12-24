@@ -6,6 +6,7 @@ import { book, decideCelebration, issueStaffEntry, releaseSection, type BookingR
 import { reconcileSession } from '../../lib/fiftyfridays/confirm'
 import { loadBookings, loadCommissions, promoterStats, sessionReport } from '../../lib/fiftyfridays/reports'
 import { runSyncJobs } from '../../lib/fiftyfridays/sync'
+import { publicFridays } from '../../lib/fiftyfridays/public'
 import { admissionStates, applyTemplate, ensureSessions, loadExperience, loadSessions, sectionStates, sessionByDate, setSessionStatus, updateExperience, updateSession } from '../../lib/fiftyfridays/store'
 import { getPrisma } from '../../lib/tickets/db'
 import { typeWindowGate } from '../../lib/tickets/entry-gate'
@@ -61,11 +62,11 @@ serial('schedule: runs at the same moment make each Friday once, and no Friday s
   await db().$executeRawUnsafe('TRUNCATE events, experience_sessions CASCADE')
   await Promise.all([1, 2, 3, 4].map(() => ensureSessions(NOW)))
   const sessions = await loadSessions()
-  assert.equal(sessions.length, 8)
-  assert.equal(new Set(sessions.map((s) => s.date)).size, 8)
-  assert.equal(await db().event.count(), 8)
+  assert.equal(sessions.length, 4)
+  assert.equal(new Set(sessions.map((s) => s.date)).size, 4)
+  assert.equal(await db().event.count(), 4)
   assert.deepEqual((await ensureSessions(NOW)).created, [])
-  assert.deepEqual((await ensureSessions(new Date('2027-01-24T18:00:00Z'))).created, ['2027-03-19'])
+  assert.deepEqual((await ensureSessions(new Date('2027-01-24T18:00:00Z'))).created, ['2027-02-19'])
   for (const s of sessions) assert.equal((await sectionStates(s.id)).length, 32)
   assert.deepEqual(await listPublicEvents(NOW), [])
   assert.deepEqual(await loadMobileEvents('https://x.test'), [])
@@ -78,7 +79,7 @@ serial('draft sells nothing; pausing stops new Fridays; unpriced tickets do not 
   const r = await book(req({ kind: 'ladies_rsvp' }), ctx(), s.deps)
   assert.ok(!r.ok && r.status === 404)
   assert.deepEqual((await ensureSessions(new Date('2027-02-10T18:00:00Z'))).created, [])
-  assert.equal(await db().event.count({ where: { status: 'draft' } }), 8)
+  assert.equal(await db().event.count({ where: { status: 'draft' } }), 4)
 })
 
 serial('double booking: ten buyers race for one section, exactly one gets it, and only that Friday is affected', async () => {
@@ -258,7 +259,7 @@ serial('editing one Friday leaves the others and existing bookings alone; the te
   await updateExperience({ template: { ...exp.template, sectionFeeCents: 15_000 } }, 'owner')
   assert.equal((await sectionStates(next.id, NOW))[0].feeCents, 10_000)
   await ensureSessions(new Date('2027-01-24T18:00:00Z'))
-  assert.equal((await sectionStates((await sessionByDate('2027-03-19'))!.id))[0].feeCents, 15_000)
+  assert.equal((await sectionStates((await sessionByDate('2027-02-19'))!.id))[0].feeCents, 15_000)
 })
 
 serial('release: a no-show section goes back on sale and its QR stops working', async () => {
@@ -368,4 +369,18 @@ serial('a template change reaches scheduled Fridays when asked, but not ones edi
   assert.equal(sections.find((x) => x.code === '8')?.feeCents, 10_000)
   assert.equal(sections.find((x) => x.code === '9')?.feeCents, 15_000)
   assert.deepEqual(await applyTemplate(before, after, 'owner', NOW), { changed: [], skipped: [all[1].date] })
+})
+
+serial('only the Fridays in the window are shown or bookable; one made earlier waits for its turn', async () => {
+  const s = await setup()
+  await updateExperience({ bookingWeeks: 8 }, 'owner')
+  await ensureSessions(NOW)
+  await updateExperience({ bookingWeeks: 4 }, 'owner')
+  assert.equal((await loadSessions()).length, 8)
+  assert.deepEqual((await publicFridays(NOW)).fridays.map((f) => f.date), ['2027-01-22', '2027-01-29', '2027-02-05', '2027-02-12'])
+  const early = await book(req({ kind: 'ladies_rsvp', date: '2027-02-19' }), ctx(), s.deps)
+  assert.ok(!early.ok && early.status === 404)
+  const later = new Date('2027-01-24T18:00:00Z')
+  assert.equal((await publicFridays(later)).fridays.at(-1)?.date, '2027-02-19')
+  assert.ok((await book(req({ kind: 'ladies_rsvp', date: '2027-02-19' }), ctx(), { ...s.deps, now: later })).ok)
 })

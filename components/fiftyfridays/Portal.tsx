@@ -13,7 +13,7 @@ import { reconcileSession } from '@/lib/fiftyfridays/confirm'
 import { doorSession } from '@/lib/fiftyfridays/door'
 import { usd } from '@/lib/fiftyfridays/finance'
 import { loadBookings, loadCommissions, periodKey, promoterStats, sessionReport, syncOverview, type Booking, type SessionReport } from '@/lib/fiftyfridays/reports'
-import { ensureSessions, loadExperience, loadSessions, sectionStates, type Experience, type SectionStatus, type Session } from '@/lib/fiftyfridays/store'
+import { ensureSessions, loadExperience, loadSessions, openDates, sectionStates, type Experience, type SectionStatus, type Session } from '@/lib/fiftyfridays/store'
 import { bookingFridays, clockLabel, fridayLabel } from '@/lib/fiftyfridays/time'
 import { siteOrigin } from '@/lib/tickets/config'
 import { getPrisma } from '@/lib/tickets/db'
@@ -71,7 +71,8 @@ const when = (d: Date) => new Intl.DateTimeFormat('en-US', { timeZone: FF.timeZo
 export async function FiftyFridaysPortal({ viewer, base, tab, q }: { viewer: Viewer; base: string; tab: string | undefined; q: Record<string, string | undefined> }) {
   const exp = await loadExperience()
   if (!exp) return <div className="p-6 text-white"><h1 className="text-xl font-bold">FIFTY FRIDAYS</h1><p className="mt-2 text-sm text-amber-200">Run prisma/migrations/20261228000000_fifty_fridays/migration.sql in Neon first.</p></div>
-  if (can(viewer, 'manage')) await ensureSessions()
+  // Adding new Fridays must never stop the portal from opening: the daily run tries again.
+  if (can(viewer, 'manage')) await ensureSessions().catch((error) => console.error(JSON.stringify({ level: 'error', msg: 'fifty_fridays_schedule_failed', error: error instanceof Error ? error.message.slice(0, 300) : 'unknown' })))
   const sessions = await loadSessions()
   const allowed = TABS.filter((t) => t.caps.some((x) => can(viewer, x)))
   const current = allowed.find((t) => t.id === tab) ?? (tab === undefined ? allowed[0] : undefined)
@@ -203,7 +204,7 @@ function Schedule(c: Ctx) {
       </Panel>
       <Panel title="Fridays">
         <Table empty="No Fridays yet." head={['Friday', 'Hours', 'Status', '']} rows={c.sessions.map((s) => [
-          <Link key="d" className="underline" href={`${c.base}/overview?date=${s.date}`}>{fridayLabel(s.date)}</Link>, `${clockLabel(s.settings.doors)} to ${clockLabel(s.settings.close)}`, s.status === 'open' ? 'Open' : s.status === 'closed' ? 'Bookings closed' : 'Canceled',
+          <Link key="d" className="underline" href={`${c.base}/overview?date=${s.date}`}>{fridayLabel(s.date)}</Link>, `${clockLabel(s.settings.doors)} to ${clockLabel(s.settings.close)}`, s.status === 'open' ? (s.date > (openDates(exp).at(-1) ?? '') ? 'Opens later' : 'Open') : s.status === 'closed' ? 'Bookings closed' : 'Canceled',
           <div key="a" className="flex flex-wrap items-center gap-2"><Link className={`${quiet} flex items-center`} href={`${c.base}/settings?date=${s.date}&scope=friday`}>Edit</Link>
             <form action={fridayStatusAction}><Fields c={c} extra={{ date: s.date, to: s.status === 'open' ? 'closed' : 'open' }} /><button className={quiet}>{s.status === 'open' ? 'Close bookings' : 'Open bookings'}</button></form>
             {s.status !== 'canceled' ? <details><summary className="cursor-pointer text-sm text-red-300">Cancel</summary><form action={fridayStatusAction} className="mt-2 flex gap-2"><Fields c={c} extra={{ date: s.date, to: 'canceled' }} /><input name="confirm" placeholder="Type CANCEL" aria-label="Type CANCEL to confirm" className={`${input} w-32`} /><button className={quiet}>Cancel this Friday</button></form></details> : null}

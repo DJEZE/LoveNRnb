@@ -77,14 +77,13 @@ async function writeCatalog(tx: Tx, session: { id: string; date: string; eventId
   const doors = nightTime(session.date, settings.doors)
   const close = nightTime(session.date, settings.close)
   if (close <= doors) throw new SettingsError('Closing time has to be after doors.')
+  // The database is a network trip away, so everything that can go in one statement does.
+  const sectionGroup = (bottles: number) => `Sections · ${bottles} bottle minimum`
   const groups = new Map((await tx.ticketGroup.findMany({ where: { eventId: session.eventId } })).map((g) => [g.name, g.id]))
-  const group = async (name: string, sortOrder: number) => {
-    const found = groups.get(name)
-    if (found) return found
-    const made = await tx.ticketGroup.create({ data: { eventId: session.eventId, name, sortOrder } })
-    groups.set(name, made.id)
-    return made.id
-  }
+  const wanted: [string, number][] = [['RSVP', 0], ['Admission', 1], ...[2, 3, 4, 5].map((n): [string, number] => [sectionGroup(n), n])]
+  const missing = wanted.filter(([name]) => !groups.has(name)).map(([name, sortOrder]) => ({ id: crypto.randomUUID(), eventId: session.eventId, name, sortOrder }))
+  if (missing.length) await tx.ticketGroup.createMany({ data: missing })
+  for (const g of missing) groups.set(g.name, g.id)
   const existing = new Map((await tx.$queryRaw<{ key: string; ticket_type_id: string }[]>(Prisma.sql`SELECT key, ticket_type_id FROM session_admissions WHERE session_id = ${session.id}`)).map((r) => [r.key, r.ticket_type_id]))
   for (const [i, a] of settings.admissions.entries()) {
     const id = existing.get(a.key)
@@ -106,7 +105,7 @@ async function writeCatalog(tx: Tx, session: { id: string; date: string; eventId
       saleEndsAt: cutoff ? new Date(cutoff.getTime() + 60_000) : close,
       maxPerOrder: a.priceCents === 0 ? 1 : 8,
       sortOrder: i,
-      groupId: await group(a.priceCents === 0 ? 'RSVP' : 'Admission', a.priceCents === 0 ? 0 : 1),
+      groupId: groups.get(a.priceCents === 0 ? 'RSVP' : 'Admission')!,
     }
     let typeId = id
     if (typeId) {
@@ -130,30 +129,34 @@ async function writeCatalog(tx: Tx, session: { id: string; date: string; eventId
     })
   }
 
-  const sections = new Map((await tx.$queryRaw<{ code: string; ticket_type_id: string }[]>(Prisma.sql`SELECT code, ticket_type_id FROM session_sections WHERE session_id = ${session.id}`)).map((r) => [r.code, r.ticket_type_id]))
-  for (const [i, p] of PLAN_SECTIONS.entries()) {
-    const blocked = settings.blockedSections.includes(p.code)
-    const bottles = TONES[p.tone].bottles
-    const id = sections.get(p.code)
-    const data = {
-      name: `Section ${p.code} · ${bottles} bottle minimum`,
-      description: `Reservation fee only. Bottles are not included: a ${bottles} bottle minimum is bought at the venue. Taxes, gratuity and venue charges may apply. Entry for up to ${settings.sectionGuests} guests.`,
-      priceCents: settings.sectionFeeCents, isActive: !blocked, saleEndsAt: close, admits: settings.sectionGuests, bundleSize: 1,
-    }
-    if (id) {
-      await tx.$queryRaw(Prisma.sql`SELECT id FROM ticket_types WHERE id = ${id} FOR UPDATE`)
-      const now = await tx.ticketType.findUniqueOrThrow({ where: { id } })
-      // A reserved section keeps the terms it was sold with.
-      if (now.soldCount === 0) {
-        await tx.ticketType.update({ where: { id }, data })
-        await tx.$executeRaw(Prisma.sql`UPDATE session_sections SET guests = ${settings.sectionGuests}, blocked = ${blocked} WHERE session_id = ${session.id} AND code = ${p.code}`)
-      } else if (blocked) throw new SettingsError(`Section ${p.code} is reserved. Release it before blocking it.`)
-    } else {
-      const t = await tx.ticketType.create({
-        data: { eventId: session.eventId, kind: 'vip', isTable: true, inventoryCap: 1, minPerOrder: 1, maxPerOrder: 1, sortOrder: 100 + i, groupId: await group(`Sections · ${bottles} bottle minimum`, bottles), ...data },
-      })
-      await tx.$executeRaw(Prisma.sql`INSERT INTO session_sections (session_id, code, ticket_type_id, bottle_minimum, guests, blocked) VALUES (${session.id}, ${p.code}, ${t.id}, ${bottles}, ${settings.sectionGuests}, ${blocked})`)
-    }
+  const rows = await tx.$queryRaw<{ code: string; id: string; sold_count: number }[]>(Prisma.sql`
+    SELECT s.code, t.id, t.sold_count FROM session_sections s JOIN ticket_types t ON t.id = s.ticket_type_id WHERE s.session_id = ${session.id} ORDER BY t.id FOR UPDATE OF t`)
+  const known = new Map(rows.map((r) => [r.code, r]))
+  const isBlocked = (code: string) => settings.blockedSections.includes(code)
+  const data = (bottles: number, blocked: boolean) => ({
+    description: `Reservation fee only. Bottles are not included: a ${bottles} bottle minimum is bought at the venue. Taxes, gratuity and venue charges may apply. Entry for up to ${settings.sectionGuests} guests.`,
+    priceCents: settings.sectionFeeCents, isActive: !blocked, saleEndsAt: close, admits: settings.sectionGuests, bundleSize: 1,
+  })
+  const reserved = PLAN_SECTIONS.find((p) => isBlocked(p.code) && (known.get(p.code)?.sold_count ?? 0) > 0)
+  if (reserved) throw new SettingsError(`Section ${reserved.code} is reserved. Release it before blocking it.`)
+  // A reserved section keeps the terms it was sold with, so only unsold ones change.
+  const open = PLAN_SECTIONS.filter((p) => known.get(p.code)?.sold_count === 0)
+  for (const bottles of new Set(open.map((p) => TONES[p.tone].bottles))) for (const blocked of [false, true]) {
+    const ids = open.filter((p) => TONES[p.tone].bottles === bottles && isBlocked(p.code) === blocked).map((p) => known.get(p.code)!.id)
+    if (ids.length === 0) continue
+    await tx.ticketType.updateMany({ where: { id: { in: ids } }, data: data(bottles, blocked) })
+    await tx.$executeRaw(Prisma.sql`UPDATE session_sections SET guests = ${settings.sectionGuests}, blocked = ${blocked} WHERE session_id = ${session.id} AND ticket_type_id IN (${Prisma.join(ids)})`)
+  }
+  const add = PLAN_SECTIONS.flatMap((p, i) => (known.has(p.code) ? [] : [{ p, i, id: crypto.randomUUID(), bottles: TONES[p.tone].bottles }]))
+  if (add.length) {
+    await tx.ticketType.createMany({
+      data: add.map(({ p, i, id, bottles }) => ({
+        id, eventId: session.eventId, name: `Section ${p.code} · ${bottles} bottle minimum`, kind: 'vip' as const, isTable: true, inventoryCap: 1, minPerOrder: 1, maxPerOrder: 1,
+        sortOrder: 100 + i, groupId: groups.get(sectionGroup(bottles))!, ...data(bottles, isBlocked(p.code)),
+      })),
+    })
+    await tx.$executeRaw(Prisma.sql`INSERT INTO session_sections (session_id, code, ticket_type_id, bottle_minimum, guests, blocked)
+      VALUES ${Prisma.join(add.map(({ p, id, bottles }) => Prisma.sql`(${session.id}, ${p.code}, ${id}, ${bottles}, ${settings.sectionGuests}, ${isBlocked(p.code)})`))}`)
   }
   await tx.event.update({
     where: { id: session.eventId },
@@ -169,6 +172,9 @@ async function supremeVenueId(tx: Tx): Promise<string> {
   const found = await tx.venue.findFirst({ where: { name: { equals: v.name, mode: 'insensitive' }, address: { startsWith: '1515 Pease', mode: 'insensitive' } } })
   return found?.id ?? (await tx.venue.create({ data: { ...v, timezone: FF.timeZone } })).id
 }
+
+/** The Fridays open to the public right now. One scheduled further out stays hidden until its turn. */
+export const openDates = (exp: Pick<Experience, 'startDate' | 'bookingWeeks'>, now = new Date()): string[] => bookingFridays({ now, startDate: exp.startDate, weeks: exp.bookingWeeks })
 
 /**
  * Makes sure every Friday in the booking window exists. Safe to run any number of times and at the same moment
