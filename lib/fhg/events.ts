@@ -4,7 +4,7 @@ import { FF } from '@/lib/fiftyfridays/config'
 import { publicFridays, publicNight, type PublicNight } from '@/lib/fiftyfridays/public'
 import { displayHosts, hostedByLabel } from '@/lib/hosts/label'
 import { listPublicEvents, type PublicEvent } from '@/lib/tickets/catalog'
-import { ownerForHost, ownerName, TICKETS, type OwnerSlug } from './brands'
+import { FHG_ORIGIN, ownerForHost, ownerName, TICKETS, type OwnerSlug } from './brands'
 import type { FhgSettings } from './settings'
 
 export type SiteEvent = {
@@ -53,7 +53,7 @@ export function selectEvents(events: PublicEvent[], s: FhgSettings, now: Date): 
 }
 
 export type FridaySummary = { live: boolean; next: { date: string; label: string; short: string } | null; dates: { date: string; label: string; short: string; open: boolean; href: string }[]; href: string; venue: string; city: string; age: string }
-const FF_LINK = `${TICKETS}/fiftyfridays`
+const FF_LINK = `${FHG_ORIGIN}/fiftyfridays`
 const tag = '?utm_source=fiftyhospitality&utm_medium=brand_site&utm_campaign=fiftyfridays'
 /** One card for the whole weekly series: the next Friday, plus every open date for its own page. */
 export async function loadFridays(now = new Date()): Promise<FridaySummary> {

@@ -1,6 +1,6 @@
 import Image from 'next/image'
-import Link from 'next/link'
 import { MetaViewContent } from '@/components/meta/MetaViewContent'
+import { FHG_ORIGIN, TICKETS } from '@/lib/fhg/brands'
 import { FF } from '@/lib/fiftyfridays/config'
 import type { PublicFriday, PublicNight } from '@/lib/fiftyfridays/public'
 import { metaBrandParams } from '@/lib/meta/brand-params'
@@ -22,6 +22,15 @@ export function FiftyFridaysPage({ fridays, night }: { fridays: PublicFriday[]; 
   ] : []
   return (
     <div className="min-h-screen bg-black text-white">
+      <nav aria-label="Fifty Hospitality Group" className="border-b border-white/20">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-5 py-3 font-body text-sm font-semibold">
+          <a href={FHG_ORIGIN} aria-label="Fifty Hospitality Group home"><Image src={FF.parentLogo} alt="5IFTY Hospitality Group" width={900} height={495} className="h-11 w-auto" /></a>
+          <div className="flex gap-6">
+            <a href={`${FHG_ORIGIN}/brands`} className="py-3 underline-offset-4 hover:underline">Our Brands</a>
+            <a href={`${FHG_ORIGIN}/calendar`} className="py-3 underline-offset-4 hover:underline">Calendar</a>
+          </div>
+        </div>
+      </nav>
       <header className="mx-auto max-w-6xl px-5 pb-12 pt-10 sm:pt-14">
         {night ? <MetaViewContent eventId={FF.id} eventName={FF.name} valueCents={night.sectionTotalCents} metaBrand={metaBrandParams({ hostName: FF.hostName, hostSlug: 'fifty-fridays', eventId: FF.id, eventName: FF.name, city: FF.venue.city, venue: FF.venue.name })} /> : null}
         <h1><Image src={FF.logo} alt="5IFTY FRIDAYS" width={1130} height={685} priority sizes="(min-width: 1024px) 720px, 92vw" className="h-auto w-full max-w-[720px]" /></h1>
@@ -67,9 +76,9 @@ export function FiftyFridaysPage({ fridays, night }: { fridays: PublicFriday[]; 
 
       <footer className="border-t border-white/20">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-5 py-10 font-body text-sm text-white/65">
-          <Link href="/fiftyhospitality" aria-label="Fifty Hospitality"><Image src={FF.parentLogo} alt="5IFTY Hospitality Group" width={900} height={495} className="h-14 w-auto" /></Link>
+          <a href={FHG_ORIGIN} aria-label="Fifty Hospitality Group home"><Image src={FF.parentLogo} alt="5IFTY Hospitality Group" width={900} height={495} className="h-14 w-auto" /></a>
           <p>Questions? <a className="underline" href={`mailto:${FF.supportEmail}`}>{FF.supportEmail}</a></p>
-          <p>Tickets powered by LoveNRnB. <Link className="underline" href="/privacy">Privacy</Link></p>
+          <p>Tickets powered by LoveNRnB. <a className="underline" href={`${TICKETS}/privacy`}>Privacy</a></p>
         </div>
       </footer>
     </div>

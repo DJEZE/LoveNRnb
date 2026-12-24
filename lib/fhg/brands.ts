@@ -28,6 +28,7 @@ export type FhgBrand = {
 
 const SITE = 'https://www.lovenrnb.com'
 export const FHG_BASE = '/fiftyhospitality'
+export const FHG_ORIGIN = 'https://fiftyhospitality.com'
 export const TICKETS = SITE
 
 export const FHG_BRANDS: readonly FhgBrand[] = [
@@ -72,7 +73,7 @@ export const FHG_BRANDS: readonly FhgBrand[] = [
     description: 'Our recurring weekly nightlife experience featuring DJs, VIP sections, birthday celebrations, special guests and premium hospitality.',
     logo: { src: '/images/brands/5ifty-fridays-logo-clear.webp', w: 1536, h: 1024, box: [90, 152, 1441, 946] }, accent: '#F3062D',
     cover: '/images/fiftyhospitality/fridays-01.jpg', coverAlt: 'Sparklers in the crowd at Supreme in Houston', coverPosition: '50% 45%',
-    hosts: ['fifty-fridays'], contentSite: null, officialUrl: `${SITE}/fiftyfridays`, officialLabel: '5IFTY Fridays bookings',
+    hosts: ['fifty-fridays'], contentSite: null, officialUrl: `${FHG_ORIGIN}/fiftyfridays`, officialLabel: '5IFTY Fridays bookings',
     socials: [{ label: 'Instagram', href: 'https://www.instagram.com/fiftyfridays' }],
   },
 ]

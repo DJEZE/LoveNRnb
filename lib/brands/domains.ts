@@ -82,8 +82,14 @@ export function brandRoute(host: string | null, pathname: string, search: string
     const clean = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname
     if (site === '/fiftyhospitality' && FHG_MOVED[clean]) return { kind: 'redirect', url: `${origin}${FHG_MOVED[clean]}${search}` }
     const first = clean.split('/')[1] ?? ''
+    // FIFTY FRIDAYS booking is served here too. Its staff portal needs LoveNRnB sign-in, so that stays on lovenrnb.com.
+    if (site === '/fiftyhospitality' && first === 'fiftyfridays' && !/^\/fiftyfridays\/team(\/|$)/.test(clean)) return { kind: 'canonical', canonical: `${origin}/fiftyfridays` }
     if (already || !SITE_PAGES[site].includes(first)) return { kind: 'redirect', url: `${MAIN_ORIGIN}${pathname}${search}` }
     return { kind: 'rewrite', path: clean === '/' ? site : `${site}${clean}`, canonical: `${origin}${clean}` }
+  }
+  if (/^\/fiftyfridays(\/\d{4}-\d{2}-\d{2})?\/?$/.test(pathname)) {
+    const origin = brandOrigin('/fiftyhospitality', domains)
+    if (origin) return { kind: 'canonical', canonical: `${origin}/fiftyfridays` }
   }
   const owned = siteForPath(pathname)
   if (owned) {

@@ -88,7 +88,7 @@ export default async function BrandPage({ params }: Props) {
           <p className="mt-8 max-w-2xl font-body text-xl leading-relaxed text-white/90 sm:text-2xl">{b.description}</p>
           <div className="mt-9 flex flex-wrap gap-3">
             {ticketHref ? <TicketLink href={ticketHref} slug={fridays ? 'fiftyfridays' : events[0].slug} brand={b.name} className={btnSolid}>{fridays ? 'Book a Friday' : events[0].cta}</TicketLink> : null}
-            {b.officialUrl ? <a href={b.officialUrl} className={btnLine}>Visit Official Website</a> : null}
+            {b.officialUrl && !fridays ? <a href={b.officialUrl} className={btnLine}>Visit Official Website</a> : null}
           </div>
         </div></div>
       </header>
