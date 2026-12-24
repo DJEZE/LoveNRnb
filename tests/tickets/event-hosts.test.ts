@@ -80,6 +80,11 @@ test('brand domains: rewrites, redirects to lovenrnb.com, canonicals, nothing as
   assert.deepEqual(brandRoute('www.offthewallexp.com', '/events/', '', d), { kind: 'rewrite', path: '/offthewall/events', canonical: 'https://offthewallexp.com/events' })
   assert.deepEqual(brandRoute('closequarterz.com', '/artists/kaash', '', d), { kind: 'rewrite', path: '/closequarterz/artists/kaash', canonical: 'https://closequarterz.com/artists/kaash' })
   assert.equal((brandRoute('djeze.com', '/djeze-and-friends', '', d) as { path: string }).path, '/djeze/djeze-and-friends')
+  // Fridays booking is on both domains with one canonical address; the staff portal is only on lovenrnb.com.
+  for (const [h, p] of [['fiftyhospitality.com', '/fiftyfridays'], ['fiftyhospitality.com', '/fiftyfridays/2027-01-22'], ['www.lovenrnb.com', '/fiftyfridays']]) assert.deepEqual(brandRoute(h, p, '', d), { kind: 'canonical', canonical: 'https://fiftyhospitality.com/fiftyfridays' })
+  assert.deepEqual(brandRoute('fiftyhospitality.com', '/fiftyfridays/team', '', d), { kind: 'redirect', url: 'https://www.lovenrnb.com/fiftyfridays/team' })
+  assert.deepEqual(brandRoute('fiftyhospitality.com', '/buy/success', '?payment_intent=x', d), { kind: 'redirect', url: 'https://www.lovenrnb.com/buy/success?payment_intent=x' })
+  assert.equal(brandRoute('www.lovenrnb.com', '/fiftyfridays/team', '', d), null)
   // Renamed Fifty Hospitality pages keep their old links; single video pages stay where they are.
   assert.deepEqual(brandRoute('fiftyhospitality.com', '/events', '?a=1', d), { kind: 'redirect', url: 'https://fiftyhospitality.com/calendar?a=1' })
   assert.deepEqual(brandRoute('fiftyhospitality.com', '/contact', '', d), { kind: 'redirect', url: 'https://fiftyhospitality.com/partnerships' })
