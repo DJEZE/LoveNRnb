@@ -1,6 +1,7 @@
 import { revalidatePath } from 'next/cache'
 import { NextResponse, type NextRequest } from 'next/server'
 import { SESSION_COOKIE, verifySession } from '@/lib/admin/auth'
+import { refreshSite } from '@/lib/fhg/settings'
 import { allContent, cleanUrl, CONTENT_KINDS, CONTENT_SITES, deleteContent, saveContent, type ContentKind, type ContentSite } from '@/lib/content/store'
 
 export const runtime = 'nodejs'
@@ -10,7 +11,7 @@ async function admin(req: NextRequest) {
   return verifySession(req.cookies.get(SESSION_COOKIE)?.value ?? '')
 }
 
-const PAGES = ['/', '/offthewall', '/offthewall/recap', '/closequarterz', '/fiftyhospitality', '/fiftyhospitality/recaps', '/djeze', '/djeze/press', '/djeze/journal', '/djeze/portfolio']
+const PAGES = ['/', '/offthewall', '/offthewall/recap', '/closequarterz', '/fiftyhospitality/recaps', '/djeze', '/djeze/press', '/djeze/journal', '/djeze/portfolio']
 
 export async function GET(req: NextRequest) {
   if (!(await admin(req))) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -35,6 +36,7 @@ export async function POST(req: NextRequest) {
       published: b.published === true, sortOrder: Math.round(Number(b.sortOrder) || 0),
     })
     for (const p of PAGES) revalidatePath(p)
+    refreshSite()
     return NextResponse.json({ ok: true, id })
   } catch (error) {
     const msg = error instanceof Error ? error.message : ''
@@ -47,5 +49,6 @@ export async function DELETE(req: NextRequest) {
   const id = req.nextUrl.searchParams.get('id')
   if (id) await deleteContent(id)
   for (const p of PAGES) revalidatePath(p)
+  refreshSite()
   return NextResponse.json({ ok: true })
 }

@@ -1,0 +1,42 @@
+/* Fifty Hospitality Group. Everything is scoped to .fhg so no other brand site changes. */
+.fhg { background: #090909; color: #fff; --fhg-red: #f3062d; --fhg-char: #121214; --fhg-silver: #c3c7ce; }
+.fhg ::selection { background: #f3062d; color: #fff; }
+.fhg :focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.fhg-d { font-family: var(--font-fhg), 'Helvetica Neue', Arial, sans-serif; font-weight: 800; font-stretch: 116%; text-transform: uppercase; letter-spacing: -0.03em; line-height: 0.94; text-wrap: balance; }
+.fhg-xl { font-size: clamp(2.35rem, 6.6vw, 7.25rem); }
+.fhg-lg { font-size: clamp(2.1rem, 5vw, 5.25rem); }
+.fhg-md { font-size: clamp(1.5rem, 2.6vw, 2.6rem); letter-spacing: -0.02em; line-height: 1; }
+.fhg-silver { background: linear-gradient(176deg, #fff 12%, #d3d6db 42%, #8d929b 60%, #e6e8eb 88%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.fhg-pad { padding-inline: clamp(1.25rem, 3.6vw, 4rem); }
+.fhg-wrap { max-width: 1760px; margin-inline: auto; }
+
+.fhg-zoom img, .fhg-zoom video { transition: transform 1.1s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.5s; }
+.fhg-zoom:hover img, .fhg-zoom:focus-visible img { transform: scale(1.035); }
+.fhg-line { background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat; padding-bottom: 3px; transition: background-size 0.45s cubic-bezier(0.16, 1, 0.3, 1); }
+.fhg-line:hover, .group:hover .fhg-line { background-size: 0% 1px; background-position: 100% 100%; }
+
+.fhg-slide { position: absolute; inset: 0; opacity: 0; transition: opacity 1.6s ease; }
+.fhg-slide[data-on='true'] { opacity: 1; }
+.fhg-slide[data-on='true'] img { animation: fhg-drift 9s ease-out both; }
+@keyframes fhg-drift { from { transform: scale(1.07); } to { transform: scale(1); } }
+.fhg-cue { animation: fhg-cue 2.4s ease-in-out infinite; transform-origin: top; }
+@keyframes fhg-cue { 0% { transform: scaleY(0); } 55% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
+
+.fhg-rail { display: flex; gap: clamp(0.75rem, 1.2vw, 1.25rem); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+.fhg-rail::-webkit-scrollbar { display: none; }
+.fhg-rail > * { scroll-snap-align: start; flex: none; }
+
+.fhg-field { width: 100%; background: transparent; border: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.35); border-radius: 0; padding: 0.7rem 0; color: #fff; font-size: 1rem; }
+.fhg-field:focus { outline: none; border-bottom-color: #fff; box-shadow: 0 1px 0 #fff; }
+.fhg-field::placeholder { color: rgba(255, 255, 255, 0.4); }
+.fhg select.fhg-field { padding-right: 2rem; text-overflow: ellipsis; }
+.fhg select option { background: #121214; color: #fff; }
+.fhg input[type='checkbox'] { background-color: transparent; border-color: rgba(255, 255, 255, 0.5); }
+.fhg input[type='checkbox']:checked { background-color: #f3062d; border-color: #f3062d; }
+
+.fhg-fade { animation: fhg-in 0.35s ease both; }
+@keyframes fhg-in { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fhg *, .fhg *::before, .fhg *::after { animation: none !important; transition: none !important; }
+}

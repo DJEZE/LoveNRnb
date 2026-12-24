@@ -80,6 +80,10 @@ test('brand domains: rewrites, redirects to lovenrnb.com, canonicals, nothing as
   assert.deepEqual(brandRoute('www.offthewallexp.com', '/events/', '', d), { kind: 'rewrite', path: '/offthewall/events', canonical: 'https://offthewallexp.com/events' })
   assert.deepEqual(brandRoute('closequarterz.com', '/artists/kaash', '', d), { kind: 'rewrite', path: '/closequarterz/artists/kaash', canonical: 'https://closequarterz.com/artists/kaash' })
   assert.equal((brandRoute('djeze.com', '/djeze-and-friends', '', d) as { path: string }).path, '/djeze/djeze-and-friends')
+  // Renamed Fifty Hospitality pages keep their old links; single video pages stay where they are.
+  assert.deepEqual(brandRoute('fiftyhospitality.com', '/events', '?a=1', d), { kind: 'redirect', url: 'https://fiftyhospitality.com/calendar?a=1' })
+  assert.deepEqual(brandRoute('fiftyhospitality.com', '/contact', '', d), { kind: 'redirect', url: 'https://fiftyhospitality.com/partnerships' })
+  assert.equal(brandRoute('fiftyhospitality.com', '/videos/one', '', d)?.kind, 'rewrite')
   // checkout, accounts, event pages and other LoveNRnB pages go to lovenrnb.com
   assert.deepEqual(brandRoute('offthewallexp.com', '/e/party', '?utm_source=otw', d), { kind: 'redirect', url: 'https://www.lovenrnb.com/e/party?utm_source=otw' })
   for (const p of ['/account', '/buy/success', '/sign-in', '/admin', '/scan', '/pass/x', '/calendar', '/closequarterz']) {

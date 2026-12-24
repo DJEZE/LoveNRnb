@@ -56,11 +56,12 @@ test('a crash answers 500 and never logs the buyer', withSecret(SECRET, async ()
   assert.ok(!lines[0].includes('guest@example.com'))
 }))
 
-test('the schedule adds the retry and leaves the other two jobs alone', () => {
+test('the schedule adds the retry and leaves the other jobs alone', () => {
   const { crons } = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../vercel.json'), 'utf8'))
   assert.deepEqual(crons, [
     { path: '/api/cron/cq-sync', schedule: '0 6 * * *' },
     { path: '/api/cron/fiftyfridays', schedule: '0 13 * * *' },
     { path: '/api/cron/retry-ticket-emails', schedule: '*/5 * * * *' },
+    { path: '/api/cron/fifty-sync', schedule: '30 6 * * *' },
   ])
 })

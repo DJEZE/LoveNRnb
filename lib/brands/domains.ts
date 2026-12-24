@@ -19,9 +19,12 @@ const PASS_THROUGH = /^\/(api|_next|_vercel|robots\.txt|sitemap\.xml|favicon\.ic
 export const SITE_PAGES: Record<BrandSite, string[]> = {
   '/offthewall': ['', 'events', 'recap'],
   '/closequarterz': ['', 'about', 'artists', 'discover', 'dj-sets', 'partnerships', 'sessions', 'upcoming'],
-  '/fiftyhospitality': ['', 'events', 'vip', 'guestlist', 'join', 'contact', 'recaps'],
+  '/fiftyhospitality': ['', 'brands', 'calendar', 'gallery', 'videos', 'about', 'partnerships', 'vip', 'guestlist', 'join', 'recaps'],
   '/djeze': ['', 'about', 'contact', 'djeze-and-friends', 'events', 'music', 'portfolio', 'press', 'journal'],
 }
+
+/** Fifty Hospitality pages that were renamed. Old links keep working. `next.config` does the same for /fiftyhospitality/… */
+export const FHG_MOVED: Record<string, string> = { '/events': '/calendar', '/videos': '/recaps', '/contact': '/partnerships' }
 
 export function parseBrandDomains(raw: string | undefined): Record<string, BrandSite> {
   if (!raw) return {}
@@ -77,6 +80,7 @@ export function brandRoute(host: string | null, pathname: string, search: string
       return { kind: 'canonical', canonical: `${origin}${rest}` }
     }
     const clean = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname
+    if (site === '/fiftyhospitality' && FHG_MOVED[clean]) return { kind: 'redirect', url: `${origin}${FHG_MOVED[clean]}${search}` }
     const first = clean.split('/')[1] ?? ''
     if (already || !SITE_PAGES[site].includes(first)) return { kind: 'redirect', url: `${MAIN_ORIGIN}${pathname}${search}` }
     return { kind: 'rewrite', path: clean === '/' ? site : `${site}${clean}`, canonical: `${origin}${clean}` }
