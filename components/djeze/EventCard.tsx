@@ -50,7 +50,7 @@ export function DjezeEventCard({ event, source = 'djeze', featured = false }: { 
         </div>
         <div className="flex items-center justify-between gap-3">
           <p className="font-body text-xs text-white/60">
-            {a.from != null && a.from > 0 ? `From $${(a.from / 100).toFixed(2)}` : a.from === 0 ? 'Free RSVP' : a.label}
+            {a.from != null && a.from > 0 ? `From $${(a.from / 100).toFixed(2)}` : a.from === 0 ? 'Free tickets available' : a.label}
           </p>
           {a.soldOut ? (
             <span className="border border-white/20 px-5 py-3 font-body text-xs font-bold uppercase tracking-[0.2em] text-white/50">Sold out</span>
