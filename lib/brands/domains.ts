@@ -4,7 +4,7 @@
  *    "closequarterz.com":"/closequarterz","www.closequarterz.com":"/closequarterz",
  *    "fiftyhospitality.com":"/fiftyhospitality","www.fiftyhospitality.com":"/fiftyhospitality",
  *    "djeze.com":"/djeze","www.djeze.com":"/djeze"}
- * The FIRST host listed for a site is its canonical address. Nothing is assumed: unset = LoveNRnB only.
+ * The FIRST host listed for a site is its canonical address. Domains in OWNED work without the setting.
  */
 
 export const BRAND_SITES = ['/offthewall', '/closequarterz', '/fiftyhospitality', '/djeze'] as const
@@ -36,6 +36,13 @@ export function parseBrandDomains(raw: string | undefined): Record<string, Brand
     return {}
   }
 }
+
+/** Domains already bought and connected in Vercel. BRAND_DOMAINS adds to these. */
+const OWNED: Record<string, BrandSite> = {
+  'fiftyhospitality.com': '/fiftyhospitality',
+  'www.fiftyhospitality.com': '/fiftyhospitality',
+}
+export const brandDomains = (): Record<string, BrandSite> => ({ ...OWNED, ...parseBrandDomains(process.env.BRAND_DOMAINS) })
 
 /** https://<first host listed for this site>, or null when the site has no domain yet. */
 export function brandOrigin(site: BrandSite, domains: Record<string, BrandSite>): string | null {

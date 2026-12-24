@@ -1,12 +1,12 @@
 import type { MetadataRoute } from 'next'
 import { headers } from 'next/headers'
-import { brandOrigin, BRAND_SITES, parseBrandDomains, siteForHost, SITE_PAGES } from '@/lib/brands/domains'
+import { brandOrigin, BRAND_SITES, brandDomains, siteForHost, SITE_PAGES } from '@/lib/brands/domains'
 
 const BASE = 'https://lovenrnb.com'
 
 /** Each domain lists only its own pages. Brand pages move to their brand domain once it is set up. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const domains = parseBrandDomains(process.env.BRAND_DOMAINS)
+  const domains = brandDomains()
   const site = siteForHost((await headers()).get('host'), domains)
   if (site) {
     const origin = brandOrigin(site, domains)!
