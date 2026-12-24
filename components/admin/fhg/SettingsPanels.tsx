@@ -54,7 +54,7 @@ export function StatsPanel({ s }: { s: FhgSettings }) {
   const a = useSave()
   const set = (id: string, p: Partial<{ value: string; label: string }>) => setStats(stats.map((x) => (x.id === id ? { ...x, ...p } : x)))
   return (
-    <Card title="Company statistics" note="Only numbers you can back up. Shown on the homepage, About and Partnerships.">
+    <Card title="Company statistics" note="Only numbers you can back up. Shown on About and Partnerships.">
       <Sortable items={stats} id={(x) => x.id} onChange={setStats} render={(x) => <div className="grid gap-2 sm:grid-cols-[8rem_1fr_auto] sm:items-end"><Text label="Number" value={x.value} onChange={(value) => set(x.id, { value })} /><Text label="Label" value={x.label} onChange={(label) => set(x.id, { label })} /><button type="button" className={btn2} onClick={() => setStats(stats.filter((y) => y.id !== x.id))}>Remove</button></div>} />
       {stats.length < 6 ? <button type="button" className={`${btn2} mt-3`} onClick={() => setStats([...stats, { id: `n${Date.now()}`, value: '', label: '' }])}>Add a statistic</button> : null}
       <Save busy={a.busy} msg={a.msg} onClick={() => a.run(() => saveSettingsAction({ stats: stats.map(({ value, label }) => ({ value, label })) }))} />

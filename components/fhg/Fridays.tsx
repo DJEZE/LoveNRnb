@@ -18,7 +18,6 @@ export function Fridays({ f, night }: { f: FridaySummary; night: PublicNight | n
     ['How old do I have to be?', '18 or older to enter and 21 or older to drink. Everyone needs a valid ID.'],
     ['Does the section fee include bottles?', 'No. The fee holds your section. The bottle minimum is bought at the venue that night. Tax, gratuity and venue charges may be added there.'],
     ['Where do I find my tickets?', 'In your email, and in your LoveNRnB account and app under My Tickets if you use the same email.'],
-    ['Can I use my QR code twice?', 'No. Every QR code works once.'],
   ]
   return (
     <>

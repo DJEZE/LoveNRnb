@@ -5,7 +5,6 @@ import { NewsletterForm } from '@/components/fhg/Forms'
 import { PhotoSet } from '@/components/fhg/Gallery'
 import { FhgHero } from '@/components/fhg/Hero'
 import { Cover } from '@/components/fhg/Pic'
-import { FhgStats } from '@/components/fhg/Stats'
 import { VideoFeature, VideoRail } from '@/components/fhg/Theater'
 import { btnLine, btnRed, Head, Section } from '@/components/fhg/ui'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
@@ -44,9 +43,7 @@ export default async function FhgHome() {
     <>
       <FhgHero {...s.hero} />
 
-      <Section id="impact" label="Company impact" className="!py-24 lg:!py-32"><FhgStats stats={s.stats} /></Section>
-
-      <section aria-label="Our brands" className="pb-4">
+      <section id="brands" aria-label="Our brands" className="pb-4 pt-20 lg:pt-28">
         <div className="fhg-pad"><div className="fhg-wrap"><Head title="Our Brands" href="/brands" action="See all brands" /></div></div>
         <div className="grid gap-[clamp(0.5rem,1vw,1rem)] lg:grid-cols-2">
           {brands.map((b, i) => <AnimatedSection key={b.slug} direction="fade" className={i === 0 || (brands.length % 2 === 0 && i === brands.length - 1) ? 'lg:col-span-2' : ''}><BrandTile brand={b} still={b.slug === 'closequarterz' ? cqStill : null} feature={i === 0 || (brands.length % 2 === 0 && i === brands.length - 1)} /></AnimatedSection>)}
