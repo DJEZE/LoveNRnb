@@ -188,6 +188,9 @@ export async function ensureSessions(now = new Date()): Promise<{ created: strin
   await getPrisma().$executeRaw(Prisma.sql`
     WITH mine AS (UPDATE session_sections SET blocked = true WHERE code IN (${Prisma.join([...OWNER_SECTIONS])}) AND NOT blocked RETURNING ticket_type_id)
     UPDATE ticket_types SET is_active = false WHERE id IN (SELECT ticket_type_id FROM mine)`)
+  // A ticket type that was dropped from the lineup comes off sale everywhere. Sold ones stay valid.
+  await getPrisma().$executeRaw(Prisma.sql`
+    UPDATE ticket_types SET is_active = false WHERE is_active AND id IN (SELECT ticket_type_id FROM session_admissions WHERE key NOT IN (${Prisma.join(DEFAULT_SETTINGS.admissions.map((x) => x.key))}))`)
   if (start.paused) return { created }
   for (const day of bookingFridays({ now, startDate: start.startDate, weeks: start.bookingWeeks })) {
     if (await sessionByDate(day)) continue

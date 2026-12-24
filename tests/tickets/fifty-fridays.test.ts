@@ -399,3 +399,14 @@ serial("the owner's section never sells, on new Fridays or ones made before the 
   assert.equal(Number(await active()), 0)
   assert.equal((await sectionStates(s.session.id, NOW)).filter((x) => x.status === 'available').length, 31)
 })
+
+serial('a ticket type dropped from the lineup comes off sale on Fridays already made', async () => {
+  const s = await setup({ ga: 1000 })
+  await db().$executeRawUnsafe(`UPDATE session_admissions SET key = 'late' WHERE key = 'ga'`)
+  await ensureSessions(NOW)
+  const rows = await admissionStates(s.session.id, NOW)
+  assert.equal(rows.find((a) => a.key === 'late')?.active, false)
+  assert.equal(rows.find((a) => a.key === 'ladies')?.active, true)
+  assert.equal((await book(req({ kind: 'admission', admissionKey: 'late' }), ctx(), s.deps)).ok, false)
+  assert.ok(!s.session.settings.admissions.some((a) => a.key === 'late' || a.key === 'occasion'))
+})
