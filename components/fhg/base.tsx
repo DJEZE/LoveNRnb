@@ -46,8 +46,8 @@ export function TrackView({ metric, id, brand }: { metric: Metric; id: string; b
   return null
 }
 
-export function TicketLink({ href, slug, brand, className, children }: { href: string; slug: string; brand?: string; className?: string; children: ReactNode }) {
-  return <a href={href} className={className} onClick={() => track('ticket_click', slug, { ...(brand ? { brand } : {}), event_slug: slug })}>{children}</a>
+export function TicketLink({ href, slug, brand, className, external, children }: { href: string; slug: string; brand?: string; className?: string; external?: boolean; children: ReactNode }) {
+  return <a href={href} className={className} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})} onClick={() => track('ticket_click', slug, { ...(brand ? { brand } : {}), event_slug: slug })}>{children}</a>
 }
 
 /** Keeps the page still and returns focus while a full screen layer is open. */

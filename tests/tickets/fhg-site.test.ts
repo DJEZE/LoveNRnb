@@ -6,8 +6,9 @@ import type { BrandDoc } from '../../lib/brand-doc'
 import type { ContentItem } from '../../lib/content/kinds'
 import { getPrisma } from '../../lib/tickets/db'
 import type { PublicEvent } from '../../lib/tickets/catalog'
+import { calendarMonths } from '../../lib/calendar'
 import { FHG_BRANDS } from '../../lib/fhg/brands'
-import { selectEvents } from '../../lib/fhg/events'
+import { calendarList, selectEvents, type FridaySummary } from '../../lib/fhg/events'
 import { buildLibrary, findVideo, homepagePhotos, interleave, leadVideo, photosOf, publicLibrary, videoCollections, youtubeId, type AlbumRow, type MediaRow, type Sources } from '../../lib/fhg/library'
 import { DEFAULT_SETTINGS, sanitizeSettings, siteBrands } from '../../lib/fhg/settings'
 import { HOMEPAGE_PHOTOS, STATIC_ALBUMS } from '../../lib/fhg/static-media'
@@ -99,6 +100,15 @@ test('events: brand labels, hidden events, and weekly Fridays never flood the li
   assert.match(out[0].href, /\/e\/a\?utm_source=fiftyhospitality/)
   assert.deepEqual(selectEvents(list, sanitizeSettings({ events: { hidden: ['a'], featured: [] } }), now).map((e) => e.id), ['b'])
   assert.deepEqual(selectEvents(list, sanitizeSettings({ brands: { 'djeze-and-friends': { hidden: true } } }), now).map((e) => e.id), ['a'])
+  // The calendar lists the same dates as lovenrnb.com/calendar, with announced nights, and Fridays once.
+  const fridays = { live: true, next: { date: '2027-01-22', label: '', short: 'Jan 22' }, dates: [], href: 'https://fiftyhospitality.com/fiftyfridays', venue: 'Supreme', city: 'Houston', age: '' } as FridaySummary
+  const months = calendarList(list, DEFAULT_SETTINGS, fridays, now)
+  assert.deepEqual(months.map((m) => m.label).slice(0, 3), ['December 2026', 'January 2027', 'February 2027'])
+  assert.deepEqual(months[0].rows.map((r) => r.key), ['a']); assert.deepEqual(months[1].rows.map((r) => r.key), ['b', 'fridays'])
+  const theirs = calendarMonths(list.filter((e) => !e.slug.startsWith('fiftyfridays-')), now).flatMap((m) => m.rows.map((r) => r.slug))
+  assert.deepEqual(months.flatMap((m) => m.rows.map((r) => r.key)).filter((k) => k !== 'fridays'), theirs)
+  assert.ok(months.flatMap((m) => m.rows).some((r) => r.external && r.cta === 'Early Access'))
+  assert.ok(!calendarList(list, sanitizeSettings({ brands: { lovenrnb: { hidden: true } } }), null, now).flatMap((m) => m.rows).some((r) => r.external))
 })
 
 test('settings: defaults, bad input dropped, brand order and visibility', () => {

@@ -1,5 +1,6 @@
 import { availability } from '@/components/djeze/EventCard'
 import { ticketUrl } from '@/lib/brands/djeze'
+import { calendarMonths } from '@/lib/calendar'
 import { FF } from '@/lib/fiftyfridays/config'
 import { publicFridays, publicNight, type PublicNight } from '@/lib/fiftyfridays/public'
 import { displayHosts, hostedByLabel } from '@/lib/hosts/label'
@@ -60,6 +61,32 @@ export async function loadFridays(now = new Date()): Promise<FridaySummary> {
   const { experience, fridays } = await publicFridays(now).catch(() => ({ experience: null, fridays: [] }))
   const dates = fridays.map((f) => ({ date: f.date, label: f.label, short: f.short, open: f.open, href: `${FF_LINK}/${f.date}${tag}` }))
   return { live: experience?.status === 'live', next: dates.find((d) => d.open) ?? null, dates, href: `${FF_LINK}${tag}`, venue: FF.venue.name, city: FF.venue.city, age: FF.agePolicy }
+}
+
+export type CalendarEntry = { key: string; date: string; weekday: string; brand: string; title: string; location: string; venue: string; cta: string; href: string; slug: string; external: boolean; soldOut: boolean }
+export type CalendarMonthList = { key: string; label: string; rows: CalendarEntry[] }
+/** The same month by month list as lovenrnb.com/calendar, for our brands. The weekly Fridays series is one row, on its next open night. */
+export function calendarList(all: PublicEvent[], s: FhgSettings, fridays: FridaySummary | null, now: Date): CalendarMonthList[] {
+  const ours = new Map(selectEvents(all, s, now).map((e) => [e.slug, e]))
+  const rows: { at: string; month: string; label: string; row: CalendarEntry }[] = calendarMonths(all, now).flatMap((m) => m.rows).flatMap((r) => {
+    const e = ours.get(r.slug)
+    // Announced dates have no ticket page yet. They are all LoveNRnB nights.
+    if (!e && (!r.external || s.brands.lovenrnb?.hidden)) return []
+    return [{ at: r.startsAt, month: r.monthKey, label: r.monthLabel, row: {
+      key: r.slug, date: r.dateLabel, weekday: r.weekday, brand: e ? e.hostedBy.replace(/^Hosted by /, '') : r.brandLabel, title: r.title, location: r.location, venue: [r.venueName, r.timeLabel].filter(Boolean).join(' · '),
+      cta: e?.cta ?? r.actionLabel, href: e?.href ?? r.href, slug: r.slug, external: !e, soldOut: e?.status === 'sold_out',
+    } }]
+  })
+  if (fridays?.next) {
+    const at = `${fridays.next.date}T18:00:00.000Z`
+    rows.push({ at, month: at.slice(0, 7), label: new Date(at).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }), row: { key: 'fridays', date: fridays.next.short, weekday: 'Fri', brand: 'Every Friday', title: '5IFTY Fridays', location: `${fridays.city}, ${FF.venue.state}`, venue: fridays.venue, cta: 'RSVP', href: fridays.href, slug: 'fiftyfridays', external: false, soldOut: false } })
+  }
+  const months = new Map<string, CalendarMonthList>()
+  for (const r of rows.sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
+    if (!months.has(r.month)) months.set(r.month, { key: r.month, label: r.label, rows: [] })
+    months.get(r.month)!.rows.push(r.row)
+  }
+  return [...months.values()].sort((a, b) => a.key.localeCompare(b.key))
 }
 
 /** Doors, RSVP and section details for the next open Friday. */
