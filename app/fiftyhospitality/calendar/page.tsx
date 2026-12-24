@@ -1,21 +1,27 @@
-import { EventBrowser } from '@/components/fhg/Events'
-import { MonthCalendar } from '@/components/fhg/MonthCalendar'
+import { FLink, TrackView } from '@/components/fhg/base'
+import { CalendarList } from '@/components/fhg/CalendarList'
 import { JsonLd, PageHead } from '@/components/fhg/ui'
-import { loadFridays, loadSiteEvents } from '@/lib/fhg/events'
+import { calendarList, loadFridays, selectEvents } from '@/lib/fhg/events'
 import { absolute, loadSite, pageMeta } from '@/lib/fhg/page'
+import { listPublicEvents, type PublicEvent } from '@/lib/tickets/catalog'
 
 export const revalidate = 60
 export const generateMetadata = () => pageMeta({ title: 'Calendar', description: 'Upcoming festivals, concerts and nights from LoveNRnB, OFFTHEWALL, Close Quarterz, DJEZE & Friends and 5IFTY Fridays.', path: '/calendar' })
 
 export default async function Calendar() {
   const site = await loadSite()
-  const [events, fridays] = await Promise.all([loadSiteEvents(site.settings), loadFridays()])
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+  const [all, fridays] = await Promise.all([listPublicEvents().catch(() => [] as PublicEvent[]), loadFridays()])
+  const now = new Date()
+  const events = selectEvents(all, site.settings, now)
   const fri = site.brands.find((b) => b.slug === 'fifty-fridays')
+  const months = calendarList(all, site.settings, fri && fridays.live ? fridays : null, now)
   return (
     <>
       <PageHead title="Calendar" />
-      <div className="fhg-pad pb-28"><div className="fhg-wrap"><MonthCalendar events={events} fridays={fri && fridays.live ? fridays : null} today={today} /><div className="mt-24" /><EventBrowser events={events} fridays={fri && fridays.live ? fridays : null} fridaysImage={fri?.cover ?? '/images/fiftyhospitality/fridays-01.jpg'} brands={site.names} /></div></div>
+      <TrackView metric="event_view" id="events" />
+      <div className="fhg-pad pb-28"><div className="fhg-wrap">
+        {months.length ? <CalendarList months={months} /> : <p className="border-t border-white/20 py-12 font-body text-lg text-white/70">New dates are being finalized. <FLink href="/#newsletter" className="fhg-line text-white">Join the list</FLink> to hear first.</p>}
+      </div></div>
       {events.length ? (
         <JsonLd data={{
           '@context': 'https://schema.org', '@graph': events.map((e) => ({
