@@ -8,7 +8,7 @@ import { siteOrigin } from '@/lib/tickets/config'
 import { getPrisma } from '@/lib/tickets/db'
 import { can, Forbidden, requireCapability, type Capability, type Viewer } from './access'
 import { decideCelebration, issueStaffEntry, releaseSection, type BookingResult } from './booking'
-import { FF, parseSettings, PLAN_SECTIONS, TARGETS } from './config'
+import { FF, OWNER_SECTIONS, parseSettings, PLAN_SECTIONS, TARGETS } from './config'
 import { fridayLabel } from './time'
 import { checkInBooking, doorSession } from './door'
 import { COMMISSION_NEXT, DEFAULT_BAR_TERMS, parseBarTerms } from './finance'
@@ -131,6 +131,7 @@ export async function blockSectionAction(f: FormData) {
   return run(f, ['manage'], async (v) => {
     const s = await friday(f)
     const code = str(f, 'section')
+    if (OWNER_SECTIONS.includes(code)) throw new SettingsError(`Section ${code} is the owner's section and never goes on sale.`)
     const set = new Set(s.settings.blockedSections)
     const block = !set.has(code)
     if (block) set.add(code); else set.delete(code)

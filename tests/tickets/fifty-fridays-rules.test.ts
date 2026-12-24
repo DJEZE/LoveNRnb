@@ -47,7 +47,7 @@ test('settings: no paid price is on sale until one is approved, and junk falls b
   assert.ok(DEFAULT_SETTINGS.admissions.filter((a) => ['early', 'ga', 'late', 'occasion'].includes(a.key)).every((a) => a.priceCents === null))
   const s = parseSettings({ doors: '99:99', sectionFeeCents: -5, blockedSections: ['1', 'nope'], admissions: [{ key: 'ladies', priceCents: 500 }, { key: 'ga', priceCents: 2000 }, { key: 'evil', priceCents: 1 }], flyerUrl: 'javascript:x' })
   assert.equal(s.doors, '22:00')
-  assert.deepEqual(s.blockedSections, ['1'])
+  assert.deepEqual(s.blockedSections, ['S5', '1'])
   assert.equal(s.admissions.find((a) => a.key === 'ladies')!.priceCents, 0)
   assert.equal(s.admissions.find((a) => a.key === 'ga')!.priceCents, 2000)
   assert.equal(s.admissions.length, DEFAULT_SETTINGS.admissions.length)

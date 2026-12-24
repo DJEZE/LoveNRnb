@@ -321,7 +321,7 @@ serial('weekly report separates admission, section fees, commission owed and unr
   assert.ok(ga.ok && ga.state === 'pay'); await pay(s, ga.paymentIntentId)
   await book(req({ kind: 'ladies_rsvp' }), ctx(), s.deps)
   const r = await sessionReport(s.session, NOW)
-  assert.deepEqual([r.paidSections, r.paidTickets, r.ladiesRsvps, r.availableSections], [2, 2, 1, 30])
+  assert.deepEqual([r.paidSections, r.paidTickets, r.ladiesRsvps, r.availableSections], [2, 2, 1, 29])
   assert.deepEqual([r.admissionCents, r.sectionFeesCents, r.owedCents, r.pnl.retainedSectionCents, r.pnl.barCommissionCents], [4000, 20_000, 10_000, 10_000, null])
   assert.equal(r.sectionGuests, 12)
 })
@@ -383,4 +383,19 @@ serial('only the Fridays in the window are shown or bookable; one made earlier w
   const later = new Date('2027-01-24T18:00:00Z')
   assert.equal((await publicFridays(later)).fridays.at(-1)?.date, '2027-02-19')
   assert.ok((await book(req({ kind: 'ladies_rsvp', date: '2027-02-19' }), ctx(), { ...s.deps, now: later })).ok)
+})
+
+serial("the owner's section never sells, on new Fridays or ones made before the rule", async () => {
+  const s = await setup()
+  const active = async () => (await db().$queryRaw<{ n: bigint }[]>(Prisma.sql`SELECT COUNT(*) AS n FROM session_sections s JOIN ticket_types t ON t.id = s.ticket_type_id WHERE s.code = 'S5' AND (t.is_active OR NOT s.blocked)`))[0].n
+  assert.equal(Number(await active()), 0)
+  await db().$executeRawUnsafe(`UPDATE ticket_types SET is_active = true WHERE id IN (SELECT ticket_type_id FROM session_sections WHERE code = 'S5')`)
+  await db().$executeRawUnsafe(`UPDATE session_sections SET blocked = false WHERE code = 'S5'`)
+  assert.equal(await statusOf(s, 'S5'), 'blocked')
+  for (const kind of ['section', 'celebration'] as const) assert.equal((await book(req({ kind, section: 'S5', occasion: 'Birthday' }), ctx(), s.deps)).ok, false)
+  await ensureSessions(NOW)
+  assert.equal(Number(await active()), 0)
+  await updateSession(s.session, { ...s.session.settings, blockedSections: [] }, 'owner')
+  assert.equal(Number(await active()), 0)
+  assert.equal((await sectionStates(s.session.id, NOW)).filter((x) => x.status === 'available').length, 31)
 })

@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { StartPayment } from '@/components/event/EmbeddedCheckout'
-import { FF, OCCASIONS, PLAN_SECTIONS } from '@/lib/fiftyfridays/config'
+import { FF, OCCASIONS, OWNER_SECTIONS, PLAN_SECTIONS } from '@/lib/fiftyfridays/config'
 import type { PublicFriday, PublicNight } from '@/lib/fiftyfridays/public'
 import { browserSourceDomain } from '@/lib/meta/brand-params'
 import { centsToDollars, readBrowserMetaCookies } from '@/lib/meta/events'
@@ -225,7 +225,7 @@ export function BookingDesk({ fridays, initial, publishableKey }: { fridays: Pub
                   <label htmlFor="ff-section" className="sr-only">Section</label>
                   <select id="ff-section" value={section ?? ''} disabled={step === 'pay'} onChange={(e) => pickSection(e.target.value)} className={`${field} font-display text-2xl font-black uppercase`}>
                     <option value="" disabled>Pick a section</option>
-                    {PLAN_SECTIONS.map((p) => { const s = night.sections.find((x) => x.code === p.code); return s ? <option key={s.code} value={s.code} disabled={!states[s.code].enabled}>Section {s.code} ({s.bottles} bottle minimum){s.available ? '' : ', taken'}</option> : null })}
+                    {PLAN_SECTIONS.map((p) => { const s = night.sections.find((x) => x.code === p.code); return s && !OWNER_SECTIONS.includes(s.code) ? <option key={s.code} value={s.code} disabled={!states[s.code].enabled}>Section {s.code} ({s.bottles} bottle minimum){s.available ? '' : ', taken'}</option> : null })}
                   </select>
                   {picked ? (
                     <dl className="mt-4 grid grid-cols-[1fr_auto] gap-y-1.5 font-body text-base text-white/80">
