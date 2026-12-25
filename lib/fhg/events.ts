@@ -72,8 +72,8 @@ export function calendarList(all: PublicEvent[], s: FhgSettings, fridays: Friday
   const ours = new Map(selectEvents(all, s, now).map((e) => [e.slug, e]))
   const rows: { at: string; month: string; label: string; row: CalendarEntry }[] = calendarMonths(all, now).flatMap((m) => m.rows).flatMap((r) => {
     const e = ours.get(r.slug)
-    // Announced dates have no ticket page yet. They are all LoveNRnB nights.
-    if (!e && (!r.external || s.brands.lovenrnb?.hidden)) return []
+    // Announced dates have no ticket page yet. They are LoveNRnB nights unless they name another brand.
+    if (!e && (!r.external || s.brands[r.owner ?? 'lovenrnb']?.hidden)) return []
     return [{ at: r.startsAt, month: r.monthKey, label: r.monthLabel, row: {
       key: r.slug, date: r.dateLabel, weekday: r.weekday, brand: e ? e.hostedBy.replace(/^Hosted by /, '') : r.brandLabel, title: r.title, location: r.location, venue: [r.venueName, r.timeLabel].filter(Boolean).join(' · '),
       cta: e?.cta ?? r.actionLabel, href: e?.href ?? r.href, slug: r.slug, external: !e, soldOut: e?.status === 'sold_out',

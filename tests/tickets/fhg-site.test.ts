@@ -112,7 +112,8 @@ test('events: brand labels, hidden events, and weekly Fridays never flood the li
   const theirs = calendarMonths(list.filter((e) => !e.slug.startsWith('fiftyfridays-')), now).flatMap((m) => m.rows.map((r) => r.slug))
   assert.deepEqual(months.flatMap((m) => m.rows.map((r) => r.key)).filter((k) => k !== 'fridays'), theirs)
   assert.ok(months.flatMap((m) => m.rows).some((r) => r.external && r.cta === 'Early Access'))
-  assert.ok(!calendarList(list, sanitizeSettings({ brands: { lovenrnb: { hidden: true } } }), null, now).flatMap((m) => m.rows).some((r) => r.external))
+  const announced = (hidden: string) => calendarList(list, sanitizeSettings({ brands: { [hidden]: { hidden: true } } }), null, now).flatMap((m) => m.rows).filter((r) => r.external).map((r) => r.title)
+  assert.ok(announced('lovenrnb').every((t) => t === 'DJEZE & Friends')); assert.ok(!announced('djeze-and-friends').includes('DJEZE & Friends'))
 })
 
 test('settings: defaults, bad input dropped, brand order and visibility', () => {
