@@ -21,7 +21,7 @@ const FALLBACK: (LiveMarket & { key: string })[] = [
     dateLabel: 'Feb 27, 2027',
     href: '/live/new-orleans',
     cta: 'Get Early Access',
-    description: 'A celebration of 2000s vs. 2010s R&B with a special guest to be announced. The Concert & Party Experience comes to the culture capital of the South.',
+    description: 'A celebration of 2000s vs. 2010s R&B with a special guest to be announced. LoveNRnB Live comes to the culture capital of the South.',
   },
   {
     key: 'austin-feb-26',

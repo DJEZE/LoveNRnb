@@ -79,7 +79,8 @@ export default async function EventsPage() {
                       <p className="font-body text-xs text-white/50">{row.venueName}</p>
                     </div>
                     <a
-                      href={`/live/${row.city.toLowerCase().replace(/\s+/g, '-')}`}
+                      href={row.owner ? row.href : `/live/${row.city.toLowerCase().replace(/\s+/g, '-')}`}
+                      {...(row.owner ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                       className="inline-flex h-11 items-center justify-center px-8 font-body text-xs font-bold uppercase tracking-[0.2em] text-white bg-[#CC0000] hover:bg-[#a80000] transition-colors duration-200 md:flex-shrink-0"
                     >
                       Early Access

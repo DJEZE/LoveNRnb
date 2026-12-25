@@ -45,7 +45,7 @@ test('calendar: announced dates with no tickets go to Laylo, and drop off once a
   const months = calendarMonths([], now)
   const rows = months.flatMap((m) => m.rows)
   assert.equal(rows.length, ANNOUNCED.length)
-  assert.deepEqual(rows.map((r) => r.dateLabel), ['Feb 26', 'Feb 27', 'Mar 15–21', 'Apr 3', 'Apr 15', 'Apr 17'])
+  assert.deepEqual(rows.map((r) => r.dateLabel), ['Feb 19', 'Feb 26', 'Feb 27', 'Mar 15–21', 'Apr 3', 'Apr 15', 'Apr 17'])
   for (const row of rows) {
     assert.equal(row.external, true)
     assert.match(row.href, /^https:\/\/laylo\.com\/lovenrnb_\//)
@@ -71,7 +71,7 @@ test('city pages: a new event in the city lands in date order with the announced
     houston('bey-rih', '2027-03-06T02:00:00Z', 'Beyonce v Rihanna'),
     event({ slug: 'atx', startsAt: '2027-02-20T02:00:00Z', venue: { name: 'Twins', address: '', city: 'Austin', state: 'TX', postalCode: '', timezone: 'America/Chicago' } }),
   ], now, 'houston')
-  assert.deepEqual(rows.map((r) => r.title.toUpperCase()), ["VALENTINE'S", 'BEYONCE V RIHANNA', 'ROAD TO LOVENRNB FEST', 'LATE NIGHT'])
+  assert.deepEqual(rows.map((r) => r.title.toUpperCase()), ["VALENTINE'S", 'DJEZE & FRIENDS', 'BEYONCE V RIHANNA', 'ROAD TO LOVENRNB FEST', 'LATE NIGHT'])
   assert.deepEqual(rows.map((r) => r.slug).filter((slug) => !slug.startsWith('announced')), ['valentines', 'bey-rih', 'late'])
   assert.ok(rows.every((r) => r.city === 'Houston'))
   assert.deepEqual(cityDates([], now, 'Nowhere'), [])

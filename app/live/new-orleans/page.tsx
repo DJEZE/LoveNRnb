@@ -102,7 +102,7 @@ export default function NewOrleansPage() {
 
               {/* Body */}
               <p className="font-body text-base lg:text-lg text-white/55 max-w-2xl leading-relaxed mb-12">
-                The Concert &amp; Party Experience comes to New Orleans on February 27, 2027 for a celebration of 2000s vs. 2010s R&amp;B.
+                2000s vs. 2010s R&amp;B comes to New Orleans on February 27, 2027.
                 Special guest to be announced.
               </p>
 

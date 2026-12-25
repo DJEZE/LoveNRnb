@@ -21,6 +21,8 @@ export type CalendarRow = {
   href: string
   /** Announced date with no ticket page yet: the button opens Laylo in a new tab. */
   external?: boolean
+  /** Set on an announced date that belongs to another brand than LoveNRnB. */
+  owner?: 'djeze-and-friends'
 }
 
 const LAYLO = 'https://laylo.com/lovenrnb_/X16P9f'
@@ -37,6 +39,7 @@ type Announced = {
   dateLabelOverride?: string
   endsAt?: string
   laylo: string
+  owner?: CalendarRow['owner']
 }
 
 /**
@@ -44,8 +47,9 @@ type Announced = {
  * Laylo, and drop off on their own once a published event for the same city and day exists in admin.
  */
 export const ANNOUNCED: Announced[] = [
+  { title: 'DJEZE & Friends', brandLabel: 'DJEZE & Friends', city: 'Houston', state: 'TX', venueName: 'Bald Kitty', startsAt: '2027-02-19T18:00:00Z', laylo: 'https://laylo.com/lovenrnb_/m/sIogWr', owner: 'djeze-and-friends' },
   { title: 'Drake vs. Chris Brown', brandLabel: 'LoveNRnB Live', city: 'Austin', state: 'TX', venueName: 'Twins Rooftop', startsAt: '2027-02-26T18:00:00Z', laylo: LAYLO },
-  { title: 'The Concert & Party Experience', brandLabel: 'LoveNRnB Live', city: 'New Orleans', state: 'LA', venueName: 'Empire', startsAt: '2027-02-27T18:00:00Z', laylo: 'https://laylo.com/lovenrnb_/m/MzCxxJ' },
+  { title: '2000s vs. 2010s R&B', brandLabel: 'LoveNRnB Live', city: 'New Orleans', state: 'LA', venueName: 'Empire', startsAt: '2027-02-27T18:00:00Z', laylo: 'https://laylo.com/lovenrnb_/m/MzCxxJ' },
   { title: 'LoveNRnB at SXSW 2027', brandLabel: 'LoveNRnB', city: 'Austin', state: 'TX', venueName: 'Official SXSW Music Showcase', startsAt: '2027-03-15T18:00:00Z', dateLabelOverride: 'Mar 15–21', endsAt: '2027-03-21T23:00:00Z', laylo: LAYLO },
   { title: 'Road to LoveNRnB Fest', brandLabel: 'LoveNRnB Live', city: 'Houston', state: 'TX', venueName: 'NOTO Houston', startsAt: '2027-04-03T18:00:00Z', laylo: LAYLO },
   { title: 'Drake vs. Kanye West', brandLabel: 'LoveNRnB Live', city: 'Philadelphia', state: 'PA', venueName: 'NOTO Philadelphia', startsAt: '2027-04-15T18:00:00Z', laylo: LAYLO },
@@ -132,6 +136,7 @@ export function calendarMonths(events: PublicEvent[], now: Date, announced: Anno
         actionLabel: 'Early Access',
         href: item.laylo,
         external: true,
+        ...(item.owner ? { owner: item.owner } : {}),
       },
     })
   }

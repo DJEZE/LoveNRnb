@@ -145,7 +145,7 @@ export async function Experiences() {
               </h3>
               <DateLines rows={nola} />
               <p className="font-body text-base text-white/50 leading-relaxed mb-8">
-                The Concert &amp; Party Experience comes to New Orleans. Sign up for exclusive early access.
+                2000s vs. 2010s R&amp;B comes to New Orleans. Sign up for exclusive early access.
               </p>
               <a
                 href="/live/new-orleans"
