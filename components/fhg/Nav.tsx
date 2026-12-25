@@ -3,12 +3,12 @@
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { FLink, TicketLink, TrackView, useLayer } from './base'
+import { FLink, track, TrackView, useLayer } from './base'
 
 type NavBrand = { slug: string; name: string }
 type Item = { href: string; label: string; under?: { href: string; label: string }[]; also?: string[] }
 
-export function FhgNav({ brands, ticketsHref }: { brands: NavBrand[]; ticketsHref: string }) {
+export function FhgNav({ brands }: { brands: NavBrand[] }) {
   const pathname = usePathname() ?? '/'
   const path = pathname.replace(/^\/fiftyhospitality/, '') || '/'
   const [solid, setSolid] = useState(false)
@@ -67,7 +67,7 @@ export function FhgNav({ brands, ticketsHref }: { brands: NavBrand[]; ticketsHre
               ) : <FLink key={l.href} href={l.href} aria-current={on(l.href) ? 'page' : undefined} className={item(active(l))}>{l.label}</FLink>)}
             </nav>
             <div className="flex items-center gap-3">
-              <TicketLink href={ticketsHref} slug="nav" className="hidden min-h-11 items-center bg-[#F3062D] px-6 font-body text-sm font-semibold text-white transition-colors hover:bg-white hover:text-black sm:inline-flex">Get Tickets</TicketLink>
+              <FLink href="/calendar" onClick={() => track('ticket_click', 'nav')} className="hidden min-h-11 items-center bg-[#F3062D] px-6 font-body text-sm font-semibold text-white transition-colors hover:bg-white hover:text-black sm:inline-flex">Get Tickets</FLink>
               <button type="button" aria-expanded={menu} aria-controls="fhg-menu" onClick={() => setMenu(true)} className="flex min-h-11 items-center gap-3 font-body text-[15px] font-semibold lg:hidden">
                 Menu
                 <span aria-hidden className="grid gap-[6px]"><span className="block h-[2px] w-6 bg-white" /><span className="block h-[2px] w-6 bg-white" /></span>
@@ -95,7 +95,7 @@ export function FhgNav({ brands, ticketsHref }: { brands: NavBrand[]; ticketsHre
                 )
               })}
             </nav>
-            <TicketLink href={ticketsHref} slug="menu" className="mb-8 flex min-h-14 shrink-0 items-center justify-center bg-[#F3062D] font-body text-base font-semibold text-white">Get Tickets</TicketLink>
+            <FLink href="/calendar" onClick={() => { track('ticket_click', 'menu'); close() }} className="mb-8 flex min-h-14 shrink-0 items-center justify-center bg-[#F3062D] font-body text-base font-semibold text-white">Get Tickets</FLink>
           </div>
         </div>
       ) : null}

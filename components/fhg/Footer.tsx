@@ -28,7 +28,7 @@ export function FhgFooter({ brands, settings }: { brands: SiteBrand[]; settings:
               {youtube.map((y) => <a key={y.href} href={y.href} target="_blank" rel="noopener noreferrer" className={a}>YouTube: {y.name}</a>)}
             </Col>
             <Col title="Support">
-              <a href={`${TICKETS}/events`} className={a}>Get Tickets</a><a href={`${TICKETS}/find-tickets`} className={a}>My Tickets</a><a href={`mailto:tickets@lovenrnb.com`} className={a}>Ticket Support</a>
+              <FLink href="/calendar" className={a}>Get Tickets</FLink><a href={`${TICKETS}/find-tickets`} className={a}>My Tickets</a><a href={`mailto:tickets@lovenrnb.com`} className={a}>Ticket Support</a>
               <a href={`${TICKETS}/privacy`} className={a}>Privacy Policy</a><a href={`${TICKETS}/terms`} className={a}>Terms and Conditions</a>
             </Col>
           </div>

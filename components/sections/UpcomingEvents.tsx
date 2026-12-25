@@ -24,12 +24,14 @@ export async function UpcomingEvents({
   city,
   excludeDays = [],
   heading = 'Upcoming Shows',
+  limit = 6,
 }: {
   /** Only events whose venue is in this city (case-insensitive). Omit for every city. */
   city?: string
   /** YYYY-MM-DD days (venue time) already shown by hand on the page, so they do not appear twice. */
   excludeDays?: string[]
   heading?: string
+  limit?: number
 } = {}) {
   let events: PublicEvent[] = []
   try {
@@ -43,7 +45,7 @@ export async function UpcomingEvents({
     .filter((event) => !city || event.venue.city.trim().toLowerCase() === city.trim().toLowerCase())
     .filter((event) => !excludeDays.includes(dayKey(event)))
     .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime())
-    .slice(0, 6)
+    .slice(0, limit)
   if (upcoming.length === 0) return null
 
   return (
