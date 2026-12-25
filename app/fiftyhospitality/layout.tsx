@@ -35,7 +35,7 @@ export default async function FhgLayout({ children }: { children: React.ReactNod
       }} />
       <FhgBase>
         <TheaterProvider>
-          <FhgNav brands={brands.map((b) => ({ slug: b.slug, name: b.name }))} ticketsHref={`${TICKETS}/events?utm_source=fiftyhospitality&utm_medium=brand_site`} />
+          <FhgNav brands={brands.map((b) => ({ slug: b.slug, name: b.name }))} />
           <main id="main"><FhgErrors>{children}</FhgErrors></main>
           <FhgFooter brands={brands} settings={settings} />
         </TheaterProvider>

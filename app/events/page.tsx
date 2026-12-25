@@ -2,7 +2,10 @@ import type { Metadata } from 'next'
 import Image from 'next/image'
 import { Navigation } from '@/components/Navigation'
 import { Footer } from '@/components/Footer'
+import { UpcomingEvents } from '@/components/sections/UpcomingEvents'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
+import { calendarMonths } from '@/lib/calendar'
+import { listPublicEvents, type PublicEvent } from '@/lib/tickets/catalog'
 
 export const metadata: Metadata = {
   title: 'Events — LoveNRnB',
@@ -10,7 +13,15 @@ export const metadata: Metadata = {
     'Upcoming and past LoveNRnB events — LoveNRnB Fest, LoveNRnB Live tour, SXSW 2027 Official Showcase, and more R&B experiences across the country.',
 }
 
-export default function EventsPage() {
+// New events show up here within a minute of publishing.
+export const revalidate = 60
+const SXSW_ENDS = new Date('2027-03-22T05:00:00Z')
+
+export default async function EventsPage() {
+  const now = new Date()
+  const events = await listPublicEvents().catch(() => [] as PublicEvent[])
+  // SXSW has its own section below.
+  const announced = calendarMonths(events, now).flatMap((month) => month.rows).filter((row) => row.external && !/sxsw/i.test(row.title))
   return (
     <>
       <Navigation />
@@ -41,165 +52,51 @@ export default function EventsPage() {
           <div className="w-full h-px bg-white/10" />
         </section>
 
-        {/* ── Valentine's Experience Feature Card ── */}
-        <section className="bg-black">
-          <div className="container mx-auto px-6 py-16 lg:py-20">
-            <div className="max-w-3xl mx-auto">
+        {/* ── Every published event, straight from admin ── */}
+        <UpcomingEvents limit={60} />
 
-              {/* Valentine's Experience */}
-              <AnimatedSection className="mb-6">
-                <div
-                  className="relative overflow-hidden border border-gold/40 p-8 lg:p-10"
-                  style={{
-                    background: 'radial-gradient(ellipse 100% 70% at 50% 40%, rgba(204,0,0,0.18) 0%, rgba(140,0,0,0.06) 55%, transparent 80%), #0a0a0a',
-                  }}
-                >
-                  <div className="absolute right-0 top-0 bottom-0 flex items-center pr-6 pointer-events-none select-none" aria-hidden="true">
-                    <span className="font-display font-black uppercase text-white/[0.04] leading-none hidden lg:block" style={{ fontSize: 'clamp(4rem, 9vw, 8rem)', letterSpacing: '-0.04em' }}>
-                      FEB<br />12
-                    </span>
-                  </div>
-                  <div className="relative z-10">
-                    <div className="inline-flex items-center gap-2 border border-gold/40 px-3 py-1.5 mb-6">
-                      <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse flex-shrink-0" />
-                      <span className="font-body text-2xs text-gold uppercase tracking-[0.2em]">Houston · Valentine&apos;s Weekend</span>
+        {/* ── Announced dates with no ticket page yet ── */}
+        {announced.length ? (
+          <section className="bg-black border-t border-white/10" aria-labelledby="announced-title">
+            <div className="container mx-auto px-6 py-16 lg:py-20">
+              <h2
+                id="announced-title"
+                className="font-display font-black uppercase text-white leading-none mb-8"
+                style={{ fontSize: 'clamp(2.2rem, 6vw, 4.5rem)', letterSpacing: '-0.03em' }}
+              >
+                Coming Soon
+              </h2>
+              <ul className="divide-y divide-white/10 border-y border-white/10">
+                {announced.map((row) => (
+                  <li key={row.slug} className="py-5 flex flex-col gap-4 md:flex-row md:items-center md:gap-6">
+                    <div className="flex items-baseline gap-3 md:w-32 md:flex-shrink-0">
+                      <span className="font-display font-black uppercase text-white text-2xl leading-none">{row.dateLabel}</span>
+                      <span className="font-body text-xs uppercase tracking-[0.2em] text-white/40">{row.weekday}</span>
                     </div>
-                    <p className="font-body text-2xs text-gold/60 uppercase tracking-[0.3em] mb-3">
-                      LoveNRnB Presents · Houston, Texas
-                    </p>
-                    <h2
-                      className="font-display font-black uppercase text-white leading-none mb-3"
-                      style={{ fontSize: 'clamp(2.5rem, 6vw, 5rem)', letterSpacing: '-0.03em' }}
-                    >
-                      The Valentine&apos;s<br /><span className="text-gold">Experience.</span>
-                    </h2>
-                    <p className="font-body text-base text-white/50 leading-relaxed mb-3 max-w-md">
-                      Friday, February 12, 2027. DJ sets curated in the spirit of KWN and Summer Walker,
-                      featuring the sounds of SZA, Kehlani, Bryson Tiller, PARTYNEXTDOOR and more.
-                    </p>
-                    <p className="font-body text-xs text-white/30 uppercase tracking-[0.15em] mb-8">
-                      VIP Seating Available · DJ-Led Experience · Special Guest To Be Announced
-                    </p>
-                    <a
-                      href="/e/lovenrnb-the-valentine-s-experience"
-                      className="inline-flex items-center justify-center px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
-                      style={{ height: '52px' }}
-                    >
-                      Get Tickets
-                    </a>
-                  </div>
-                </div>
-              </AnimatedSection>
-
-            </div>
-          </div>
-          <div className="w-full h-px bg-white/10" />
-        </section>
-
-        {/* ── Austin Feb 26 — Drake vs. Chris Brown ── */}
-        <section className="bg-black">
-          <div className="container mx-auto px-6 py-16 lg:py-20">
-            <div className="max-w-3xl mx-auto">
-              <AnimatedSection>
-                <div
-                  className="relative overflow-hidden border border-gold/40 p-8 lg:p-10"
-                  style={{
-                    background: 'radial-gradient(ellipse 100% 70% at 20% 50%, rgba(204,0,0,0.18) 0%, rgba(140,0,0,0.06) 55%, transparent 80%), #0a0a0a',
-                  }}
-                >
-                  <div className="absolute right-0 top-0 bottom-0 flex items-center pr-6 pointer-events-none select-none" aria-hidden="true">
-                    <span className="font-display font-black uppercase text-white/[0.04] leading-none hidden lg:block" style={{ fontSize: 'clamp(4rem, 9vw, 8rem)', letterSpacing: '-0.04em' }}>
-                      FEB<br />26
-                    </span>
-                  </div>
-                  <div className="relative z-10">
-                    <div className="inline-flex items-center gap-2 border border-gold/40 px-3 py-1.5 mb-6">
-                      <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse flex-shrink-0" />
-                      <span className="font-body text-2xs text-gold uppercase tracking-[0.2em]">Just Announced · Austin, TX</span>
+                    <p className="min-w-0 md:flex-1 font-display font-black uppercase text-white text-xl leading-tight">{row.title}</p>
+                    <div className="min-w-0 md:w-56 md:flex-shrink-0">
+                      <p className="font-body text-sm text-white">{row.location}</p>
+                      <p className="font-body text-xs text-white/50">{row.venueName}</p>
                     </div>
-                    <p className="font-body text-2xs text-gold/60 uppercase tracking-[0.3em] mb-3">
-                      LoveNRnB Live · Twins Rooftop · Austin, Texas
-                    </p>
-                    <h2
-                      className="font-display font-black uppercase text-white leading-none mb-3"
-                      style={{ fontSize: 'clamp(2.5rem, 6vw, 5rem)', letterSpacing: '-0.03em' }}
-                    >
-                      Drake vs.<br /><span className="text-gold">Chris Brown.</span>
-                    </h2>
-                    <p className="font-body text-base text-white/50 leading-relaxed mb-3 max-w-md">
-                      Friday, February 26, 2027. Two icons. Countless hits. One unforgettable night at Twins Rooftop, Austin.
-                    </p>
-                    <p className="font-body text-xs text-white/30 uppercase tracking-[0.15em] mb-8">
-                      DJ-Led Experience · No Artist Appearances Scheduled
-                    </p>
                     <a
-                      href="/live/austin"
-                      className="inline-flex items-center justify-center px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
-                      style={{ height: '52px' }}
+                      href={`/live/${row.city.toLowerCase().replace(/\s+/g, '-')}`}
+                      className="inline-flex h-11 items-center justify-center px-8 font-body text-xs font-bold uppercase tracking-[0.2em] text-white bg-[#CC0000] hover:bg-[#a80000] transition-colors duration-200 md:flex-shrink-0"
                     >
-                      Get Early Access
+                      Early Access
                     </a>
-                  </div>
-                </div>
-              </AnimatedSection>
+                  </li>
+                ))}
+              </ul>
+              {announced.some((row) => /\bvs\b/i.test(row.title)) ? (
+                <p className="font-body text-xs text-white/50 mt-6">&ldquo;Vs.&rdquo; nights are DJ-led. The artists named are not scheduled to appear.</p>
+              ) : null}
             </div>
-          </div>
-          <div className="w-full h-px bg-white/10" />
-        </section>
-
-        {/* ── New Orleans Feature Card ── */}
-        <section className="bg-black">
-          <div className="container mx-auto px-6 py-16 lg:py-20">
-            <div className="max-w-3xl mx-auto">
-
-              {/* New Orleans */}
-              <AnimatedSection>
-                <div
-                  className="relative overflow-hidden border border-gold/30 p-8 lg:p-10"
-                  style={{
-                    background: 'radial-gradient(ellipse 80% 70% at 80% 50%, rgba(204,0,0,0.12) 0%, rgba(140,0,0,0.04) 55%, transparent 75%), #0a0a0a',
-                  }}
-                >
-                  <div className="absolute right-0 top-0 bottom-0 flex items-center pr-6 pointer-events-none select-none" aria-hidden="true">
-                    <span className="font-display font-black uppercase text-white/[0.04] leading-none hidden lg:block" style={{ fontSize: 'clamp(4rem, 9vw, 8rem)', letterSpacing: '-0.04em' }}>
-                      FEB<br />27
-                    </span>
-                  </div>
-                  <div className="relative z-10">
-                    <div className="inline-flex items-center gap-2 border border-gold/40 px-3 py-1.5 mb-6">
-                      <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse flex-shrink-0" />
-                      <span className="font-body text-2xs text-gold uppercase tracking-[0.2em]">Just Announced</span>
-                    </div>
-                    <p className="font-body text-2xs text-gold/60 uppercase tracking-[0.3em] mb-3">
-                      LoveNRnB Live · New Orleans, Louisiana
-                    </p>
-                    <h2
-                      className="font-display font-black uppercase text-white leading-none mb-3"
-                      style={{ fontSize: 'clamp(2.5rem, 6vw, 5rem)', letterSpacing: '-0.03em' }}
-                    >
-                      New Orleans,<br /><span className="text-gold">Feb 27.</span>
-                    </h2>
-                    <p className="font-body text-base text-white/50 leading-relaxed mb-8 max-w-md">
-                      The Concert &amp; Party Experience comes to New Orleans for a celebration of 2000s vs. 2010s R&amp;B featuring a special guest to be announced.
-                    </p>
-                    <a
-                      href="/live/new-orleans"
-                      className="inline-flex items-center justify-center px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
-                      style={{ height: '52px' }}
-                    >
-                      Get Early Access
-                    </a>
-                  </div>
-                </div>
-              </AnimatedSection>
-
-            </div>
-          </div>
-          <div className="w-full h-px bg-white/10" />
-        </section>
+          </section>
+        ) : null}
 
         {/* ── SXSW 2027 — March ── */}
-        <section className="bg-black">
+        {now < SXSW_ENDS ? (
+        <section className="bg-black border-t border-white/10">
           <div className="container mx-auto px-6 py-16 lg:py-24">
             <AnimatedSection className="max-w-3xl mx-auto">
               {/* SXSW Logo */}
@@ -266,162 +163,7 @@ export default function EventsPage() {
 
           <div className="w-full h-px bg-white/10" />
         </section>
-
-        {/* ── Houston Apr 3 — Road to LoveNRnB Fest ── */}
-        <section className="bg-black">
-          <div className="container mx-auto px-6 py-16 lg:py-20">
-            <div className="max-w-3xl mx-auto">
-              <AnimatedSection>
-                <div
-                  className="relative overflow-hidden border border-gold/40 p-8 lg:p-10"
-                  style={{
-                    background: 'radial-gradient(ellipse 100% 70% at 20% 50%, rgba(204,0,0,0.18) 0%, rgba(140,0,0,0.06) 55%, transparent 80%), #0a0a0a',
-                  }}
-                >
-                  <div className="absolute right-0 top-0 bottom-0 flex items-center pr-6 pointer-events-none select-none" aria-hidden="true">
-                    <span className="font-display font-black uppercase text-white/[0.04] leading-none hidden lg:block" style={{ fontSize: 'clamp(4rem, 9vw, 8rem)', letterSpacing: '-0.04em' }}>
-                      APR<br />3
-                    </span>
-                  </div>
-                  <div className="relative z-10">
-                    <div className="inline-flex items-center gap-2 border border-gold/40 px-3 py-1.5 mb-6">
-                      <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse flex-shrink-0" />
-                      <span className="font-body text-2xs text-gold uppercase tracking-[0.2em]">Houston, TX · NOTO Houston</span>
-                    </div>
-                    <p className="font-body text-2xs text-gold/60 uppercase tracking-[0.3em] mb-3">
-                      LoveNRnB Live · Houston, Texas
-                    </p>
-                    <h2
-                      className="font-display font-black uppercase text-white leading-none mb-3"
-                      style={{ fontSize: 'clamp(2.5rem, 6vw, 5rem)', letterSpacing: '-0.03em' }}
-                    >
-                      Road to<br /><span className="text-gold">LoveNRnB Fest.</span>
-                    </h2>
-                    <p className="font-body text-base text-white/50 leading-relaxed mb-3 max-w-md">
-                      Saturday, April 3, 2027. The road to LoveNRnB Fest begins in Houston — 2000s vs. 2010s, curated DJ sets, live entertainment and a special guest TBA.
-                    </p>
-                    <p className="font-body text-xs text-white/30 uppercase tracking-[0.15em] mb-8">
-                      Road to LoveNRnB Fest · 2000s vs. 2010s · Special Guest To Be Announced
-                    </p>
-                    <a
-                      href="/live/houston"
-                      className="inline-flex items-center justify-center px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
-                      style={{ height: '52px' }}
-                    >
-                      Get Early Access
-                    </a>
-                  </div>
-                </div>
-              </AnimatedSection>
-            </div>
-          </div>
-          <div className="w-full h-px bg-white/10" />
-        </section>
-
-        {/* ── Philadelphia Apr 15 — Drake vs. Kanye West ── */}
-        <section className="bg-black">
-          <div className="container mx-auto px-6 py-16 lg:py-20">
-            <div className="max-w-3xl mx-auto">
-              <AnimatedSection>
-                <div
-                  className="relative overflow-hidden border border-gold/40 p-8 lg:p-10"
-                  style={{
-                    background: 'radial-gradient(ellipse 100% 70% at 80% 50%, rgba(204,0,0,0.18) 0%, rgba(140,0,0,0.06) 55%, transparent 80%), #0a0a0a',
-                  }}
-                >
-                  <div className="absolute right-0 top-0 bottom-0 flex items-center pr-6 pointer-events-none select-none" aria-hidden="true">
-                    <span className="font-display font-black uppercase text-white/[0.04] leading-none hidden lg:block" style={{ fontSize: 'clamp(4rem, 9vw, 8rem)', letterSpacing: '-0.04em' }}>
-                      APR<br />15
-                    </span>
-                  </div>
-                  <div className="relative z-10">
-                    <div className="inline-flex items-center gap-2 border border-gold/40 px-3 py-1.5 mb-6">
-                      <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse flex-shrink-0" />
-                      <span className="font-body text-2xs text-gold uppercase tracking-[0.2em]">Philadelphia, PA · NOTO Philadelphia</span>
-                    </div>
-                    <p className="font-body text-2xs text-gold/60 uppercase tracking-[0.3em] mb-3">
-                      LoveNRnB Live · Philadelphia, Pennsylvania
-                    </p>
-                    <h2
-                      className="font-display font-black uppercase text-white leading-none mb-3"
-                      style={{ fontSize: 'clamp(2.5rem, 6vw, 5rem)', letterSpacing: '-0.03em' }}
-                    >
-                      Drake vs.<br /><span className="text-gold">Kanye West.</span>
-                    </h2>
-                    <p className="font-body text-base text-white/50 leading-relaxed mb-3 max-w-md">
-                      Thursday, April 15, 2027. Two iconic catalogs. One unforgettable night at NOTO Philadelphia.
-                    </p>
-                    <p className="font-body text-xs text-white/30 uppercase tracking-[0.15em] mb-8">
-                      DJ-Led Experience · No Artist Appearances Scheduled
-                    </p>
-                    <a
-                      href="/live/philadelphia"
-                      className="inline-flex items-center justify-center px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
-                      style={{ height: '52px' }}
-                    >
-                      Get Early Access
-                    </a>
-                    <p className="font-body text-2xs text-white/20 mt-4">Drake and Kanye West will not be performing at this event.</p>
-                  </div>
-                </div>
-              </AnimatedSection>
-            </div>
-          </div>
-          <div className="w-full h-px bg-white/10" />
-        </section>
-
-        {/* ── Austin Feature Card ── */}
-        <section className="bg-black">
-          <div className="container mx-auto px-6 py-16 lg:py-20">
-            <div className="max-w-3xl mx-auto">
-              <AnimatedSection>
-                <div
-                  className="relative overflow-hidden border border-gold/30 p-8 lg:p-10"
-                  style={{
-                    background: 'radial-gradient(ellipse 80% 70% at 80% 50%, rgba(204,0,0,0.12) 0%, rgba(140,0,0,0.04) 55%, transparent 75%), #0a0a0a',
-                  }}
-                >
-                  <div className="absolute right-0 top-0 bottom-0 flex items-center pr-6 pointer-events-none select-none" aria-hidden="true">
-                    <span className="font-display font-black uppercase text-white/[0.04] leading-none hidden lg:block" style={{ fontSize: 'clamp(4rem, 9vw, 8rem)', letterSpacing: '-0.04em' }}>
-                      APR<br />17
-                    </span>
-                  </div>
-                  <div className="relative z-10">
-                    <div className="inline-flex items-center gap-2 border border-gold/40 px-3 py-1.5 mb-6">
-                      <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse flex-shrink-0" />
-                      <span className="font-body text-2xs text-gold uppercase tracking-[0.2em]">Just Announced</span>
-                    </div>
-                    <p className="font-body text-2xs text-gold/60 uppercase tracking-[0.3em] mb-3">
-                      LoveNRnB Live · Austin, Texas · Riviere Austin
-                    </p>
-                    <h2
-                      className="font-display font-black uppercase text-white leading-none mb-3"
-                      style={{ fontSize: 'clamp(2.5rem, 6vw, 5rem)', letterSpacing: '-0.03em' }}
-                    >
-                      US vs. UK<br /><span className="text-gold">R&amp;B.</span>
-                    </h2>
-                    <p className="font-body text-base text-white/50 leading-relaxed mb-3 max-w-md">
-                      Two cultures. Two sounds. One unforgettable night. April 17, 2027 at Riviere Austin.
-                    </p>
-                    <p className="font-body text-xs text-white/30 uppercase tracking-[0.15em] mb-8">
-                      Special Guest To Be Announced
-                    </p>
-                    <a
-                      href="https://laylo.com/lovenrnb_/X16P9f"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center px-10 font-body text-sm font-bold uppercase tracking-[0.2em] text-white bg-gold hover:bg-gold-light transition-colors duration-200"
-                      style={{ height: '52px' }}
-                    >
-                      Get Early Access
-                    </a>
-                  </div>
-                </div>
-              </AnimatedSection>
-            </div>
-          </div>
-          <div className="w-full h-px bg-white/10" />
-        </section>
+        ) : null}
 
         {/* ── More Upcoming Experiences ── */}
         <section className="bg-black">
