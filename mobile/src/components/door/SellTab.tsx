@@ -6,6 +6,7 @@ import { useStripeTerminal } from '@stripe/stripe-terminal-react-native'
 import { TapToPayProgress } from '@/components/door/TapToPaySetup'
 import { api, money, type CartItem, type EventTiers, type Quote, type SheetTier } from '@/lib/api'
 import { useTokenGetter } from '@/lib/auth'
+import { CUSTOM_NOTE_MAX, customAmountProblem, doorPriceLabel, parseDollars } from '@/lib/custom-ticket'
 import { TAP_TO_PAY_ENABLED, useTapToPay } from '@/lib/tap-to-pay'
 import { asTapToPayError, classifyTapToPayError } from '@/lib/tap-to-pay-errors'
 import { startSaleWatch } from '@/lib/tap-to-pay-failure'
@@ -35,6 +36,9 @@ function Sell({ eventId, slug, eventName }: { eventId: string; slug: string; eve
   const [error, setError] = useState('')
   const [qty, setQty] = useState<Record<string, number>>({})
   const [quote, setQuote] = useState<Quote | null>(null)
+  const [custom, setCustom] = useState(false)
+  const [customAmount, setCustomAmount] = useState('')
+  const [customNote, setCustomNote] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [phase, setPhase] = useState<Phase>('cart')
@@ -75,6 +79,17 @@ function Sell({ eventId, slug, eventName }: { eventId: string; slug: string; eve
     () => (event?.sections ?? []).flatMap((sec) => sec.tiers).filter((t) => t.onSale && t.canAdd),
     [event],
   )
+  const customCents = custom ? parseDollars(customAmount) : null
+  const customProblem = custom ? customAmountProblem(customCents) : null
+  // Tickets: the server's quote. Custom: exactly what staff typed, nothing added.
+  const totalCents = custom ? (customProblem ? null : customCents) : quote?.totalCents ?? null
+  const toggleCustom = () => {
+    setHint('')
+    setQty({})
+    setCustomAmount(''); setCustomNote('')
+    setCustom((on) => !on)
+    saleKey.current = Crypto.randomUUID()
+  }
   const change = (t: SheetTier, delta: number) => {
     setHint('')
     setQty((cur) => ({ ...cur, [t.id]: Math.max(0, Math.min(t.maxPurchases, (cur[t.id] ?? 0) + delta)) }))
@@ -88,19 +103,24 @@ function Sell({ eventId, slug, eventName }: { eventId: string; slug: string; eve
 
   const charge = async () => {
     if (busy) return
-    if (items.length === 0 || !quote) { setHint('Choose at least one ticket first.'); return }
+    if (customProblem) { setHint(customProblem); return }
+    if (totalCents === null || (!custom && items.length === 0)) { setHint('Choose at least one ticket first.'); return }
     setHint('')
     setAttempt(null)
     setPhase('preparing')
     // Until this sale has a result on screen, a failure is also saved and sent as a phone notification.
-    const watch = startSaleWatch({ amount: money(quote.totalCents), eventName, isOnScreen: () => mounted.current })
+    const watch = startSaleWatch({ amount: money(totalCents), eventName, isOnScreen: () => mounted.current })
     const fail = (message: string) => { showFailure(message); watch.failed(message) }
     try {
       // Setup is normally done already (it runs when the app opens). If not, this finishes it and shows progress.
       const ready = await tapToPay.connect()
       if (!ready.ok) { fail(ready.message || 'Tap to Pay could not start.'); return }
-      const start = await api.terminalPayment(getToken, { eventId, items, email: email.trim(), phone: phone.trim(), idempotencyKey: saleKey.current })
-      if (start.amountCents !== quote.totalCents) { fail('The price changed. Start the sale again.'); return }
+      const start = await api.terminalPayment(getToken, {
+        eventId,
+        ...(custom ? { custom: { amountCents: totalCents, note: customNote.trim() } } : { items }),
+        email: email.trim(), phone: phone.trim(), idempotencyKey: saleKey.current,
+      })
+      if (start.amountCents !== totalCents) { fail('The price changed. Start the sale again.'); return }
       setAttempt({ id: start.paymentIntentId, amountCents: start.amountCents })
       const got = await retrievePaymentIntent(start.clientSecret)
       if (got.error) { fail(got.error.message); return }
@@ -122,6 +142,7 @@ function Sell({ eventId, slug, eventName }: { eventId: string; slug: string; eve
   }
 
   const newSale = () => {
+    setCustom(false); setCustomAmount(''); setCustomNote('')
     setQty({}); setEmail(''); setPhone(''); setPaid(null); setAttempt(null); setFailure(''); setHint('')
     saleKey.current = Crypto.randomUUID()
     setPhase('cart')
@@ -188,12 +209,12 @@ function Sell({ eventId, slug, eventName }: { eventId: string; slug: string; eve
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }} keyboardShouldPersistTaps="handled">
-        {tiers.length === 0 ? <Text style={s.muted}>No tickets are on sale for this event.</Text> : null}
-        {tiers.map((t) => (
+        {tiers.length === 0 && !custom ? <Text style={s.muted}>No tickets are on sale for this event.</Text> : null}
+        {custom ? null : tiers.map((t) => (
           <View key={t.id} style={s.tier}>
             <View style={{ flex: 1 }}>
               <Text style={s.tierName}>{t.name}</Text>
-              <Text style={s.muted}>{t.allInLabel}</Text>
+              <Text style={s.muted}>{doorPriceLabel(t)}</Text>
             </View>
             <View style={s.stepper}>
               <Pressable style={s.step} onPress={() => change(t, -1)}><Text style={s.stepText}>−</Text></Pressable>
@@ -202,9 +223,19 @@ function Sell({ eventId, slug, eventName }: { eventId: string; slug: string; eve
             </View>
           </View>
         ))}
+        <Pressable style={s.tier} onPress={toggleCustom} accessibilityRole="switch" accessibilityState={{ checked: custom }}>
+          <Text style={[s.tierName, { flex: 1 }]}>Custom ticket</Text>
+          <Text style={s.muted}>{custom ? 'Back to tickets' : 'Enter an amount'}</Text>
+        </Pressable>
+        {custom ? (
+          <>
+            <TextInput style={s.input} value={customAmount} onChangeText={(v) => { setHint(''); setCustomAmount(v) }} placeholder="Amount, like 25.00" placeholderTextColor="#666" keyboardType="decimal-pad" autoFocus />
+            <TextInput style={s.input} value={customNote} onChangeText={setCustomNote} placeholder="Note (optional)" placeholderTextColor="#666" maxLength={CUSTOM_NOTE_MAX} />
+          </>
+        ) : null}
         <TextInput style={s.input} value={email} onChangeText={setEmail} placeholder="Buyer email (optional)" placeholderTextColor="#666" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
         <TextInput style={s.input} value={phone} onChangeText={setPhone} placeholder="Buyer phone (optional)" placeholderTextColor="#666" keyboardType="phone-pad" />
-        {quote ? (
+        {quote && !custom ? (
           <View style={s.totals}>
             <Row label="Tickets" value={money(quote.subtotalCents)} />
             <Row label="Service fee (incl. sales tax)" value={money(quote.feeCents)} />
@@ -215,7 +246,7 @@ function Sell({ eventId, slug, eventName }: { eventId: string; slug: string; eve
       <View style={s.bar}>
         <View style={s.row}>
           <Text style={s.barLabel}>Total</Text>
-          <Text style={s.barTotal}>{quote ? money(quote.totalCents) : '—'}</Text>
+          <Text style={s.barTotal}>{totalCents !== null ? money(totalCents) : '—'}</Text>
         </View>
         {hint ? <Text style={s.hint}>{hint}</Text> : null}
         <Pressable style={s.btn} onPress={charge}>
