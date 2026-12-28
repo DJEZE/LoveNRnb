@@ -5,7 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { useEvents } from '@/lib/events'
 import { colors, radius } from '@/lib/theme'
 
-export function CityPicker() {
+/** `large` is the Explore header: a big city name with a chevron. The list behind it is the same. */
+export function CityPicker({ large = false }: { large?: boolean }) {
   const { city, cities, setCity, detectCity } = useEvents()
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
@@ -14,9 +15,9 @@ export function CityPicker() {
   return (
     <>
       <Pressable style={s.trigger} onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="Change city">
-        <Ionicons name="location-sharp" size={16} color={colors.red} />
-        <Text style={s.city}>{city}</Text>
-        <Ionicons name="chevron-down" size={16} color={colors.muted} />
+        {large ? null : <Ionicons name="location-sharp" size={16} color={colors.red} />}
+        <Text style={[s.city, large && s.cityLarge]}>{large ? city.split(',')[0] : city}</Text>
+        <Ionicons name="chevron-down" size={large ? 20 : 16} color={colors.muted} />
       </Pressable>
       <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
         <SafeAreaView style={s.sheet}>
@@ -48,6 +49,7 @@ export function CityPicker() {
 const s = StyleSheet.create({
   trigger: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
   city: { color: colors.text, fontSize: 16, fontWeight: '600' },
+  cityLarge: { fontSize: 20, fontWeight: '700' },
   sheet: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 20 },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 16 },
   title: { color: colors.text, fontSize: 22, fontWeight: '800' },
