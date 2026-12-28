@@ -6,6 +6,8 @@ import { StatusBar } from 'expo-status-bar'
 import { Text, View } from 'react-native'
 import { useAutoUpdate } from '@/lib/updates'
 import { TapToPayEducationHost } from '@/components/door/TapToPayEducationHost'
+import { TapToPayFailureNotice } from '@/components/door/TapToPayFailureNotice'
+import { TapToPayIntro } from '@/components/door/TapToPayIntro'
 import { EventsProvider } from '@/lib/events'
 import { TapToPayProvider } from '@/lib/tap-to-pay'
 import { colors } from '@/lib/theme'
@@ -41,6 +43,8 @@ export default function RootLayout() {
             <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
           </Stack>
           <TapToPayEducationHost />
+          <TapToPayIntro />
+          <TapToPayFailureNotice />
           </TapToPayProvider>
         </EventsProvider>
       </StripeProvider>

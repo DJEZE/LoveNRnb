@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native'
 import { TapToPaySetup } from '@/components/door/TapToPaySetup'
 import { api, formatDate, type DoorEvent } from '@/lib/api'
+import { askForNotifications } from '@/lib/tap-to-pay-failure'
 import { useTapToPay } from '@/lib/tap-to-pay'
 import { useTokenGetter } from '@/lib/auth'
 import { useStaffRole } from '@/lib/staff'
@@ -24,6 +25,8 @@ export default function DoorEvents() {
   // Opening Door mode gets Tap to Pay ready, so Apple's tap sheet opens fast at checkout.
   const { connect } = tapToPay
   useEffect(() => { if (role !== 'fan') void connect() }, [role, connect])
+  // So a failed sale can reach staff who left the app. Asked once; selling works either way.
+  useEffect(() => { if (role !== 'fan') void askForNotifications() }, [role])
 
   if (role === 'fan') return <View style={s.center}><Text style={s.muted}>Door mode is for LoveNRnB staff.</Text></View>
   if (!events) return <View style={s.center}><ActivityIndicator color={colors.text} /></View>

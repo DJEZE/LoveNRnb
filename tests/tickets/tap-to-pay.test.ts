@@ -2,7 +2,8 @@ import './env'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  ASK_ADMIN_MESSAGE, UPDATE_IOS_MESSAGE, awarenessDismissedKey, classifyTapToPayError, iosTooOld, progressPercent,
+  ASK_ADMIN_MESSAGE, UPDATE_IOS_MESSAGE, asTapToPayError, awarenessDismissedKey, classifyTapToPayError, iosTooOld,
+  parseUnshownResult, progressPercent, unshownResultNotice,
 } from '../../mobile/src/lib/tap-to-pay-errors'
 import { buyerFeeQuote } from '../../lib/tickets/buyer-fee'
 
@@ -22,6 +23,41 @@ test('terms error: door staff are told to ask an admin, admins are told to accep
   assert.equal(classifyTapToPayError('Unsupported OS version', 'admin').message, UPDATE_IOS_MESSAGE)
   assert.deepEqual(classifyTapToPayError('Card declined', 'door_staff'), { kind: 'other', message: 'Card declined' })
   assert.equal(classifyTapToPayError('', 'admin').kind, 'other')
+})
+
+test('terms error by Stripe code, even when the text never says "terms"', () => {
+  const notAccepted = { code: 'READER_SOFTWARE_UPDATE_FAILED', message: 'The merchant must finish onboarding.' }
+  assert.deepEqual(classifyTapToPayError(notAccepted, 'door_staff'), { kind: 'terms', message: ASK_ADMIN_MESSAGE })
+  const admin = classifyTapToPayError(notAccepted, 'admin')
+  assert.equal(admin.kind, 'terms')
+  assert.match(admin.message, /^Accept Apple's/)
+  // Code with no message at all, and Apple's own error name under any code.
+  assert.equal(classifyTapToPayError({ code: 'READER_SOFTWARE_UPDATE_FAILED' }, 'door_staff').message, ASK_ADMIN_MESSAGE)
+  const byName = { code: 'UNEXPECTED_SDK_ERROR', message: 'Failed', metadata: { tapToPayReaderErrorName: 'accountNotLinked' } }
+  assert.equal(classifyTapToPayError(byName, 'door_staff').message, ASK_ADMIN_MESSAGE)
+  // A thrown Stripe error keeps its code on the way to the classifier.
+  assert.equal(classifyTapToPayError(asTapToPayError(Object.assign(new Error('Failed'), notAccepted)), 'door_staff').message, ASK_ADMIN_MESSAGE)
+})
+
+test('other failures are not blamed on the terms', () => {
+  const code = 'READER_SOFTWARE_UPDATE_FAILED'
+  assert.equal(classifyTapToPayError({ code, message: 'Could not prepare the reader.' }, 'door_staff').kind, 'other')
+  assert.equal(classifyTapToPayError({ code, message: 'Failed', metadata: { prepareFailedReason: 'x' } }, 'door_staff').kind, 'other')
+  assert.equal(classifyTapToPayError({ code, message: 'Unsupported OS version: prepare failed' }, 'admin').message, UPDATE_IOS_MESSAGE)
+  assert.deepEqual(classifyTapToPayError({ code: 'DECLINED_BY_STRIPE_API', message: 'Card declined' }, 'door_staff'), { kind: 'other', message: 'Card declined' })
+  assert.equal(classifyTapToPayError({ code: 'CANCELED', message: 'The payment was canceled.' }, 'admin').kind, 'other')
+})
+
+test('unseen results: a failure says so, an unknown result never claims there was no charge', () => {
+  const failed = parseUnshownResult(JSON.stringify({ status: 'failed', amount: '$23.49', eventName: 'LoveNRnB', reason: 'Card declined' }))
+  assert.ok(failed)
+  assert.deepEqual(unshownResultNotice(failed), { title: 'Payment not completed', body: '$23.49 · LoveNRnB\nCard declined' })
+  const pending = unshownResultNotice({ status: 'pending', amount: '$23.49', eventName: '', reason: '' })
+  assert.equal(pending.title, 'Payment not confirmed')
+  assert.match(pending.body, /before charging again/)
+  assert.equal(parseUnshownResult(null), null)
+  assert.equal(parseUnshownResult('not json'), null)
+  assert.equal(parseUnshownResult('{"status":"paid"}'), null)
 })
 
 test('progress shows whole percents and awareness is remembered per user', () => {
