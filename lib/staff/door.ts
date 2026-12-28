@@ -3,7 +3,7 @@ import crypto from 'node:crypto'
 import { Prisma } from '@prisma/client'
 import { getPrisma } from '@/lib/tickets/db'
 import { decideEntry, markCheckedIn } from '@/lib/tickets/entry'
-import { loadSigningKeys, signTicketToken } from '@/lib/tickets/qr'
+import { loadPublicKeys, loadSigningKeys, signTicketToken, verifyTicketToken } from '@/lib/tickets/qr'
 import { scanWindowStatus } from '@/lib/tickets/scan-window'
 import { typeWindowGate } from '@/lib/tickets/entry-gate'
 import { checkTypeScanWindow, loadTypeScanRules } from '@/lib/tickets/type-scan-window'
@@ -26,13 +26,24 @@ export async function listDoorEvents(now = new Date()): Promise<DoorEvent[]> {
     take: 40,
     include: { venue: { select: { city: true } } },
   })
-  return events.map((e) => ({
-    id: e.id,
-    slug: e.slug,
-    name: e.name,
-    startsAt: e.startsAt.toISOString(),
-    city: e.venue?.city ?? null,
-  }))
+  return events.map(toDoorEvent)
+}
+
+function toDoorEvent(e: { id: string; slug: string; name: string; startsAt: Date; venue: { city: string } | null }): DoorEvent {
+  return { id: e.id, slug: e.slug, name: e.name, startsAt: e.startsAt.toISOString(), city: e.venue?.city ?? null }
+}
+
+/** A door staff member's one event, whatever its date, or an empty list when nothing is assigned. */
+export async function assignedDoorEvents(eventId: string | null): Promise<DoorEvent[]> {
+  if (!eventId) return []
+  const event = await getPrisma().event.findUnique({ where: { id: eventId }, include: { venue: { select: { city: true } } } })
+  return event ? [toDoorEvent(event)] : []
+}
+
+/** The event a genuine QR code belongs to. Null when the code isn't one of our signed tickets. */
+export function eventOfToken(token: string): string | null {
+  const verified = verifyTicketToken(token, loadPublicKeys())
+  return verified.ok ? verified.payload.eid : null
 }
 
 export type DoorCacheTicket = {

@@ -129,7 +129,8 @@ export function ScanTab({ eventId, active }: { eventId: string; active: boolean 
       } catch (e) {
         // A real HTTP answer (401/403) is not "offline". Only network failures and timeouts are.
         if (e && typeof e === 'object' && 'status' in e) {
-          show({ tone: 'bad', title: 'NOT ALLOWED', detail: 'Sign in again as staff.' })
+          const denied = (e as { status: number }).status === 403 && e instanceof Error ? e.message : ''
+          show({ tone: 'bad', title: /different event/i.test(denied) ? 'WRONG EVENT' : 'NOT ALLOWED', detail: denied || 'Sign in again as staff.' })
           return
         }
         setOffline(true)

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { syncOfflineScans } from '@/lib/staff/door'
-import { requireStaff } from '@/lib/staff/role'
+import { eventDenied, requireStaff } from '@/lib/staff/role'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -13,6 +13,8 @@ export async function POST(req: NextRequest) {
   if (typeof body?.eventId !== 'string' || !Array.isArray(body.scans)) {
     return NextResponse.json({ error: 'Bad request' }, { status: 400 })
   }
+  const denied = eventDenied(guard.staff, body.eventId)
+  if (denied) return denied
   const scans = body.scans
     .filter((s): s is { ticketId: string; scannedAt?: string } => typeof s?.ticketId === 'string')
     .map((s) => ({ ticketId: s.ticketId, scannedAt: typeof s.scannedAt === 'string' ? s.scannedAt : undefined }))
