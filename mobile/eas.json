@@ -11,6 +11,12 @@
       "environment": "preview",
       "channel": "preview"
     },
+    "tap-to-pay-dev": {
+      "distribution": "internal",
+      "environment": "preview",
+      "channel": "tap-to-pay-dev",
+      "credentialsSource": "local"
+    },
     "production": {
       "autoIncrement": true,
       "environment": "production",
