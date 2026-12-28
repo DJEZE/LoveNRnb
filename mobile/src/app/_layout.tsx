@@ -37,6 +37,7 @@ export default function RootLayout() {
             <Stack.Screen name="event/[slug]" options={{ headerShown: true, title: '', headerTransparent: true, headerTintColor: colors.text }} />
             <Stack.Screen name="brand/[key]" options={{ headerShown: true, title: '', headerTransparent: true, headerTintColor: colors.text }} />
             <Stack.Screen name="orders" options={{ headerShown: true, title: 'Order history', headerStyle: { backgroundColor: colors.bg }, headerTintColor: colors.text }} />
+            <Stack.Screen name="settings" options={{ headerShown: true, title: 'Settings', headerStyle: { backgroundColor: colors.bg }, headerTintColor: colors.text }} />
             <Stack.Screen name="door/index" options={{ headerShown: true, title: 'Door mode', headerStyle: { backgroundColor: colors.bg }, headerTintColor: colors.text }} />
             <Stack.Screen name="door/[eventId]" options={{ headerShown: true, title: 'Door mode', headerStyle: { backgroundColor: colors.bg }, headerTintColor: colors.text }} />
             <Stack.Screen name="checkout/[slug]" options={{ presentation: 'modal', headerShown: false, }} />

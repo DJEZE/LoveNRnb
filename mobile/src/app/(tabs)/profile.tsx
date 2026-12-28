@@ -1,6 +1,6 @@
 import { useAuth, useUser } from '@clerk/clerk-expo'
+import { Ionicons } from '@expo/vector-icons'
 import * as ImagePicker from 'expo-image-picker'
-import * as Updates from 'expo-updates'
 import { router } from 'expo-router'
 import * as WebBrowser from 'expo-web-browser'
 import { useCallback, useEffect, useState } from 'react'
@@ -8,16 +8,15 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Te
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Avatar } from '@/components/Avatar'
 import { SignedOut } from '@/components/SignedOut'
-import { SITE_URL, api, type Customer } from '@/lib/api'
+import { api, type Customer } from '@/lib/api'
 import { TapToPaySetup } from '@/components/door/TapToPaySetup'
 import { useStaffRole } from '@/lib/staff'
 import { useTokenGetter } from '@/lib/auth'
-import { clearTickets } from '@/lib/offline'
 import { colors, radius } from '@/lib/theme'
 
 // Mirrors the website account area: tickets, orders, saved, guest orders, profile details, preferences.
 export default function Profile() {
-  const { isSignedIn, signOut } = useAuth()
+  const { isSignedIn } = useAuth()
   const { user } = useUser()
   const getToken = useTokenGetter()
   const role = useStaffRole()
@@ -97,13 +96,6 @@ export default function Profile() {
     try { setClaimMsg((await api.claim(getToken, claimEmail.trim())).message) } catch { setClaimMsg('Could not check that email.') }
   }
 
-  const logout = async () => { await clearTickets(); await signOut() }
-  const remove = () => Alert.alert('Delete account?', 'This permanently deletes your LoveNRnB account. Tickets you hold may no longer be accessible.', [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Delete', style: 'destructive', onPress: async () => {
-      try { await user?.delete(); await clearTickets() } catch { Alert.alert('Could not delete account', 'Please contact support@lovenrnb.com.') }
-    } },
-  ])
   // One-time link (60 seconds) that signs the in-app browser into the website admin.
   const openAdminPortal = async () => {
     if (portalBusy) return
@@ -117,15 +109,21 @@ export default function Profile() {
       setPortalBusy(false)
     }
   }
-  const legal = (path: string) => WebBrowser.openBrowserAsync(`${SITE_URL}${path}`)
   const photoUrl = user?.hasImage ? user.imageUrl : null
   const set = (patch: Partial<Customer>) => setMe((m) => (m ? { ...m, ...patch } : m))
 
   return (
     <SafeAreaView style={s.root} edges={['top']}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
-        <Text style={s.kicker}>MY ACCOUNT</Text>
-        <Text style={s.title}>Hey, {user?.firstName || 'there'}</Text>
+        <View style={[s.row, { alignItems: 'flex-start' }]}>
+          <View style={{ flex: 1, gap: 16 }}>
+            <Text style={s.kicker}>MY ACCOUNT</Text>
+            <Text style={s.title}>Hey, {user?.firstName || 'there'}</Text>
+          </View>
+          <Pressable onPress={() => router.push('/settings')} hitSlop={12} accessibilityRole="button" accessibilityLabel="Settings">
+            <Ionicons name="settings-outline" size={24} color={colors.text} />
+          </Pressable>
+        </View>
 
         <View style={[s.card, { alignItems: 'center' }]}>
           <Pressable onPress={changePhoto} disabled={photoBusy}>
@@ -194,14 +192,6 @@ export default function Profile() {
           <Pressable style={s.link} onPress={() => router.push('/door')}><Text style={s.rowText}>Door mode</Text></Pressable>
         ) : null}
         <TapToPaySetup />
-        <Pressable style={s.link} onPress={() => legal('/terms')}><Text style={s.rowText}>Terms</Text></Pressable>
-        <Pressable style={s.link} onPress={() => legal('/privacy-policy')}><Text style={s.rowText}>Privacy policy</Text></Pressable>
-        <Pressable style={s.link} onPress={() => legal('/refund-policy')}><Text style={s.rowText}>Refund policy</Text></Pressable>
-        <Pressable style={s.link} onPress={logout}><Text style={s.rowText}>Sign out</Text></Pressable>
-        <Pressable style={s.link} onPress={remove}><Text style={[s.rowText, { color: colors.red }]}>Delete account</Text></Pressable>
-        <Text style={[s.muted, { textAlign: 'center' }]}>
-          {`Channel: ${Updates.channel ?? 'none'}\nUpdate: ${Updates.updateId ?? 'built-in'}\nRuntime: ${Updates.runtimeVersion ?? 'unknown'}`}
-        </Text>
       </ScrollView>
     </SafeAreaView>
   )
