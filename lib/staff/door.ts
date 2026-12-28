@@ -98,6 +98,56 @@ export type DoorScanResult =
   | { ok: true; ticket: { id: string; name: string; tier: string; orderNumber: string } }
   | { ok: false; reason: string; message?: string; ticketType?: string; window?: string; scanTime?: string; canOverride?: boolean }
 
+/**
+ * Checks in one valid ticket: its type's entry window, the event's scan window, then the one-winner update.
+ * Shared by QR scans and by name check-ins from the Orders tab. Returns null when it worked, or why it didn't.
+ */
+export async function checkInTicket(input: {
+  ticketId: string
+  tokenVersion: number
+  eventId: string
+  staffEmail: string | null
+  canOverride: boolean
+  override?: boolean
+  reason?: string
+}): Promise<Extract<DoorScanResult, { ok: false }> | null> {
+  const gate = await typeWindowGate({
+    ticketId: input.ticketId,
+    scannedBy: input.staffEmail,
+    isAdmin: input.canOverride,
+    override: input.override === true,
+    reason: input.reason,
+  })
+  if (!gate.ok) return { ...gate }
+
+  const prisma = getPrisma()
+  const event = await prisma.event.findUnique({
+    where: { id: input.eventId },
+    include: { venue: { select: { timezone: true } } },
+  })
+  const window = scanWindowStatus(new Date(), {
+    opensAt: event?.scanOpensAt ?? null,
+    cutoffAt: event?.scanCutoffAt ?? null,
+    timeZone: event?.venue.timezone ?? 'America/Chicago',
+  })
+  const override = input.override === true && input.canOverride
+  if (!window.open && !override) return { ok: false, reason: 'scan_closed', message: window.message ?? undefined }
+
+  const claimed = await markCheckedIn({
+    ticketId: input.ticketId,
+    tokenVersion: input.tokenVersion,
+    checkedInBy: input.staffEmail,
+  })
+  if (!claimed) return { ok: false, reason: 'checked_in' }
+  await gate.afterCheckIn()
+  if (!window.open && override && input.staffEmail) {
+    await prisma.scanOverride.create({
+      data: { ticketId: input.ticketId, eventId: input.eventId, adminEmail: input.staffEmail },
+    })
+  }
+  return null
+}
+
 /** Online scan: the same signature + state checks as the website scanner, plus a wrong-event check. */
 export async function doorScan(input: {
   token: string
@@ -111,41 +161,9 @@ export async function doorScan(input: {
   if (!decision.ok) return { ok: false, reason: decision.reason }
   if (decision.eventId !== input.eventId) return { ok: false, reason: 'wrong_event' }
 
-  const gate = await typeWindowGate({
-    ticketId: decision.ticketId,
-    scannedBy: input.staffEmail,
-    isAdmin: input.canOverride,
-    override: input.override === true,
-    reason: input.reason,
-  })
-  if (!gate.ok) return { ...gate }
-
-  const prisma = getPrisma()
-  const event = await prisma.event.findUnique({
-    where: { id: decision.eventId },
-    include: { venue: { select: { timezone: true } } },
-  })
-  const window = scanWindowStatus(new Date(), {
-    opensAt: event?.scanOpensAt ?? null,
-    cutoffAt: event?.scanCutoffAt ?? null,
-    timeZone: event?.venue.timezone ?? 'America/Chicago',
-  })
-  const override = input.override === true && input.canOverride
-  if (!window.open && !override) return { ok: false, reason: 'scan_closed', message: window.message ?? undefined }
-
-  const claimed = await markCheckedIn({
-    ticketId: decision.ticketId,
-    tokenVersion: decision.tokenVersion,
-    checkedInBy: input.staffEmail,
-  })
-  if (!claimed) return { ok: false, reason: 'checked_in' }
-  await gate.afterCheckIn()
-  if (!window.open && override && input.staffEmail) {
-    await prisma.scanOverride.create({
-      data: { ticketId: decision.ticketId, eventId: decision.eventId, adminEmail: input.staffEmail },
-    })
-  }
-  const ticket = await prisma.ticket.findUnique({
+  const blocked = await checkInTicket({ ...input, ticketId: decision.ticketId, tokenVersion: decision.tokenVersion, eventId: decision.eventId })
+  if (blocked) return blocked
+  const ticket = await getPrisma().ticket.findUnique({
     where: { id: decision.ticketId },
     include: { ticketType: { select: { name: true } }, order: { select: { name: true, publicNumber: true } } },
   })

@@ -2,33 +2,37 @@ import { useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { OrdersTab } from '@/components/door/OrdersTab'
 import { ScanTab } from '@/components/door/ScanTab'
 import { SellTab } from '@/components/door/SellTab'
 import { useTapToPay } from '@/lib/tap-to-pay'
 import { useStaffRole } from '@/lib/staff'
 import { colors, radius } from '@/lib/theme'
 
-// Step 2 of Door mode: Scan and Sell tabs for the chosen event.
+// Step 2 of Door mode: Scan, Orders and Sell tabs for the chosen event.
 export default function DoorEvent() {
   const { eventId, slug, name } = useLocalSearchParams<{ eventId: string; slug: string; name: string }>()
   const role = useStaffRole()
   const { connect } = useTapToPay()
   useEffect(() => { if (role !== 'fan') void connect() }, [role, connect])
-  const [tab, setTab] = useState<'scan' | 'sell'>('scan')
+  const [tab, setTab] = useState<'scan' | 'orders' | 'sell'>('scan')
+  // Tickets checked in by name, so the scanner on this phone knows they are used even with no signal.
+  const [checkedIn, setCheckedIn] = useState<string[]>([])
   if (role === 'fan') return <View style={s.center}><Text style={s.muted}>Door mode is for LoveNRnB staff.</Text></View>
   return (
     <SafeAreaView style={s.root} edges={['bottom']}>
       <Text style={s.event} numberOfLines={1}>{name}</Text>
       <View style={s.seg}>
-        {(['scan', 'sell'] as const).map((t) => (
+        {(['scan', 'orders', 'sell'] as const).map((t) => (
           <Pressable key={t} style={[s.segBtn, tab === t && s.segOn]} onPress={() => setTab(t)}>
-            <Text style={[s.segText, tab === t && { color: colors.text }]}>{t === 'scan' ? 'Scan' : 'Sell'}</Text>
+            <Text style={[s.segText, tab === t && { color: colors.text }]}>{t === 'scan' ? 'Scan' : t === 'orders' ? 'Orders' : 'Sell'}</Text>
           </Pressable>
         ))}
       </View>
       <View style={{ flex: 1 }}>
         {/* Scan stays mounted so the camera, cache and offline queue keep running while selling. */}
-        <View style={[{ flex: 1 }, tab !== 'scan' && { display: 'none' }]}><ScanTab eventId={eventId} active={tab === 'scan'} /></View>
+        <View style={[{ flex: 1 }, tab !== 'scan' && { display: 'none' }]}><ScanTab eventId={eventId} active={tab === 'scan'} checkedIn={checkedIn} /></View>
+        {tab === 'orders' ? <OrdersTab eventId={eventId} onCheckedIn={(ids) => setCheckedIn((cur) => [...cur, ...ids])} /> : null}
         {tab === 'sell' ? <SellTab eventId={eventId} slug={slug} eventName={name} /> : null}
       </View>
     </SafeAreaView>

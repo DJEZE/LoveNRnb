@@ -24,7 +24,7 @@ const REASONS: Record<string, string> = {
   scan_closed: 'Scanning is closed',
 }
 
-export function ScanTab({ eventId, active }: { eventId: string; active: boolean }) {
+export function ScanTab({ eventId, active, checkedIn = [] }: { eventId: string; active: boolean; checkedIn?: string[] }) {
   const getToken = useTokenGetter()
   const [permission, requestPermission] = useCameraPermissions()
   const [shown, setShown] = useState<Shown | null>(null)
@@ -86,6 +86,14 @@ export function ScanTab({ eventId, active }: { eventId: string; active: boolean 
     const timer = setInterval(() => { void flush() }, 20000)
     return () => { alive = false; sub.remove(); clearInterval(timer) }
   }, [eventId, refresh, flush])
+
+  // Checked in from the Orders tab: mark them used here too, so they can't be approved again offline.
+  useEffect(() => {
+    if (checkedIn.length === 0 || tickets.current.length === 0) return
+    const ids = new Set(checkedIn)
+    for (const t of tickets.current) if (ids.has(t.id)) t.checkedIn = true
+    void saveCache(eventId, tickets.current)
+  }, [checkedIn, eventId])
 
   const show = (next: Shown) => {
     setShown(next)
