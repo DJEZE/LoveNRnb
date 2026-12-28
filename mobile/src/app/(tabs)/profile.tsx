@@ -10,10 +10,7 @@ import { Avatar } from '@/components/Avatar'
 import { SignedOut } from '@/components/SignedOut'
 import { SITE_URL, api, type Customer } from '@/lib/api'
 import { TapToPaySetup } from '@/components/door/TapToPaySetup'
-import { TAP_TO_PAY_ENABLED, useTapToPay } from '@/lib/tap-to-pay'
-import { awarenessDismissedKey } from '@/lib/tap-to-pay-errors'
 import { useStaffRole } from '@/lib/staff'
-import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useTokenGetter } from '@/lib/auth'
 import { clearTickets } from '@/lib/offline'
 import { colors, radius } from '@/lib/theme'
@@ -24,8 +21,6 @@ export default function Profile() {
   const { user } = useUser()
   const getToken = useTokenGetter()
   const role = useStaffRole()
-  const tapToPay = useTapToPay()
-  const [awarenessHidden, setAwarenessHidden] = useState(true)
   const [portalBusy, setPortalBusy] = useState(false)
   const [me, setMe] = useState<Customer | null>(null)
   const [first, setFirst] = useState('')
@@ -47,17 +42,6 @@ export default function Profile() {
     } catch {}
   }, [getToken])
   useEffect(() => { if (isSignedIn) void load() }, [isSignedIn, load])
-  // One-time intro to Tap to Pay on iPhone for staff. Dismissal is remembered per user on this phone.
-  useEffect(() => {
-    if (!user?.id) return
-    let alive = true
-    AsyncStorage.getItem(awarenessDismissedKey(user.id)).then((v) => { if (alive) setAwarenessHidden(v === '1') }).catch(() => { if (alive) setAwarenessHidden(false) })
-    return () => { alive = false }
-  }, [user?.id])
-  const dismissAwareness = () => {
-    setAwarenessHidden(true)
-    if (user?.id) AsyncStorage.setItem(awarenessDismissedKey(user.id), '1').catch(() => {})
-  }
   useEffect(() => { if (user) { setFirst(user.firstName ?? ''); setLast(user.lastName ?? '') } }, [user])
 
   if (!isSignedIn) return <SafeAreaView style={s.root}><SignedOut message="Sign in to manage your profile." /></SafeAreaView>
@@ -142,15 +126,6 @@ export default function Profile() {
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
         <Text style={s.kicker}>MY ACCOUNT</Text>
         <Text style={s.title}>Hey, {user?.firstName || 'there'}</Text>
-
-        {TAP_TO_PAY_ENABLED && (role === 'admin' || role === 'door_staff') && !awarenessHidden && tapToPay.status !== 'ready' ? (
-          <View style={s.card}>
-            <Text style={s.h}>Tap to Pay on iPhone</Text>
-            <Text style={s.muted}>Take card, Apple Pay and wallet payments at the door with just this iPhone. No reader needed. Set it up once and you are ready.</Text>
-            <Pressable style={s.btn} onPress={() => { dismissAwareness(); void tapToPay.connect() }}><Text style={s.btnText}>Set up Tap to Pay on iPhone</Text></Pressable>
-            <Pressable onPress={dismissAwareness}><Text style={[s.actionMuted, { textAlign: 'center' }]}>Not now</Text></Pressable>
-          </View>
-        ) : null}
 
         <View style={[s.card, { alignItems: 'center' }]}>
           <Pressable onPress={changePhoto} disabled={photoBusy}>

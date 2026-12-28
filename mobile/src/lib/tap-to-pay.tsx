@@ -6,8 +6,8 @@ import { StripeTerminalProvider, useStripeTerminal, type PaymentStatus, type Rea
 import { api } from './api'
 import { useTokenGetter } from './auth'
 import { useStaffRole } from './staff'
-import { presentTapToPayEducation } from './tapToPayEducation'
-import { EDUCATION_SHOWN_KEY, UPDATE_IOS_MESSAGE, classifyTapToPayError, iosTooOld } from './tap-to-pay-errors'
+import { afterIntro, presentTapToPayEducation } from './tapToPayEducation'
+import { EDUCATION_SHOWN_KEY, UPDATE_IOS_MESSAGE, asTapToPayError, classifyTapToPayError, iosTooOld } from './tap-to-pay-errors'
 
 /**
  * Tap to Pay needs Apple's entitlement on the app. It is on when expo.extra.tapToPay is true in app.json.
@@ -59,6 +59,7 @@ export function TapToPayProvider({ children }: { children: ReactNode }) {
 }
 
 async function showEducationOnce(force = false) {
+  await afterIntro()
   try {
     if (!force && (await AsyncStorage.getItem(EDUCATION_SHOWN_KEY))) return
     await AsyncStorage.setItem(EDUCATION_SHOWN_KEY, '1')
@@ -108,11 +109,11 @@ function Manager({ children }: { children: ReactNode }) {
         const { locationId } = await api.terminalToken(getToken)
         if (!initialized.current) {
           const init = await initialize()
-          if (init.error) throw new Error(init.error.message)
+          if (init.error) throw init.error
           initialized.current = true
         }
         const found = await discoverReaders({ discoveryMethod: 'tapToPay' })
-        if (found.error) throw new Error(found.error.message)
+        if (found.error) throw found.error
         const reader = readers.current[0]
         if (!reader) throw new Error('Tap to Pay is not supported on this phone. It needs an iPhone XS or newer.')
         const result = await connectReader({
@@ -122,13 +123,13 @@ function Manager({ children }: { children: ReactNode }) {
           // Only an admin can accept Apple's Tap to Pay terms for the business.
           tosAcceptancePermitted: roleRef.current === 'admin',
         })
-        if (result.error) throw new Error(result.error.message)
+        if (result.error) throw result.error
         connected.current = true
         setStatus('ready'); setMessage('Tap to Pay on iPhone is ready.'); setProgress(null)
         void showEducationOnce(false)
         return { ok: true, message: '' }
       } catch (e) {
-        const problem = classifyTapToPayError(e instanceof Error ? e.message : String(e), roleRef.current)
+        const problem = classifyTapToPayError(asTapToPayError(e), roleRef.current)
         setStatus(problem.kind === 'terms' ? 'needs_terms' : problem.kind === 'unsupported' ? 'unsupported' : 'error')
         setMessage(problem.message); setProgress(null)
         return { ok: false, message: problem.message }

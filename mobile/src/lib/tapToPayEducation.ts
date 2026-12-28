@@ -14,6 +14,23 @@ export function onEducationFallback(listener: () => void): () => void {
   return () => { listeners.delete(listener) }
 }
 
+/**
+ * iOS shows one full-screen sheet at a time. Education that opens by itself waits here until the one-time
+ * launch screen (<TapToPayIntro />) is closed or known not to be needed.
+ */
+let introDone = false
+let waiting: (() => void)[] = []
+export function holdEducationForIntro() { introDone = false }
+export function releaseEducation() {
+  introDone = true
+  const run = waiting
+  waiting = []
+  run.forEach((go) => go())
+}
+export function afterIntro(): Promise<void> {
+  return introDone ? Promise.resolve() : new Promise((resolve) => { waiting.push(resolve) })
+}
+
 function iosMajor(): number {
   return Platform.OS === 'ios' ? parseInt(String(Platform.Version), 10) || 0 : 0
 }

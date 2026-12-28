@@ -7,7 +7,8 @@ import { TapToPayProgress } from '@/components/door/TapToPaySetup'
 import { api, money, type CartItem, type EventTiers, type Quote, type SheetTier } from '@/lib/api'
 import { useTokenGetter } from '@/lib/auth'
 import { TAP_TO_PAY_ENABLED, useTapToPay } from '@/lib/tap-to-pay'
-import { classifyTapToPayError } from '@/lib/tap-to-pay-errors'
+import { asTapToPayError, classifyTapToPayError } from '@/lib/tap-to-pay-errors'
+import { startSaleWatch } from '@/lib/tap-to-pay-failure'
 import { useStaffRole } from '@/lib/staff'
 import { colors, radius } from '@/lib/theme'
 
@@ -42,6 +43,9 @@ function Sell({ eventId, slug, eventName }: { eventId: string; slug: string; eve
   const [paid, setPaid] = useState<{ id: string; amountCents: number } | null>(null)
   const [attempt, setAttempt] = useState<{ id: string; amountCents: number } | null>(null)
   const saleKey = useRef(Crypto.randomUUID())
+  // Lets a failed sale know whether this screen is still here to show it.
+  const mounted = useRef(true)
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   const busy = phase === 'preparing' || phase === 'waiting' || phase === 'processing'
 
   useEffect(() => {
@@ -76,7 +80,7 @@ function Sell({ eventId, slug, eventName }: { eventId: string; slug: string; eve
     setQty((cur) => ({ ...cur, [t.id]: Math.max(0, Math.min(t.maxPurchases, (cur[t.id] ?? 0) + delta)) }))
   }
 
-  const fail = (message: string) => {
+  const showFailure = (message: string) => {
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)
     setFailure(message)
     setPhase('failed')
@@ -88,6 +92,9 @@ function Sell({ eventId, slug, eventName }: { eventId: string; slug: string; eve
     setHint('')
     setAttempt(null)
     setPhase('preparing')
+    // Until this sale has a result on screen, a failure is also saved and sent as a phone notification.
+    const watch = startSaleWatch({ amount: money(quote.totalCents), eventName, isOnScreen: () => mounted.current })
+    const fail = (message: string) => { showFailure(message); watch.failed(message) }
     try {
       // Setup is normally done already (it runs when the app opens). If not, this finishes it and shows progress.
       const ready = await tapToPay.connect()
@@ -100,15 +107,16 @@ function Sell({ eventId, slug, eventName }: { eventId: string; slug: string; eve
       setPhase('waiting')
       const result = await processPaymentIntent({ paymentIntent: got.paymentIntent })
       if (result.error) {
-        const problem = classifyTapToPayError(result.error.message, role)
+        const problem = classifyTapToPayError(result.error, role)
         fail(problem.kind === 'other' ? (result.error.message || 'The payment was not approved.') : problem.message)
         return
       }
+      watch.succeeded()
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
       setPaid({ id: start.paymentIntentId, amountCents: start.amountCents })
       setPhase('approved')
     } catch (e) {
-      const problem = classifyTapToPayError(e instanceof Error ? e.message : String(e), role)
+      const problem = classifyTapToPayError(asTapToPayError(e), role)
       fail(problem.kind === 'other' ? (e instanceof Error && e.message ? e.message : 'Something went wrong. No charge was made.') : problem.message)
     }
   }
