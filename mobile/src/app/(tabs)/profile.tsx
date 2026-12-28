@@ -139,12 +139,13 @@ export default function Profile() {
           {!!me?.phone && <Text style={s.muted}>{me.phone}</Text>}
         </View>
 
-        <View style={s.grid}>
-          <Tile label="My Tickets" sub="Your digital tickets & QR codes" onPress={() => router.push('/(tabs)/tickets')} />
-          <Tile label="Orders" sub="Receipts linked to this account" onPress={() => router.push('/orders')} />
-          <Tile label="Saved events" sub="Events you bookmarked" onPress={() => router.push('/(tabs)/saved')} />
-          <Tile label="Get tickets" sub="Browse upcoming events" onPress={() => router.push('/(tabs)/explore')} />
-        </View>
+        <Pressable style={[s.link, s.row]} onPress={() => router.push('/orders')} accessibilityRole="button">
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={s.rowText}>Orders</Text>
+            <Text style={s.muted}>Receipts linked to this account</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+        </Pressable>
 
         <View style={s.card}>
           <Text style={s.h}>Guest orders</Text>
@@ -197,15 +198,6 @@ export default function Profile() {
   )
 }
 
-function Tile({ label, sub, onPress }: { label: string; sub: string; onPress: () => void }) {
-  return (
-    <Pressable style={s.tile} onPress={onPress}>
-      <Text style={s.tileLabel}>{label}</Text>
-      <Text style={s.tileSub}>{sub}</Text>
-    </Pressable>
-  )
-}
-
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   kicker: { color: colors.gold, fontSize: 11, fontWeight: '700', letterSpacing: 1.4 },
@@ -216,10 +208,6 @@ const s = StyleSheet.create({
   label: { color: colors.muted, fontSize: 12, marginTop: 2 },
   action: { color: colors.gold, fontWeight: '700' },
   actionMuted: { color: colors.muted, fontWeight: '600' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  tile: { width: '48%', backgroundColor: colors.card, borderRadius: radius.card, padding: 14, gap: 4 },
-  tileLabel: { color: colors.text, fontWeight: '800', fontSize: 16 },
-  tileSub: { color: colors.muted, fontSize: 12 },
   input: { height: 46, backgroundColor: colors.surface, borderRadius: radius.button, paddingHorizontal: 14, color: colors.text, fontSize: 15 },
   btn: { backgroundColor: colors.red, borderRadius: radius.button, paddingVertical: 14, alignItems: 'center' },
   btnText: { color: colors.text, fontWeight: '800', fontSize: 16 },
