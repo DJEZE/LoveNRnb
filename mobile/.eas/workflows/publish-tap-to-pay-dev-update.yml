@@ -1,0 +1,23 @@
+# Run by hand: sends the current app code to the installed tap-to-pay-dev build.
+name: Publish Tap to Pay development update
+
+jobs:
+  fingerprint:
+    type: fingerprint
+    environment: preview
+  get_ios_build:
+    needs: [fingerprint]
+    type: get-build
+    params:
+      platform: ios
+      fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
+      profile: tap-to-pay-dev
+  publish_update:
+    needs: [get_ios_build]
+    if: ${{ needs.get_ios_build.outputs.build_id }}
+    type: update
+    environment: preview
+    params:
+      channel: tap-to-pay-dev
+      platform: ios
+      message: Tap to Pay development update
