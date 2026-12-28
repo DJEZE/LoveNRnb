@@ -9,7 +9,6 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { Avatar } from '@/components/Avatar'
 import { SignedOut } from '@/components/SignedOut'
 import { api, type Customer } from '@/lib/api'
-import { TapToPaySetup } from '@/components/door/TapToPaySetup'
 import { useStaffRole } from '@/lib/staff'
 import { useTokenGetter } from '@/lib/auth'
 import { colors, radius } from '@/lib/theme'
@@ -192,7 +191,6 @@ export default function Profile() {
         {role === 'admin' || role === 'door_staff' ? (
           <Pressable style={s.link} onPress={() => router.push('/door')}><Text style={s.rowText}>Door mode</Text></Pressable>
         ) : null}
-        <TapToPaySetup />
       </ScrollView>
     </SafeAreaView>
   )
