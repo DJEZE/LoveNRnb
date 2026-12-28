@@ -11,7 +11,7 @@ import { SITE_URL, api, cityLabel, formatDate, type BrandTile } from '@/lib/api'
 import { useEvents } from '@/lib/events'
 import { colors, radius } from '@/lib/theme'
 
-// Fallback only: the tiles are read from /api/mobile/brands (editable in the website admin).
+// Only used if the request fails: the tiles are read from /api/mobile/brands (editable in the website admin).
 const BRANDS = [
   { name: 'LoveNRnB Live', sub: 'Concerts & DJ Experiences', img: `${SITE_URL}/images/hero-concert.jpg`, key: 'live' },
   { name: 'LoveNRnB Fest', sub: 'The festival experience', img: `${SITE_URL}/images/fest-jacquees-stage.jpg`, key: 'fest' },
@@ -20,10 +20,11 @@ const BRANDS = [
 ]
 
 export default function Home() {
-  const [tiles, setTiles] = useState<BrandTile[] | null>(null)
+  const [tiles, setTiles] = useState<BrandTile[] | null | undefined>(undefined)
   useEffect(() => { api.brandTiles().then(setTiles).catch(() => setTiles(null)) }, [])
-  // The server's list decides which tiles show (new ones like Bald Kitty Fridays appear without an app change).
-  const brands = tiles && tiles.length > 0
+  // undefined = still loading (show nothing yet), null = request failed. Otherwise the server's list decides which
+  // tiles show, even when it is empty: only brands with tickets on sale (new ones like Bald Kitty Fridays appear without an app change).
+  const brands = tiles === undefined ? [] : tiles !== null
     ? tiles.map((t) => ({ key: t.key, name: t.name, sub: t.tagline, img: t.image ?? BRANDS.find((b) => b.key === t.key)?.img ?? `${SITE_URL}/images/hero-concert.jpg` }))
     : BRANDS
   const { cityEvents, loading, error, refresh } = useEvents()
@@ -74,17 +75,21 @@ export default function Home() {
           </>
         )}
 
-        <Text style={[s.h2, { marginTop: 28 }]}>Explore Experiences</Text>
-        <View style={s.grid}>
-          {brands.map((b) => (
-            <Pressable key={b.name} style={s.brand} onPress={() => router.push({ pathname: '/brand/[key]', params: { key: b.key } })}>
-              <Image source={{ uri: b.img }} style={StyleSheet.absoluteFill} contentFit="cover" />
-              <View style={s.brandShade} />
-              <Text style={s.brandName}>{b.name}</Text>
-              <Text style={s.brandSub}>{b.sub}</Text>
-            </Pressable>
-          ))}
-        </View>
+        {brands.length > 0 && (
+          <>
+            <Text style={[s.h2, { marginTop: 28 }]}>Explore Experiences</Text>
+            <View style={s.grid}>
+              {brands.map((b) => (
+                <Pressable key={b.name} style={s.brand} onPress={() => router.push({ pathname: '/brand/[key]', params: { key: b.key } })}>
+                  <Image source={{ uri: b.img }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                  <View style={s.brandShade} />
+                  <Text style={s.brandName}>{b.name}</Text>
+                  <Text style={s.brandSub}>{b.sub}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </>
+        )}
         <View style={{ height: 24 }} />
       </ScrollView>
     </SafeAreaView>
