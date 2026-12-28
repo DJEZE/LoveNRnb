@@ -2,7 +2,7 @@
 .fhg { background: #090909; color: #fff; --fhg-red: #f3062d; --fhg-char: #121214; --fhg-silver: #c3c7ce; }
 .fhg ::selection { background: #f3062d; color: #fff; }
 .fhg :focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-.fhg-d { font-family: var(--font-fhg), 'Helvetica Neue', Arial, sans-serif; font-weight: 800; font-stretch: 116%; text-transform: uppercase; letter-spacing: -0.03em; line-height: 0.94; text-wrap: balance; }
+.fhg-d { font-family: 'Archivo Ext', var(--font-fhg), 'Helvetica Neue', Arial, sans-serif; font-weight: 800; font-stretch: 116%; text-transform: uppercase; letter-spacing: -0.03em; line-height: 0.94; text-wrap: balance; }
 .fhg-xl { font-size: clamp(2.35rem, 6.6vw, 7.25rem); }
 .fhg-lg { font-size: clamp(2.1rem, 5vw, 5.25rem); }
 .fhg-md { font-size: clamp(1.5rem, 2.6vw, 2.6rem); letter-spacing: -0.02em; line-height: 1; }

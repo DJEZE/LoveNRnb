@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import { Archivo } from 'next/font/google'
 import { FhgBase } from '@/components/fhg/base'
 import { FhgErrors } from '@/components/fhg/Errors'
 import { FhgFooter } from '@/components/fhg/Footer'
@@ -9,9 +8,8 @@ import { JsonLd } from '@/components/fhg/ui'
 import { DEFAULT_SETTINGS, loadSettings, siteBrands } from '@/lib/fhg/settings'
 import { absolute, FHG_NAME, fhgOrigin } from '@/lib/fhg/page'
 import { TICKETS } from '@/lib/fhg/brands'
+import { archivo } from '../fonts/fifty'
 import './fifty.css'
-
-const archivo = Archivo({ subsets: ['latin'], axes: ['wdth'], variable: '--font-fhg', display: 'swap' })
 
 export const metadata: Metadata = {
   metadataBase: new URL(new URL(fhgOrigin()).origin),
