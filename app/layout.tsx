@@ -1,36 +1,13 @@
 import type { Metadata, Viewport } from 'next'
-import { Barlow_Condensed, Inter, DM_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { ShopProviders } from '@/components/shop/ShopProviders'
 import { SiteAnalytics } from '@/components/SiteAnalytics'
 import { UtmCapture } from '@/components/UtmCapture'
 import { MetaLayloClicks } from '@/components/meta/MetaLayloClicks'
 import { AppClerkProvider } from '@/components/AppClerkProvider'
+import { barlowCondensed, dmMono, inter } from './fonts/site'
+import './fonts/extended.css'
 import './globals.css'
-
-const barlowCondensed = Barlow_Condensed({
-  subsets: ['latin'],
-  weight: ['700', '900'],
-  variable: '--font-barlow-condensed',
-  display: 'swap',
-  preload: true,
-})
-
-const inter = Inter({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-inter',
-  display: 'swap',
-  preload: false,
-})
-
-const dmMono = DM_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500'],
-  variable: '--font-dm-mono',
-  display: 'swap',
-  preload: false,
-})
 
 // ─── Metadata ─────────────────────────────────────────────────────────────
 export const metadata: Metadata = {

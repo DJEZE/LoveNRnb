@@ -49,9 +49,9 @@ const config: Config = {
         },
       },
       fontFamily: {
-        display: ['var(--font-barlow-condensed)', 'Impact', 'Arial Narrow', 'sans-serif'],
-        body: ['var(--font-inter)', 'system-ui', 'sans-serif'],
-        mono: ['var(--font-dm-mono)', 'Menlo', 'monospace'],
+        display: ['"Barlow Condensed Ext"', 'var(--font-barlow-condensed)', 'Impact', 'Arial Narrow', 'sans-serif'],
+        body: ['"Inter Ext"', 'var(--font-inter)', 'system-ui', 'sans-serif'],
+        mono: ['"DM Mono Ext"', 'var(--font-dm-mono)', 'Menlo', 'monospace'],
       },
       fontSize: {
         '2xs': ['0.625rem', { lineHeight: '1rem', letterSpacing: '0.12em' }],
