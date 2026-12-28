@@ -210,6 +210,19 @@ export type DoorScanResult =
   | { ok: true; ticket: { id: string; name: string; tier: string; orderNumber: string } }
   | { ok: false; reason: string; message?: string; ticketType?: string; window?: string; scanTime?: string }
 export type DoorSyncResult = { ticketId: string; outcome: 'synced' | 'already_checked_in' | 'not_valid' }
+export type DoorOrderTicket = { id: string; ownerName: string; tier: string; checkedIn: boolean; checkedInAt: string | null }
+export type DoorOrder = {
+  orderId: string
+  orderNumber: string
+  buyerName: string
+  buyerEmail: string | null
+  avatarUrl: string | null
+  createdAt: string
+  lastScannedAt: string | null
+  ticketCount: number
+  scannedCount: number
+  tickets: DoorOrderTicket[]
+}
 export type DoorPayment = { clientSecret: string; paymentIntentId: string; amountCents: number; faceCents: number; feeCents: number }
 
 export type BrandTile = { key: string; name: string; tagline: string; image: string | null }
@@ -220,6 +233,11 @@ export const api = {
   doorEvents: (t: TokenGetter) => request<{ events: DoorEvent[] }>('/api/mobile/door/events', t).then((r) => r.events),
   doorTickets: (t: TokenGetter, eventId: string) =>
     request<{ tickets: DoorTicket[]; generatedAt: string }>(`/api/mobile/door/events/${encodeURIComponent(eventId)}/tickets`, t),
+  doorOrders: (t: TokenGetter, eventId: string) =>
+    request<{ orders: DoorOrder[]; timeZone: string }>(`/api/mobile/door/events/${encodeURIComponent(eventId)}/orders`, t),
+  /** One ticket, or every ticket left on an order. `message` says why any of them could not be checked in. */
+  doorOrderCheckIn: (t: TokenGetter, eventId: string, body: { ticketId: string } | { orderId: string }) =>
+    request<{ order: DoorOrder; checkedIn: string[]; message: string | null }>(`/api/mobile/door/events/${encodeURIComponent(eventId)}/orders/check-in`, t, { method: 'POST', body: JSON.stringify(body) }),
   doorScan: (t: TokenGetter, eventId: string, token: string) =>
     request<DoorScanResult>('/api/mobile/door/scan', t, { method: 'POST', body: JSON.stringify({ eventId, token }) }),
   doorSync: (t: TokenGetter, eventId: string, scans: { ticketId: string; scannedAt: string }[]) =>
