@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sendDoorReceipt } from '@/lib/tickets/door-receipt'
-import { requireStaff } from '@/lib/staff/role'
+import { canWorkEvent, requireStaff } from '@/lib/staff/role'
 import { rateLimited } from '@/lib/security/limit'
 
 export const runtime = 'nodejs'
@@ -21,6 +21,7 @@ export async function POST(req: NextRequest) {
     status: body.status,
     staffEmail: guard.staff.email,
     isAdmin: guard.staff.role === 'admin',
+    canUseEvent: (eventId) => canWorkEvent(guard.staff, eventId),
   })
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status })
   return NextResponse.json({ ok: true })

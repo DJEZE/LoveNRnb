@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createCustomDoorPaymentIntent, createDoorPaymentIntent } from '@/lib/tickets/door-payment'
-import { requireStaff } from '@/lib/staff/role'
+import { eventDenied, requireStaff } from '@/lib/staff/role'
 import { rateLimited } from '@/lib/security/limit'
 
 export const runtime = 'nodejs'
@@ -20,6 +20,8 @@ export async function POST(req: NextRequest) {
   if (!body || typeof body.eventId !== 'string' || typeof body.idempotencyKey !== 'string' || Array.isArray(body.items) === isCustom) {
     return NextResponse.json({ error: 'Bad request' }, { status: 400 })
   }
+  const denied = eventDenied(guard.staff, body.eventId)
+  if (denied) return denied
   const sale = {
     eventId: body.eventId,
     email: typeof body.email === 'string' ? body.email : null,

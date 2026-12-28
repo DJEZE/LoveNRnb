@@ -37,7 +37,7 @@ export default function DoorEvents() {
       keyExtractor={(e) => e.id}
       contentContainerStyle={{ padding: 20, gap: 12 }}
       ListHeaderComponent={<View style={{ gap: 12 }}><TapToPaySetup /><Text style={s.muted}>Choose the event you are working.</Text></View>}
-      ListEmptyComponent={<Text style={s.muted}>{error || 'No upcoming events.'}</Text>}
+      ListEmptyComponent={<Text style={s.muted}>{error || (role === 'door_staff' ? 'No event assigned yet.' : 'No upcoming events.')}</Text>}
       renderItem={({ item }) => (
         <Pressable style={s.card} onPress={() => router.push({ pathname: '/door/[eventId]', params: { eventId: item.id, slug: item.slug, name: item.name } })}>
           <Text style={s.name}>{item.name}</Text>

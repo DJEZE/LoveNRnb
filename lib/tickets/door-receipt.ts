@@ -122,7 +122,7 @@ export type ReceiptResult = { ok: true } | { ok: false; status: number; error: s
  * who took the payment, and the status has to match what Stripe says. Nothing about tickets or pricing changes.
  */
 export async function sendDoorReceipt(
-  input: { paymentIntentId: unknown; email: unknown; status: unknown; staffEmail: string | null; isAdmin: boolean },
+  input: { paymentIntentId: unknown; email: unknown; status: unknown; staffEmail: string | null; isAdmin: boolean; canUseEvent?: (eventId: string | undefined) => boolean },
   deps: ReceiptDeps = {},
 ): Promise<ReceiptResult> {
   const id = typeof input.paymentIntentId === 'string' ? input.paymentIntentId.trim() : ''
@@ -135,6 +135,9 @@ export async function sendDoorReceipt(
   if (!intent || intent.metadata.source !== 'door') return { ok: false, status: 404, error: 'Payment not found.' }
   if (!input.isAdmin && (intent.metadata.staff_email ?? '').toLowerCase() !== (input.staffEmail ?? '').toLowerCase()) {
     return { ok: false, status: 403, error: 'You can only send receipts for payments you took.' }
+  }
+  if (input.canUseEvent && !input.canUseEvent(intent.metadata.event_id)) {
+    return { ok: false, status: 403, error: 'You are not assigned to this event.' }
   }
   const succeeded = intent.status === 'succeeded'
   if ((input.status === 'approved') !== succeeded) {
