@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
+import { customDoorTicketTypeId } from '@/lib/tickets/door-custom'
 import { getPrisma } from '@/lib/tickets/db'
 import { ageMinimumFromStored, formatAgePolicy, parseAgeMinimum } from '@/lib/tickets/age'
 
@@ -54,6 +55,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   // Duplicate ticket types
   for (const tt of source.ticketTypes) {
+    // Belongs to the original event's custom door sales. The copy gets its own on its first one.
+    if (tt.id === customDoorTicketTypeId(source.id)) continue
     await getPrisma().ticketType.create({
       data: {
         eventId: newEvent.id,

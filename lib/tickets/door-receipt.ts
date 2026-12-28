@@ -1,5 +1,6 @@
 import { SUPPORT_EMAIL } from './config'
 import { getPrisma } from './db'
+import { isCustomDoorPayment } from './door-custom'
 import { brevoSender, type EmailSender } from './email'
 import { escapeHtml, formatCents } from './money'
 import { getTicketStripe } from './payments'
@@ -20,6 +21,8 @@ export type DoorReceiptFacts = {
   brand: string | null
   last4: string | null
   when: Date
+  /** What a custom door sale was for. Regular ticket sales leave this out. */
+  item?: string | null
 }
 
 const BRAND_NAMES: Record<string, string> = {
@@ -45,6 +48,7 @@ export function buildDoorReceiptEmail(facts: DoorReceiptFacts): { subject: strin
     : 'Your payment was not completed and you were not charged.'
   const rows: [string, string][] = [
     ['Event', facts.eventName],
+    ...(facts.item ? ([['For', facts.item]] as [string, string][]) : []),
     [approved ? 'Amount paid' : 'Amount', amount],
     ...(card ? ([['Card', card]] as [string, string][]) : []),
     ['Date', `${dateText} CT`],
@@ -144,6 +148,7 @@ export async function sendDoorReceipt(
     brand: intent.brand,
     last4: intent.last4,
     when: deps.now ?? new Date(),
+    item: isCustomDoorPayment(intent.metadata) ? intent.metadata.custom_label : null,
   })
   try {
     await (deps.sender ?? brevoSender)({ to: email, subject: message.subject, html: message.html, text: message.text, attachments: [] })

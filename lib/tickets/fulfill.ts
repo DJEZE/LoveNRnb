@@ -9,6 +9,7 @@ import type { TicketPayments } from './payments'
 import { completeOversellRefund } from './refunds'
 import { feeUnitsForHold } from './bundle'
 import { priceLines, type PricedOrder } from './order-pricing'
+import { fulfillCustomDoorSale, isCustomDoorPayment } from './door-custom'
 import { PromoUnavailable, promoIsRedeemable } from './promo'
 import { clerkUserIdFromMetadata } from '@/lib/accounts/clerk-id'
 import { allocatePublicNumber } from './public-number'
@@ -641,6 +642,7 @@ export async function fulfillPaymentIntentSucceeded(
   deps: { payments: TicketPayments; sender: EmailSender },
 ): Promise<{ kind: FulfillKind; orderId?: string }> {
   if (paymentIntent.status !== 'succeeded') return { kind: 'unpaid' }
+  if (isCustomDoorPayment(paymentIntent.metadata)) return fulfillCustomDoorSale(paymentIntent, deps)
   const session = await sessionForPaymentIntent(paymentIntent)
   if (!session) return { kind: 'ignored' }
   if (session.metadata.hold_ids) return fulfillMultiTierSession(session, deps)
