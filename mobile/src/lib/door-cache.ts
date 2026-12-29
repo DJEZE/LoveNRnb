@@ -26,6 +26,13 @@ export async function saveQueue(eventId: string, queue: QueuedScan[]) {
   try { await AsyncStorage.setItem(queueKey(eventId), JSON.stringify(queue)) } catch {}
 }
 
+/** Door progress from the ticket list on this phone. */
+export function scanProgress(tickets: Pick<DoorTicket, 'checkedIn'>[]) {
+  const totalCount = tickets.length
+  const scannedCount = tickets.filter((t) => t.checkedIn).length
+  return { scannedCount, totalCount, leftCount: totalCount - scannedCount, percent: totalCount ? (scannedCount / totalCount) * 100 : 0 }
+}
+
 /** Pure decision for an offline scan: unknown hash, already used, or valid. Kept separate so it can be tested. */
 export function offlineDecision(
   hash: string,
