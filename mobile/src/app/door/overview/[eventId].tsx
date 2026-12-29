@@ -96,10 +96,17 @@ export default function EventOverviewScreen() {
           </View>
         </View>
 
-        <View style={s.kpis}>
-          <Kpi label="Revenue" value={money(kpis.netRevenueCents)} wide />
-          <Kpi label="Tickets Sold" value={kpis.ticketsSold.toLocaleString('en-US')} />
-          <Kpi label="Page Visits" value={kpis.pageVisits.toLocaleString('en-US')} />
+        <View style={{ gap: 14 }}>
+          <View style={s.kpis}>
+            <Kpi label="Net Revenue" value={money(kpis.ticketRevenueCents)} wide />
+            <Kpi label="Tickets Sold" value={kpis.ticketsSold.toLocaleString('en-US')} />
+            <Kpi label="Page Visits" value={kpis.pageVisits.toLocaleString('en-US')} />
+          </View>
+          <View style={s.money}>
+            <MoneyLine label="Ticketing Fees" cents={kpis.ticketingFeesCents} />
+            {kpis.taxCents !== 0 ? <MoneyLine label="Tax" cents={kpis.taxCents} /> : null}
+            <MoneyLine label="Gross Collected" cents={kpis.grossCollectedCents} />
+          </View>
         </View>
 
         <VisitsChart days={daily} width={width - 40} />
@@ -139,6 +146,15 @@ function Kpi({ label, value, wide }: { label: string; value: string; wide?: bool
   )
 }
 
+function MoneyLine({ label, cents }: { label: string; cents: number }) {
+  return (
+    <View style={s.moneyLine}>
+      <Text style={s.muted}>{label}</Text>
+      <Text style={s.moneyValue}>{money(cents)}</Text>
+    </View>
+  )
+}
+
 function Row({ icon, label, onPress, first }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; first?: boolean }) {
   return (
     <Pressable style={[s.row, !first && s.divider]} onPress={onPress} accessibilityRole="button">
@@ -158,6 +174,9 @@ const s = StyleSheet.create({
   muted: { color: colors.muted, fontSize: 13 },
   kpis: { flexDirection: 'row', gap: 12 },
   kpiValue: { color: colors.text, fontSize: 22, fontWeight: '800' },
+  money: { backgroundColor: colors.card, borderRadius: radius.button, paddingHorizontal: 14, paddingVertical: 10, gap: 6 },
+  moneyLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  moneyValue: { color: colors.text, fontSize: 14, fontWeight: '700' },
   track: { height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: '#3a3a3a' },
   fill: { height: 8, borderRadius: 4, backgroundColor: '#fff' },
   counts: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 10 },

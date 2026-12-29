@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
 import { getPrisma } from '@/lib/tickets/db'
 import { loadPageVisits } from '@/lib/admin/event-overview'
+import { loadRevenueSplit } from '@/lib/admin/revenue'
 import { doorReport } from '@/lib/staff/door-report'
 import { loadTypeScanRules, loadTypeScanStats } from '@/lib/tickets/type-scan-window'
 
@@ -78,7 +79,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ even
     }
   })
 
-  const visits = await loadPageVisits(eventId)
+  const [visits, split] = await Promise.all([loadPageVisits(eventId), loadRevenueSplit(eventId)])
   return NextResponse.json({
     pageVisits: visits.pageVisits,
     visitsByLink: visits.byLink,
@@ -87,6 +88,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ even
     grossRevenueCents,
     netRevenueCents,
     refundedCents,
+    ticketRevenueCents: split.ticketRevenueCents,
+    ticketingFeesCents: split.ticketingFeesCents,
+    taxCents: split.taxCents,
+    grossCollectedCents: split.grossCollectedCents,
     checkIns,
     remainingCapacity: ticketTypes.reduce((s, tt) => s + Math.max(0, tt.inventoryCap - tt.soldCount), 0),
     byTier,

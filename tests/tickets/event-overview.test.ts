@@ -82,14 +82,15 @@ serial('overview: admins only, real numbers, and the in-person payments switch',
   signedInAs = admin.email
   assert.equal((await get('nope')).status, 404)
   const empty = await (await get()).json()
-  assert.deepEqual(empty.kpis, { netRevenueCents: 0, ticketsSold: 0, pageVisits: 0 })
+  const none = { ticketRevenueCents: 0, ticketingFeesCents: 0, taxCents: 0, grossCollectedCents: 0, netRevenueCents: 0 }
+  assert.deepEqual(empty.kpis, { ...none, ticketsSold: 0, pageVisits: 0 })
   assert.deepEqual(empty.scans, { scannedCount: 0, totalAdmissions: 0, leftCount: 0 })
   assert.deepEqual(empty.daily.map((d: { views: number; ticketsSold: number }) => d.views + d.ticketsSold), [0, 0, 0, 0, 0, 0, 0])
   assert.equal(empty.event.inPersonPaymentsEnabled, true)
   assert.match(empty.event.url, new RegExp(`/e/${event.slug}$`))
 
   const now = new Date('2026-11-22T03:00:00Z')
-  const order = await prisma.order.create({ data: { publicNumber: 'O1', eventId: event.id, email: 'a@x.com', name: 'A', status: 'partially_refunded', faceCents: 7500, totalCents: 9000, paidAt: new Date('2026-11-21T04:00:00Z') } })
+  const order = await prisma.order.create({ data: { publicNumber: 'O1', eventId: event.id, email: 'a@x.com', name: 'A', status: 'partially_refunded', faceCents: 7500, buyerFeeCents: 1500, totalCents: 9000, paidAt: new Date('2026-11-21T04:00:00Z') } })
   await prisma.order.create({ data: { publicNumber: 'O2', eventId: event.id, email: 'b@x.com', name: 'B', status: 'pending', faceCents: 1, totalCents: 5000 } })
   await prisma.refund.create({ data: { orderId: order.id, amountCents: 3000, reason: 'test', source: 'admin', stripeRefundId: 're_1' } })
   const item = await prisma.orderItem.create({ data: { orderId: order.id, ticketTypeId: tier.id, quantity: 3, admits: 1, unitPriceCents: 2500, lineTotalCents: 7500 } })
@@ -99,7 +100,7 @@ serial('overview: admins only, real numbers, and the in-person payments switch',
   await prisma.ticketType.update({ where: { id: tier.id }, data: { soldCount: 2 } })
   await prisma.eventDailyView.createMany({ data: [{ eventId: event.id, day: '2026-11-21', views: 4 }, { eventId: event.id, day: '2026-01-01', views: 10 }] })
   const full = await loadEventOverview(event.id, now)
-  assert.deepEqual(full?.kpis, { netRevenueCents: 6000, ticketsSold: 2, pageVisits: 14 })
+  assert.deepEqual(full?.kpis, { ticketRevenueCents: 5000, ticketingFeesCents: 1000, taxCents: 0, grossCollectedCents: 6000, netRevenueCents: 6000, ticketsSold: 2, pageVisits: 14 })
   assert.deepEqual(full?.scans, { scannedCount: 1, totalAdmissions: 2, leftCount: 1 })
   assert.deepEqual(full?.daily.slice(-2), [{ day: '2026-11-20', views: 0, ticketsSold: 3 }, { day: '2026-11-21', views: 4, ticketsSold: 0 }])
 

@@ -212,7 +212,7 @@ export type DoorScanResult =
 export type DoorSyncResult = { ticketId: string; outcome: 'synced' | 'already_checked_in' | 'not_valid' }
 export type EventOverview = {
   event: { id: string; slug: string; name: string; startsAt: string; when: string; coverImage: string | null; url: string; inPersonPaymentsEnabled: boolean }
-  kpis: { netRevenueCents: number; ticketsSold: number; pageVisits: number }
+  kpis: { ticketRevenueCents: number; ticketingFeesCents: number; taxCents: number; grossCollectedCents: number; ticketsSold: number; pageVisits: number }
   /** The last 7 days in Central time, oldest first. */
   daily: { day: string; views: number; ticketsSold: number }[]
   scans: { scannedCount: number; totalAdmissions: number; leftCount: number }

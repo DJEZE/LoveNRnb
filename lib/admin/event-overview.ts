@@ -1,5 +1,6 @@
 import { firstFlyer } from '@/lib/mobile-events'
 import { absoluteUrl, publicOrigin } from '@/lib/mobile-url'
+import { loadRevenueSplit } from '@/lib/admin/revenue'
 import { getPrisma } from '@/lib/tickets/db'
 import { chicagoDay } from '@/lib/tickets/event-views'
 import { publicEventUrl } from '@/lib/tickets/public-url'
@@ -46,9 +47,8 @@ export async function loadEventOverview(eventId: string, now = new Date()) {
   })
   if (!event) return null
   const days = lastSevenDays(now)
-  const [paid, refunded, sold, visits, viewRows, soldRows, statuses] = await Promise.all([
-    prisma.order.aggregate({ where: { eventId, status: { in: ['paid', 'partially_refunded', 'refunded', 'disputed'] } }, _sum: { totalCents: true } }),
-    prisma.refund.aggregate({ where: { order: { eventId } }, _sum: { amountCents: true } }),
+  const [split, sold, visits, viewRows, soldRows, statuses] = await Promise.all([
+    loadRevenueSplit(eventId),
     prisma.ticketType.aggregate({ where: { eventId }, _sum: { soldCount: true } }),
     loadPageVisits(eventId),
     prisma.eventDailyView.findMany({ where: { eventId, day: { in: days } }, select: { day: true, views: true } }),
@@ -78,7 +78,12 @@ export async function loadEventOverview(eventId: string, now = new Date()) {
       inPersonPaymentsEnabled: event.inPersonPaymentsEnabled,
     },
     kpis: {
-      netRevenueCents: (paid._sum.totalCents ?? 0) - (refunded._sum.amountCents ?? 0),
+      ticketRevenueCents: split.ticketRevenueCents,
+      ticketingFeesCents: split.ticketingFeesCents,
+      taxCents: split.taxCents,
+      grossCollectedCents: split.grossCollectedCents,
+      /** Same as grossCollectedCents. Phones that have not updated yet still read this name. */
+      netRevenueCents: split.grossCollectedCents,
       ticketsSold: sold._sum.soldCount ?? 0,
       pageVisits: visits.pageVisits,
     },
