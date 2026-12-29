@@ -7,7 +7,7 @@ import { AnimatedSection } from '@/components/ui/AnimatedSection'
 import { SPONSORS } from '@/lib/data'
 
 export const metadata: Metadata = {
-  title: 'Partnerships — LoveNRnB',
+  title: 'Partnerships',
   description: 'Partner with LoveNRnB — the R&B entertainment brand behind LoveNRnB Fest, LoveNRnB Live, and an official SXSW 2027 showcase. Sponsorships and brand collaborations.',
 }
 

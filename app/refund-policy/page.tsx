@@ -3,7 +3,7 @@ import { Navigation } from '@/components/Navigation'
 import { Footer } from '@/components/Footer'
 
 export const metadata: Metadata = {
-  title: 'Refund Policy — LoveNRnB',
+  title: 'Refund Policy',
   robots: { index: false, follow: false },
 }
 

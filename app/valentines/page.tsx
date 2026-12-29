@@ -5,10 +5,13 @@ import { Footer } from '@/components/Footer'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
 
 export const metadata: Metadata = {
-  title: "LoveNRnB: The Valentine's Experience | February 12, 2027",
+  title: { absolute: "LoveNRnB: The Valentine's Experience | February 12, 2027" },
   description:
     "LoveNRnB: The Valentine's Experience. An intimate R&B night in Houston on Friday, February 12, 2027. DJ sets curated in the spirit of KWN and Summer Walker. VIP seating available.",
   openGraph: {
+    type: 'website',
+    siteName: 'LoveNRnB',
+    url: './',
     title: "LoveNRnB: The Valentine's Experience",
     description:
       "Friday, February 12, 2027 · Houston, TX. An intimate R&B night with DJ sets inspired by KWN and Summer Walker. VIP seating available.",
@@ -368,7 +371,7 @@ export default function ValentinesPage() {
                   Get Tickets
                 </a>
                 <p className="font-body text-2xs text-white/20 mt-6">
-                  Tribeca · 2222 Emancipation Ave · Houston, TX · 21+
+                  Tribecca · 2222 Emancipation Ave · Houston, TX · 21+
                 </p>
               </AnimatedSection>
             </div>

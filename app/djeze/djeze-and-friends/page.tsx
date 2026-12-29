@@ -9,7 +9,7 @@ export const revalidate = 60
 export const metadata: Metadata = {
   title: 'DJEZE & Friends',
   description: 'DJEZE & Friends: curated nightlife and DJ experiences. Monthly residency at Bald Kitty, Houston. 21+.',
-  openGraph: { title: 'DJEZE & Friends', description: 'Monthly residency at Bald Kitty, Houston. 21+. Tickets powered by LoveNRnB.' },
+  openGraph: { type: 'website', title: 'DJEZE & Friends', description: 'Monthly residency at Bald Kitty, Houston. 21+. Tickets powered by LoveNRnB.' },
 }
 
 function prettyDate(date: string) {

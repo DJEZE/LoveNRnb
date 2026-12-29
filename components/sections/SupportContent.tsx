@@ -434,7 +434,8 @@ function ImpactStatement({ text, delay = 0 }: { text: string; delay?: number }) 
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
-export function SupportContent() {
+/** `heading` is h1 on a page where this is the main title, and h2 where the page has its own. */
+export function SupportContent({ heading: Heading = 'h2' }: { heading?: 'h1' | 'h2' }) {
   const [showSponsorForm, setShowSponsorForm] = useState(false)
   const [showInvestorForm, setShowInvestorForm] = useState(false)
 
@@ -451,15 +452,15 @@ export function SupportContent() {
           <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-5">
             An Independent R&amp;B Festival · Houston, TX
           </p>
-          <h2
+          <Heading
             className="font-display font-black uppercase text-white leading-none mb-8"
-            style={{ fontSize: 'clamp(4rem, 11vw, 11rem)', letterSpacing: '-0.03em' }}
+            style={{ fontSize: 'min(14.8vw, clamp(4rem, 11vw, 11rem))', letterSpacing: '-0.03em' }}
           >
             Built<br />
             Independently.<br />
             <span className="text-gold">Powered By</span><br />
             Community.
-          </h2>
+          </Heading>
         </AnimatedSection>
 
         <div className="w-full h-px bg-white/10 mb-10" />

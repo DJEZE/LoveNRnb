@@ -61,7 +61,6 @@ function HeadlinerCard({ artist }: { artist: Artist }) {
           <div className="absolute inset-0 artist-overlay" />
           <div className="absolute bottom-0 left-0 right-0 p-8 lg:p-12 flex items-end justify-between">
             <div>
-              <p className="font-body text-xs text-gold uppercase tracking-[0.3em] mb-2">Performing Live</p>
               <h3
                 className="font-display font-black uppercase text-white leading-none"
                 style={{ fontSize: 'clamp(3.5rem, 9vw, 9rem)', letterSpacing: '-0.03em' }}
@@ -135,6 +134,8 @@ function RisingStarCard({ artist, showSpotify }: { artist: Artist; showSpotify?:
       {/* Spotify embed */}
       {showSpotify && artist.spotify && (
         <iframe
+          title={`${artist.name} on Spotify`}
+          loading="lazy"
           src={`https://open.spotify.com/embed/artist/${artist.spotify}?utm_source=generator`}
           width="100%"
           height="152"
@@ -225,6 +226,8 @@ function ArtistCard({ artist }: { artist: Artist }) {
 }
 
 export function Lineup({ artists, eventName, showAll = false }: LineupProps) {
+  // The lineup page has no other title.
+  const Heading = showAll ? 'h1' : 'h2'
   const headliner = artists.find((a) => a.role === 'headliner')
   const featured = artists.filter((a) => a.role === 'featured')
   const rising = artists.filter((a) => a.role === 'rising')
@@ -242,12 +245,12 @@ export function Lineup({ artists, eventName, showAll = false }: LineupProps) {
             <p className="font-body text-2xs text-gold uppercase tracking-[0.3em] mb-3">
               The Sound of {eventName}
             </p>
-            <h2
+            <Heading
               className="font-display font-black uppercase text-white leading-none"
               style={{ fontSize: 'clamp(4rem, 10vw, 10rem)', letterSpacing: '-0.03em' }}
             >
               The Lineup
-            </h2>
+            </Heading>
           </div>
           <p className="font-body text-xs text-white/40 uppercase tracking-[0.2em] hidden lg:block pb-3">
             More Artists Coming Soon
@@ -272,6 +275,8 @@ export function Lineup({ artists, eventName, showAll = false }: LineupProps) {
                 <ArtistCard artist={artist} />
                 {showAll && artist.spotify && (
                   <iframe
+          title={`${artist.name} on Spotify`}
+          loading="lazy"
                     src={`https://open.spotify.com/embed/artist/${artist.spotify}?utm_source=generator`}
                     width="100%"
                     height="152"

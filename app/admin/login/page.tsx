@@ -38,7 +38,7 @@ function LoginForm() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 flex items-center justify-center px-4">
+    <main className="min-h-screen bg-zinc-950 flex items-center justify-center px-4">
       <div className="w-full max-w-sm">
         <p className="font-display font-black text-[#CC0000] uppercase text-sm tracking-widest mb-1">LoveNRnB</p>
         <h1 className="text-white text-2xl font-bold mb-8">Admin login</h1>
@@ -75,7 +75,7 @@ function LoginForm() {
           </button>
         </form>
       </div>
-    </div>
+    </main>
   )
 }
 

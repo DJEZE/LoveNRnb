@@ -20,7 +20,7 @@ const TICKER_ITEMS = [
   'Artist Announcements', 'Presale Codes', 'Exclusive Offers', 'Lineup Reveals',
 ]
 
-export function EmailCapture({ city }: { city?: string } = {}) {
+export function EmailCapture({ city, heading: Heading = 'h2' }: { city?: string; heading?: 'h1' | 'h2' } = {}) {
   const [submitted, setSubmitted] = useState(false)
   const [loading, setLoading] = useState(false)
   const [serverError, setServerError] = useState(false)
@@ -74,13 +74,13 @@ export function EmailCapture({ city }: { city?: string } = {}) {
           </p>
 
           {/* Heading — Rolling Loud massive condensed */}
-          <h2
+          <Heading
             className="font-display font-black uppercase text-white leading-none mb-6"
             style={{ fontSize: 'clamp(4.5rem, 12vw, 11rem)', letterSpacing: '-0.03em' }}
           >
             Don&apos;t Miss<br />
             <span className="text-gold">What&apos;s Next.</span>
-          </h2>
+          </Heading>
 
           <div className="w-16 h-0.5 bg-gold mb-8" />
 

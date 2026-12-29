@@ -7,10 +7,13 @@ import { CityDates } from '@/components/sections/CityDates'
 import { NewOrleansCountdown } from '@/components/sections/NewOrleansCountdown'
 
 export const metadata: Metadata = {
-  title: 'LoveNRnB Live: New Orleans — February 27, 2027',
+  title: { absolute: 'LoveNRnB Live: New Orleans — February 27, 2027' },
   description:
     'LoveNRnB Live is coming to New Orleans on February 27, 2027. A night dedicated to R&B, culture, community and unforgettable live experiences. Sign up for exclusive early access.',
   openGraph: {
+    type: 'website',
+    siteName: 'LoveNRnB',
+    url: './',
     title: 'LoveNRnB Live: New Orleans — February 27, 2027',
     description:
       "New Orleans, we're coming. A celebration of 2000s vs. 2010s R&B with a special guest to be announced. February 27, 2027. Sign up for early access.",

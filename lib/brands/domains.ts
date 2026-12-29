@@ -53,6 +53,11 @@ export function brandOrigin(site: BrandSite, domains: Record<string, BrandSite>)
   return host ? `https://${host}` : null
 }
 
+/** Canonical setting for a brand's layout. With its own domain, middleware sends the canonical header instead. */
+export function brandAlternates(site: BrandSite): { canonical: string } | null {
+  return brandOrigin(site, brandDomains()) ? null : { canonical: './' }
+}
+
 function siteForPath(pathname: string): BrandSite | null {
   return BRAND_SITES.find((s) => pathname === s || pathname.startsWith(`${s}/`)) ?? null
 }

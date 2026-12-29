@@ -15,8 +15,9 @@ export const revalidate = 60
 
 export default function HomePage() {
   return (
-    <main className="relative bg-black">
+    <div className="relative bg-black">
       <Navigation />
+      <main>
       <BrandHero />
       <Suspense fallback={null}>
         <UpcomingEvents />
@@ -29,7 +30,8 @@ export default function HomePage() {
       </Suspense>
       <DeferredEmailCapture />
       <Sponsors sponsors={SPONSORS.filter((s) => s.id === 'spon-002' || s.id === 'spon-003')} />
+      </main>
       <Footer />
-    </main>
+    </div>
   )
 }

@@ -4,7 +4,7 @@ import { Footer } from '@/components/Footer'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
 
 export const metadata: Metadata = {
-  title: 'About — LoveNRnB',
+  title: 'About',
   description: 'LoveNRnB is an artist-forward entertainment platform dedicated to amplifying R&B culture, creating meaningful connections between artists and fans, and building stages for every generation of R&B talent.',
 }
 

@@ -242,8 +242,8 @@ export function Navigation({ topClassName = 'top-0' }: { topClassName?: string }
       {/* Mobile fullscreen overlay */}
       <div
         className={cn(
-          'fixed inset-0 z-[80] md:hidden bg-black transition-opacity duration-300 overflow-y-auto',
-          mobileOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+          'fixed inset-0 z-[80] md:hidden bg-black transition-[opacity,visibility] duration-300 overflow-y-auto',
+          mobileOpen ? 'visible opacity-100 pointer-events-auto' : 'invisible opacity-0 pointer-events-none'
         )}
       >
         <div className="flex flex-col justify-center items-center min-h-full py-20 gap-8">

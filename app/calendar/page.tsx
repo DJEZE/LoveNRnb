@@ -7,7 +7,7 @@ import { calendarMonths } from '@/lib/calendar'
 import { listPublicEvents, type PublicEvent } from '@/lib/tickets/catalog'
 
 export const metadata: Metadata = {
-  title: 'Calendar — LoveNRnB',
+  title: 'Calendar',
   description: 'Every upcoming LoveNRnB date in one place: city, venue, time and tickets.',
 }
 

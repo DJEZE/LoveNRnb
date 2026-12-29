@@ -370,6 +370,7 @@ export function TicketSheet({
   const [quoting, setQuoting] = useState(false)
   const dialogRef = useRef<HTMLDivElement>(null)
   const scrollerRef = useRef<HTMLDivElement>(null)
+  const [moreBelow, setMoreBelow] = useState(false)
   const publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim() ?? ''
 
   const tiers = useMemo(() => {
@@ -796,10 +797,23 @@ export function TicketSheet({
     }
   }
 
+  // Tickets or the access code can sit below the fold, behind the footer. Say so until they are in view.
+  useEffect(() => {
+    const scroller = scrollerRef.current
+    if (!open || step !== 'tickets' || !scroller) { setMoreBelow(false); return }
+    const check = () => setMoreBelow(scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 48)
+    check()
+    scroller.addEventListener('scroll', check, { passive: true })
+    const sizes = new ResizeObserver(check)
+    sizes.observe(scroller)
+    for (const child of scroller.children) sizes.observe(child)
+    return () => { scroller.removeEventListener('scroll', check); sizes.disconnect() }
+  }, [open, step])
+
   return (
     <>
       {!open ? (
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 bg-gradient-to-t from-black via-black/85 to-transparent px-4 pb-4 pt-8">
+      <div role="region" aria-label="Buy tickets" className="pointer-events-none fixed inset-x-0 bottom-0 z-40 bg-gradient-to-t from-black via-black/85 to-transparent px-4 pb-4 pt-8">
         <button
           type="button"
           data-testid="buy-tickets"
@@ -1085,7 +1099,19 @@ export function TicketSheet({
             ) : null}
 
             {step === 'tickets' ? (
-              <div className="shrink-0 border-t border-white/10 px-4 pb-3 pt-2">
+              <div className="relative shrink-0 border-t border-white/10 px-4 pb-3 pt-2">
+                {moreBelow ? (
+                  <div className="pointer-events-none absolute inset-x-0 bottom-full flex justify-center bg-gradient-to-t from-black to-transparent pb-2 pt-8">
+                    <button
+                      type="button"
+                      data-testid="more-tickets"
+                      onClick={() => scrollerRef.current?.scrollBy({ top: scrollerRef.current.clientHeight * 0.7, behavior: 'smooth' })}
+                      className="pointer-events-auto flex h-8 items-center gap-1 rounded-full border border-white/20 bg-black px-3 font-body text-xs text-white"
+                    >
+                      More options <ChevronDown size={14} aria-hidden />
+                    </button>
+                  </div>
+                ) : null}
                 <label className="mb-2 flex items-start gap-2.5">
                   <input
                     type="checkbox"

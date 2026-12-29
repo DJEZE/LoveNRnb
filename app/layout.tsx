@@ -6,14 +6,15 @@ import { UtmCapture } from '@/components/UtmCapture'
 import { MetaLayloClicks } from '@/components/meta/MetaLayloClicks'
 import { AppClerkProvider } from '@/components/AppClerkProvider'
 import { barlowCondensed, dmMono, inter } from './fonts/site'
+import { MAIN_ORIGIN } from '@/lib/brands/domains'
 import './fonts/extended.css'
 import './globals.css'
 
 // ─── Metadata ─────────────────────────────────────────────────────────────
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ?? 'https://lovenrnb.com'
-  ),
+  metadataBase: new URL(MAIN_ORIGIN),
+  // './' is the page's own address. Brand sites set their own.
+  alternates: { canonical: './' },
   title: {
     default: "LoveNRnB | The South's Premier R&B Experience",
     template: '%s | LoveNRnB',
@@ -38,9 +39,8 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'en_US',
     siteName: 'LoveNRnB',
-    title: "LoveNRnB | The South's Premier R&B Experience",
-    description:
-      "LoveNRnB is an R&B entertainment brand behind LoveNRnB Fest (Houston), LoveNRnB Live (national tour), and an Official SXSW 2027 Music Showcase. The South's premier R&B experience.",
+    // No title or description here: each page's own are used.
+    url: './',
     images: [
       {
         url: '/images/hero-concert.jpg',
@@ -52,8 +52,6 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: "LoveNRnB | The South's Premier R&B Experience",
-    description: "LoveNRnB Fest · LoveNRnB Live · SXSW 2027. The South's premier R&B experience, built in Houston.",
     images: ['/images/hero-concert.jpg'],
     creator: '@lovenrnbfest',
   },

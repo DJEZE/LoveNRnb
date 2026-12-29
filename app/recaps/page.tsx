@@ -17,7 +17,7 @@ const GALLERY = [
 ]
 
 export const metadata: Metadata = {
-  title: 'Recaps — LoveNRnB',
+  title: 'Recaps',
   description: 'Relive the moments from LoveNRnB Fest 2026 and all LoveNRnB events. 1,000+ attendees, 1M+ social media views, and performances from Jacquees, Kaash Paige, and more.',
 }
 
@@ -88,14 +88,14 @@ export default function RecapsPage() {
             {/* Stats */}
             <div className="grid grid-cols-3 gap-px bg-white/10 mb-16">
               {METRICS.map(({ value, label }) => (
-                <div key={label} className="bg-black px-8 py-10 text-center">
+                <div key={label} className="min-w-0 bg-black px-2 sm:px-8 py-10 text-center">
                   <p
                     className="font-display font-black uppercase text-gold leading-none mb-2"
                     style={{ fontSize: 'clamp(2.5rem, 6vw, 6rem)', letterSpacing: '-0.03em' }}
                   >
                     {value}
                   </p>
-                  <p className="font-body text-xs text-white/40 uppercase tracking-[0.2em]">{label}</p>
+                  <p className="font-body text-[10px] sm:text-xs text-white/40 uppercase tracking-[0.08em] sm:tracking-[0.2em]">{label}</p>
                 </div>
               ))}
             </div>

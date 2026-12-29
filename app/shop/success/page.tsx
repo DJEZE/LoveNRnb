@@ -4,7 +4,7 @@ import { Footer } from '@/components/Footer'
 import { OrderSuccessClient } from './OrderSuccessClient'
 
 export const metadata: Metadata = {
-  title: 'Order Confirmed — LoveNRnB Shop',
+  title: 'Order Confirmed — Shop',
 }
 
 export default function OrderSuccessPage() {

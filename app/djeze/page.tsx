@@ -71,7 +71,7 @@ export default async function DjezeHome() {
             <dl className="mt-8 grid grid-cols-3 gap-6">
               {DJEZE.stats.map((s) => (
                 <div key={s.label}>
-                  <dt className="font-body text-[11px] uppercase tracking-[0.2em] text-white/50">{s.label}</dt>
+                  <dt className="font-body text-[11px] uppercase tracking-[0.1em] text-white/50 sm:tracking-[0.2em]">{s.label}</dt>
                   <dd className="mt-1 font-display text-5xl font-black">{s.value}</dd>
                 </div>
               ))}

@@ -7,7 +7,7 @@ import { getShopProducts, type ShopProduct } from '@/lib/shop'
 import { STATIC_PRODUCTS } from '@/lib/shop-static'
 
 export const metadata: Metadata = {
-  title: 'Shop — LoveNRnB',
+  title: 'Shop',
   description: 'Wear the culture. Shop official LoveNRnB merchandise — apparel, accessories, and more from the South\'s premier R&B experience.',
 }
 

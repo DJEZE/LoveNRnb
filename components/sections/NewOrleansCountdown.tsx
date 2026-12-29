@@ -26,7 +26,7 @@ function getTimeLeft(): TimeLeft {
 function CountdownUnit({ value, label }: { value: number; label: string }) {
   return (
     <div className="flex flex-col items-center">
-      <div className="bg-surface border border-white/10 px-4 py-5 sm:px-6 sm:py-6 min-w-[72px] sm:min-w-[90px] text-center">
+      <div className="bg-surface border border-white/10 px-2 py-5 sm:px-6 sm:py-6 min-w-[60px] sm:min-w-[90px] text-center">
         <p
           className="font-display font-black text-white leading-none tabular-nums"
           style={{ fontSize: 'clamp(2.5rem, 6vw, 5rem)', letterSpacing: '-0.03em' }}
@@ -54,7 +54,7 @@ export function NewOrleansCountdown({ showCountdownOnly, showFormOnly }: Props) 
   }, [])
 
   const countdown = (
-    <div className="flex items-start gap-3 sm:gap-5">
+    <div className="flex items-start gap-1.5 sm:gap-5">
       <CountdownUnit value={timeLeft.days} label="Days" />
       <span className="font-display font-black text-gold/50 mt-4 sm:mt-5" style={{ fontSize: 'clamp(2rem, 4vw, 4rem)' }}>:</span>
       <CountdownUnit value={timeLeft.hours} label="Hrs" />

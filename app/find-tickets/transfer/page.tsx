@@ -6,7 +6,7 @@ import { AcceptTransfer } from '@/components/tickets/AcceptTransfer'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Accept a ticket — LoveNRnB',
+  title: 'Accept a ticket',
   robots: { index: false, follow: false },
 }
 

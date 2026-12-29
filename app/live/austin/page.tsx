@@ -8,10 +8,13 @@ import { nightsHeadline } from '@/lib/calendar'
 import { loadCityDates } from '@/lib/city-dates'
 
 export const metadata: Metadata = {
-  title: 'LoveNRnB Live: Austin, TX — 2027',
+  title: { absolute: 'LoveNRnB Live: Austin, TX — 2027' },
   description:
     'LoveNRnB Live in Austin, TX — 2027. See every upcoming date and sign up for exclusive early access.',
   openGraph: {
+    type: 'website',
+    siteName: 'LoveNRnB',
+    url: './',
     title: 'LoveNRnB Live: Austin, TX — 2027',
     description:
       'Every LoveNRnB Live date in Austin. See the dates and get tickets.',

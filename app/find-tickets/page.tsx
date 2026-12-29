@@ -17,7 +17,7 @@ import { formatChicagoDate } from '@/lib/tickets/zoned-time'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Find tickets — LoveNRnB',
+  title: 'Find tickets',
   robots: { index: false, follow: false },
 }
 
