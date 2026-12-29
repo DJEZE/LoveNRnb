@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
+import { verifyEventManagerAuth } from '@/lib/admin/auth'
 import { optionalText } from '@/lib/admin/tickets'
 import { removeTicketGroup, renameTicketGroup } from '@/lib/admin/ticket-groups'
 import { getPrisma } from '@/lib/tickets/db'
@@ -8,8 +8,7 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 async function auth(req: NextRequest) {
-  const token = req.cookies.get(SESSION_COOKIE)?.value ?? ''
-  return verifySession(token)
+  return verifyEventManagerAuth(req)
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

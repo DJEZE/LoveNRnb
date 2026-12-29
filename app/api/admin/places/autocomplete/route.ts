@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
+import { verifyEventManagerAuth } from '@/lib/admin/auth'
 import { placesClientFromEnv, suggestPlaces } from '@/lib/places'
 import { clientIp, consumeRateLimit } from '@/lib/tickets/rate-limit'
 
@@ -7,8 +7,7 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 export async function POST(req: NextRequest) {
-  const token = req.cookies.get(SESSION_COOKIE)?.value ?? ''
-  if (!await verifySession(token)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!await verifyEventManagerAuth(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const rate = await consumeRateLimit({
     route: 'POST /api/admin/places/autocomplete',

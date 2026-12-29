@@ -1,6 +1,6 @@
 import { revalidatePath, revalidateTag } from 'next/cache'
 import { NextRequest, NextResponse } from 'next/server'
-import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
+import { verifyEventManagerAuth } from '@/lib/admin/auth'
 import { isTicketKind, optionalText, parseInventoryCap } from '@/lib/admin/tickets'
 import { parseBundleSize } from '@/lib/tickets/bundle'
 import { getPrisma } from '@/lib/tickets/db'
@@ -11,8 +11,7 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 async function auth(req: NextRequest) {
-  const token = req.cookies.get(SESSION_COOKIE)?.value ?? ''
-  return verifySession(token)
+  return verifyEventManagerAuth(req)
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

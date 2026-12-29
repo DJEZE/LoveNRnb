@@ -1,18 +1,18 @@
 import { revalidateTag } from 'next/cache'
 import { NextResponse, type NextRequest } from 'next/server'
-import { SESSION_COOKIE, verifySession } from '@/lib/admin/auth'
+import { verifyEventManagerAuth } from '@/lib/admin/auth'
 import { loadHosts, saveHost } from '@/lib/hosts/store'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 export async function GET(req: NextRequest) {
-  if (!(await verifySession(req.cookies.get(SESSION_COOKIE)?.value ?? ''))) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!(await verifyEventManagerAuth(req))) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   return NextResponse.json({ hosts: await loadHosts() })
 }
 
 export async function POST(req: NextRequest) {
-  if (!(await verifySession(req.cookies.get(SESSION_COOKIE)?.value ?? ''))) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!(await verifyEventManagerAuth(req))) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const b = (await req.json().catch(() => ({}))) as Record<string, unknown>
   const text = (k: string, max = 500) => (typeof b[k] === 'string' ? (b[k] as string).trim().slice(0, max) || null : null)
   const name = text('name', 80)

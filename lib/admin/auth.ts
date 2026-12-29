@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import type { NextRequest } from 'next/server'
 import { getPrisma } from '@/lib/tickets/db'
 import type { AdminUser } from '@prisma/client'
 
@@ -70,6 +71,28 @@ export async function deleteSession(token: string): Promise<void> {
 
 export const SESSION_COOKIE = 'admin_session'
 export const SCANNER_COOKIE = 'scanner_token'
+
+const EVENT_MANAGER_TOKEN_MIN_LENGTH = 32
+
+/** Off unless EVENT_MANAGER_API_TOKEN is set to at least 32 characters. */
+function hasEventManagerToken(req: NextRequest): boolean {
+  const expected = process.env.EVENT_MANAGER_API_TOKEN?.trim() ?? ''
+  if (expected.length < EVENT_MANAGER_TOKEN_MIN_LENGTH) return false
+  const given = /^Bearer +(\S+)$/i.exec(req.headers.get('authorization') ?? '')?.[1]
+  if (!given) return false
+  const a = Buffer.from(given)
+  const b = Buffer.from(expected)
+  return a.length === b.length && crypto.timingSafeEqual(a, b)
+}
+
+/**
+ * Admin login, or the event manager API token. For the event setup routes only: orders, customers,
+ * comps, door staff, publishing and every other admin route must keep using verifySession.
+ */
+export async function verifyEventManagerAuth(req: NextRequest): Promise<boolean> {
+  if (hasEventManagerToken(req)) return true
+  return (await verifySession(req.cookies.get(SESSION_COOKIE)?.value ?? '')) !== null
+}
 
 export async function createScannerToken(label: string, adminUserId: string): Promise<{ token: string; id: string }> {
   const token = crypto.randomBytes(32).toString('hex')
