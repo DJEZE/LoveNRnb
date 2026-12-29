@@ -64,6 +64,8 @@ type Order = {
 }
 
 type Analytics = {
+  pageVisits?: number
+  visitsByLink?: { ref: string; views: number }[]
   ticketsSold: number
   totalAdmissions: number
   grossRevenueCents: number
@@ -123,7 +125,7 @@ function AdminEventScreen() {
   const { id } = useParams() as { id: string }
   const router = useRouter()
   const searchParams = useSearchParams()
-  const [tab, setTab] = useState<Tab>(searchParams.get('tab') === 'promos' ? 'promos' : 'details')
+  const [tab, setTab] = useState<Tab>(() => { const t = searchParams.get('tab'); return t === 'promos' || t === 'analytics' ? t : 'details' })
   const [event, setEvent] = useState<Event | null>(null)
   const [orders, setOrders] = useState<Order[]>([])
   const [analytics, setAnalytics] = useState<Analytics | null>(null)
@@ -1447,12 +1449,13 @@ function AnalyticsTab({ analytics }: { analytics: Analytics | null }) {
   if (!analytics) return <p className="text-zinc-500 text-sm">Loading analytics…</p>
   return (
     <div>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
         {[
           { label: 'Tickets sold', value: String(analytics.ticketsSold) },
           { label: 'Gross revenue', value: formatCents(analytics.grossRevenueCents) },
           { label: 'Net revenue', value: formatCents(analytics.netRevenueCents) },
           { label: 'Check-ins', value: `${analytics.checkIns} / ${analytics.totalAdmissions}` },
+          { label: 'Page visits', value: (analytics.pageVisits ?? 0).toLocaleString() },
         ].map((stat) => (
           <div key={stat.label} className="bg-zinc-900 border border-zinc-800 p-4">
             <p className="text-xs text-zinc-500 uppercase tracking-wider mb-1">{stat.label}</p>
@@ -1490,6 +1493,21 @@ function AnalyticsTab({ analytics }: { analytics: Analytics | null }) {
           ))}
         </tbody>
       </table>
+      <div className="mt-10">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-zinc-400">Tracking links</h3>
+        {analytics.visitsByLink?.length ? (
+          <ul className="divide-y divide-zinc-800 border border-zinc-800 bg-zinc-900">
+            {analytics.visitsByLink.map((link) => (
+              <li key={link.ref} className="flex justify-between gap-4 px-4 py-2.5 text-sm">
+                <span className="min-w-0 truncate text-white">{link.ref}</span>
+                <span className="shrink-0 text-zinc-300">{link.views.toLocaleString()} {link.views === 1 ? 'visit' : 'visits'}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-zinc-500">No visits from tagged links yet. Add ?ref=name to the end of the event link, like ?ref=instagram, and its visits show here.</p>
+        )}
+      </div>
       {analytics.sales && (
         <div className="mt-10">
           <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-zinc-400">Door vs online</h3>

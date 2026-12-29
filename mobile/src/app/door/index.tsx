@@ -39,7 +39,7 @@ export default function DoorEvents() {
       ListHeaderComponent={<View style={{ gap: 12 }}><TapToPaySetup /><Text style={s.muted}>Choose the event you are working.</Text></View>}
       ListEmptyComponent={<Text style={s.muted}>{error || (role === 'door_staff' ? 'No event assigned yet.' : 'No upcoming events.')}</Text>}
       renderItem={({ item }) => (
-        <Pressable style={s.card} onPress={() => router.push({ pathname: '/door/[eventId]', params: { eventId: item.id, slug: item.slug, name: item.name } })}>
+        <Pressable style={s.card} onPress={() => router.push({ pathname: role === 'admin' ? '/door/overview/[eventId]' : '/door/[eventId]', params: { eventId: item.id, slug: item.slug, name: item.name } })}>
           <Text style={s.name}>{item.name}</Text>
           <Text style={s.muted}>{formatDate(item.startsAt)}{item.city ? ` · ${item.city}` : ''}</Text>
         </Pressable>

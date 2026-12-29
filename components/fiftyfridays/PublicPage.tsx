@@ -1,7 +1,8 @@
 import Image from 'next/image'
+import { EventViewPing } from '@/components/event/EventViewPing'
 import { MetaViewContent } from '@/components/meta/MetaViewContent'
 import { FHG_ORIGIN, TICKETS } from '@/lib/fhg/brands'
-import { FF } from '@/lib/fiftyfridays/config'
+import { FF, FF_EVENT_PREFIX } from '@/lib/fiftyfridays/config'
 import type { PublicFriday, PublicNight } from '@/lib/fiftyfridays/public'
 import { metaBrandParams } from '@/lib/meta/brand-params'
 import { formatCents } from '@/lib/tickets/money'
@@ -32,6 +33,7 @@ export function FiftyFridaysPage({ fridays, night }: { fridays: PublicFriday[]; 
         </div>
       </nav>
       <header className="mx-auto max-w-6xl px-5 pb-12 pt-10 sm:pt-14">
+        {night ? <EventViewPing slug={FF_EVENT_PREFIX + night.date} /> : null}
         {night ? <MetaViewContent eventId={FF.id} eventName={FF.name} valueCents={night.sectionTotalCents} metaBrand={metaBrandParams({ hostName: FF.hostName, hostSlug: 'fifty-fridays', eventId: FF.id, eventName: FF.name, city: FF.venue.city, venue: FF.venue.name })} /> : null}
         <h1><Image src={FF.logo} alt="5IFTY FRIDAYS" width={1130} height={685} priority sizes="(min-width: 1024px) 720px, 92vw" className="h-auto w-full max-w-[720px]" /></h1>
         <p className="mt-8 max-w-xl font-body text-xl text-white">Every Friday at {FF.venue.name}, Houston.{night?.ladiesUntil && night.rsvp ? ` Ladies free until ${night.ladiesUntil} with RSVP.` : ''}</p>

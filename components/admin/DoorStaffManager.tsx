@@ -10,11 +10,11 @@ function eventLabel(e: EventInfo) {
   return `${e.name} · ${date}${e.venue?.city ? ` · ${e.venue.city}` : ''}`
 }
 
-export function DoorStaffManager() {
+export function DoorStaffManager({ initialEventId = '' }: { initialEventId?: string }) {
   const [rows, setRows] = useState<Row[]>([])
   const [events, setEvents] = useState<EventInfo[]>([])
   const [email, setEmail] = useState('')
-  const [eventId, setEventId] = useState('')
+  const [eventId, setEventId] = useState(initialEventId)
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
@@ -23,6 +23,7 @@ export function DoorStaffManager() {
     const data = await res.json()
     setRows(data.staff)
     setEvents(data.events)
+    setEventId((cur) => (data.events as EventInfo[]).some((e) => e.id === cur) ? cur : '')
   }, [])
   useEffect(() => { void load() }, [load])
 

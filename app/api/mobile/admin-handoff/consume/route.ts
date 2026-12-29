@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSession, sessionCookieOptions, signAdminJWT, ADMIN_JWT_COOKIE } from '@/lib/admin/auth'
 import { getPrisma } from '@/lib/tickets/db'
-import { consumeHandoffToken } from '@/lib/staff/handoff'
+import { consumeHandoffToken, safeAdminPath } from '@/lib/staff/handoff'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -15,7 +15,7 @@ function to(req: NextRequest, path: string) {
 
 /**
  * Spends the one-time token, sets the same two cookies the admin login sets, and sends the browser
- * to /admin. Any problem (used, expired, unknown, not an admin) falls back to the normal login page.
+ * to /admin (or the admin page asked for). Any problem (used, expired, unknown, not an admin) falls back to the normal login page.
  */
 export async function GET(req: NextRequest) {
   try {
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
     const user = await getPrisma().adminUser.findUnique({ where: { id: adminUserId } })
     if (!user || !user.isActive || user.role === 'door_staff') return to(req, '/admin/login')
     const [session, jwt] = await Promise.all([createSession(user.id), signAdminJWT(user.id, user.role)])
-    const res = to(req, '/admin')
+    const res = to(req, safeAdminPath(req.nextUrl.searchParams.get('next')))
     res.cookies.set(sessionCookieOptions(session))
     res.cookies.set({
       name: ADMIN_JWT_COOKIE,
