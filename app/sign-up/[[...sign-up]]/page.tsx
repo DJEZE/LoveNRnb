@@ -5,10 +5,10 @@ import { MarketingConsentNotice } from '@/components/legal/MarketingConsentNotic
 export default function SignUpPage() {
   return (
     <AppClerkProvider>
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-black px-4 py-10">
+      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-black px-4 py-10">
         <SignUp />
         <MarketingConsentNotice className="max-w-sm text-center" />
-      </div>
+      </main>
     </AppClerkProvider>
   )
 }

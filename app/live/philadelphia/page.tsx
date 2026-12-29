@@ -6,10 +6,13 @@ import { AnimatedSection } from '@/components/ui/AnimatedSection'
 import { CityDates } from '@/components/sections/CityDates'
 
 export const metadata: Metadata = {
-  title: 'LoveNRnB Live: Drake vs. Kanye West — Philadelphia, PA · Apr 15, 2027',
+  title: { absolute: 'LoveNRnB Live: Drake vs. Kanye West — Philadelphia, PA · Apr 15, 2027' },
   description:
     'Two iconic catalogs. One unforgettable night. Experience a DJ-led celebration of Drake and Kanye West, featuring their biggest hits, timeless classics and fan favorites. Thursday, April 15, 2027 at NOTO Philadelphia.',
   openGraph: {
+    type: 'website',
+    siteName: 'LoveNRnB',
+    url: './',
     title: 'LoveNRnB Live: Drake vs. Kanye West — Philadelphia, PA',
     description: 'Two iconic catalogs. One unforgettable night. April 15, 2027 · NOTO Philadelphia.',
     images: [{ url: '/images/hero-concert.jpg', width: 2000, height: 1333, alt: 'LoveNRnB Live — Philadelphia 2027' }],

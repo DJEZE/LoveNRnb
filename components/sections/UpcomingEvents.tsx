@@ -1,6 +1,8 @@
+import Image from 'next/image'
 import Link from 'next/link'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
 import { isUpcoming } from '@/lib/calendar'
+import { canOptimizeImage, webImageSrc } from '@/lib/tickets/event-images'
 import { listPublicEvents, type PublicEvent } from '@/lib/tickets/catalog'
 
 function dayKey(event: PublicEvent): string {
@@ -25,6 +27,7 @@ export async function UpcomingEvents({
   excludeDays = [],
   heading = 'Upcoming Shows',
   limit = 6,
+  eagerFirst = false,
 }: {
   /** Only events whose venue is in this city (case-insensitive). Omit for every city. */
   city?: string
@@ -32,6 +35,8 @@ export async function UpcomingEvents({
   excludeDays?: string[]
   heading?: string
   limit?: number
+  /** Load the first photo right away. For pages where this list is near the top. */
+  eagerFirst?: boolean
 } = {}) {
   let events: PublicEvent[] = []
   try {
@@ -62,8 +67,11 @@ export async function UpcomingEvents({
           </h2>
         </AnimatedSection>
         <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {upcoming.map((event) => {
+          {upcoming.map((event, index) => {
             const info = when(event)
+            const photo = event.heroImageUrl ? webImageSrc(event.heroImageUrl) : null
+            const eager = eagerFirst && index === 0
+            const photoClass = 'object-cover opacity-50 transition-opacity duration-300 group-hover:opacity-70'
             return (
               <li key={event.id}>
                 <Link
@@ -71,15 +79,12 @@ export async function UpcomingEvents({
                   className="group relative flex h-full min-h-[22rem] flex-col justify-end overflow-hidden border border-gold/40 bg-[#0a0a0a] p-6"
                   style={{ background: 'radial-gradient(ellipse 100% 70% at 50% 30%, rgba(204,0,0,0.18) 0%, rgba(140,0,0,0.06) 55%, transparent 80%), #0a0a0a' }}
                 >
-                  {event.heroImageUrl ? (
+                  {!photo ? null : canOptimizeImage(photo) ? (
+                    <Image src={photo} alt="" fill sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" priority={eager} className={photoClass} />
+                  ) : (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={event.heroImageUrl}
-                      alt=""
-                      loading="lazy"
-                      className="absolute inset-0 h-full w-full object-cover opacity-50 transition-opacity duration-300 group-hover:opacity-70"
-                    />
-                  ) : null}
+                    <img src={photo} alt="" loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : 'auto'} className={`absolute inset-0 h-full w-full ${photoClass}`} />
+                  )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-transparent" />
                   <div className="relative z-10">
                     <p className="font-body text-2xs text-gold uppercase tracking-[0.25em] mb-2">{info.date} · {info.time}</p>

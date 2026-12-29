@@ -18,3 +18,24 @@ export function eventHeroImages(
   }
   return coverUrl === null ? rest : [coverUrl, ...rest]
 }
+
+/** Our own site's photos saved with a full address become a plain path, so the website can resize them. */
+export function webImageSrc(src: string): string {
+  return src.replace(/^https:\/\/(www\.)?lovenrnb\.com(?=\/images\/)/, '')
+}
+
+/** True when next/image may resize this photo. Any other host has to load as it is. */
+export function canOptimizeImage(src: string): boolean {
+  if (src.startsWith('/')) return true
+  try {
+    const url = new URL(src)
+    return url.protocol === 'https:' && (
+      url.hostname.endsWith('.public.blob.vercel-storage.com') ||
+      url.hostname === 'files.stripe.com' ||
+      url.hostname.endsWith('.stripe.com') ||
+      url.hostname === 'stripe-camo.global.ssl.fastly.net'
+    )
+  } catch {
+    return false
+  }
+}

@@ -5,10 +5,13 @@ import { Footer } from '@/components/Footer'
 import { AnimatedSection } from '@/components/ui/AnimatedSection'
 
 export const metadata: Metadata = {
-  title: 'LoveNRnB Live at SXSW 2027 — Austin, TX · March 2027',
+  title: { absolute: 'LoveNRnB Live at SXSW 2027 — Austin, TX · March 2027' },
   description:
     'LoveNRnB is officially presenting a music showcase at SXSW 2027, bringing rising R&B talent and unforgettable performances to Austin, Texas. Sign up for exclusive early access.',
   openGraph: {
+    type: 'website',
+    siteName: 'LoveNRnB',
+    url: './',
     title: 'LoveNRnB Live at SXSW 2027 — Austin, TX',
     description: 'LoveNRnB presents an official SXSW 2027 Music Showcase. Rising R&B talent. Austin, Texas · March 2027.',
     images: [{ url: '/images/hero-concert.jpg', width: 2000, height: 1333, alt: 'LoveNRnB Live at SXSW 2027' }],

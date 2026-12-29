@@ -3,7 +3,7 @@ import { Navigation } from '@/components/Navigation'
 import { Footer } from '@/components/Footer'
 
 export const metadata: Metadata = {
-  title: 'Terms & Conditions — LoveNRnB',
+  title: 'Terms & Conditions',
   robots: { index: false, follow: false },
 }
 

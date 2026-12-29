@@ -17,8 +17,11 @@ import { entryLabelsForTickets, withEntryLabel } from '@/lib/tickets/type-scan-w
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Your ticket — LoveNRnB',
+  title: 'Your ticket',
   robots: { index: false, follow: false },
+  // The address holds the ticket's secret, so it is never repeated in the page's tags.
+  alternates: null,
+  openGraph: null,
 }
 
 export default async function PassPage({ params }: { params: Promise<{ token: string }> }) {

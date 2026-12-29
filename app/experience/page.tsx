@@ -12,7 +12,7 @@ export default function ExperiencePage() {
     <>
       <Navigation />
       <main className="bg-black min-h-screen pt-20">
-        <EmailCapture />
+        <EmailCapture heading="h1" />
       </main>
       <Footer />
     </>

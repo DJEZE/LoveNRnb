@@ -8,7 +8,7 @@ import { calendarMonths } from '@/lib/calendar'
 import { listPublicEvents, type PublicEvent } from '@/lib/tickets/catalog'
 
 export const metadata: Metadata = {
-  title: 'Events — LoveNRnB',
+  title: 'Events',
   description:
     'Upcoming and past LoveNRnB events — LoveNRnB Fest, LoveNRnB Live tour, SXSW 2027 Official Showcase, and more R&B experiences across the country.',
 }
@@ -53,7 +53,7 @@ export default async function EventsPage() {
         </section>
 
         {/* ── Every published event, straight from admin ── */}
-        <UpcomingEvents limit={60} />
+        <UpcomingEvents limit={60} eagerFirst />
 
         {/* ── Announced dates with no ticket page yet ── */}
         {announced.length ? (

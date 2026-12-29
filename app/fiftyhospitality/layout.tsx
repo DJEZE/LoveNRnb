@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { brandAlternates } from '@/lib/brands/domains'
 import { FhgBase } from '@/components/fhg/base'
 import { FhgErrors } from '@/components/fhg/Errors'
 import { FhgFooter } from '@/components/fhg/Footer'
@@ -12,6 +13,7 @@ import { archivo } from '../fonts/fifty'
 import './fifty.css'
 
 export const metadata: Metadata = {
+  alternates: brandAlternates('/fiftyhospitality'),
   metadataBase: new URL(new URL(fhgOrigin()).origin),
   title: { default: FHG_NAME, template: `%s | ${FHG_NAME}` },
   description: DEFAULT_SETTINGS.seo.description,

@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import Image from 'next/image'
+import { canOptimizeImage, webImageSrc } from '@/lib/tickets/event-images'
 
 export function ImageCarousel({
   images,
@@ -37,20 +38,10 @@ export function ImageCarousel({
     return () => observer.disconnect()
   }, [images.length])
 
-  function optimized(src: string) {
-    if (src.startsWith('/')) return true
-    try {
-      const url = new URL(src)
-      if (url.protocol !== 'https:') return false
-      return (
-        url.hostname.endsWith('.public.blob.vercel-storage.com') ||
-        url.hostname === 'files.stripe.com' ||
-        url.hostname.endsWith('.stripe.com') ||
-        url.hostname === 'stripe-camo.global.ssl.fastly.net'
-      )
-    } catch {
-      return false
-    }
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (images.length < 2 || (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft')) return
+    event.preventDefault()
+    scrollToIndex(current + (event.key === 'ArrowRight' ? 1 : -1))
   }
 
   function scrollToIndex(index: number) {
@@ -69,22 +60,25 @@ export function ImageCarousel({
     <div className="relative">
       <div
         ref={ref}
-        className="flex overflow-x-auto snap-x snap-mandatory scrollbar-none"
+        className="flex overflow-x-auto snap-x snap-mandatory scrollbar-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
         style={{ scrollbarWidth: 'none' }}
         aria-roledescription="carousel"
-        aria-label={gallery ? 'Event photos' : undefined}
+        role="group"
+        aria-label={gallery || !alt ? 'Event photos' : `${alt} photos`}
+        tabIndex={images.length > 1 ? 0 : undefined}
+        onKeyDown={onKeyDown}
       >
         {images.map((url, idx) => (
           <div
             key={`${idx}-${url}`}
             data-idx={idx}
             className={`relative shrink-0 w-full snap-center ${gallery ? 'h-64 sm:h-80' : ''} ${poster ? 'aspect-[4/5]' : ''}`}
-            style={gallery || poster ? undefined : { height: '62vmax', maxHeight: '72vh', minHeight: '300px' }}
+            style={gallery || poster ? undefined : { height: 'min(62vmax, 100svh - 27rem)', minHeight: '240px' }}
           >
             <CarouselImage
-              src={url}
+              src={webImageSrc(url)}
               alt={alt ? `${alt} ${idx + 1} of ${images.length}` : ''}
-              optimized={optimized(url)}
+              optimized={canOptimizeImage(webImageSrc(url))}
               priority={idx === 0 && frame === 'hero'}
               sizes={
                 gallery

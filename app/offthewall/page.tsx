@@ -9,7 +9,7 @@ export const revalidate = 60
 export const metadata: Metadata = {
   title: { absolute: 'OffTheWall — Bring Your Swag. Leave Your Ego.' },
   description: 'OffTheWall is bringing the party back. Hip-Hop, R&B, Bounce, Afrobeats, Dancehall, House and everything in between. Come as you are, bring your energy and get OffTheWall. 21+.',
-  openGraph: {
+  openGraph: { type: 'website',
     title: 'OffTheWall — Bring Your Swag. Leave Your Ego.',
     description: 'Real music. Real people. Real parties. Hip-Hop • R&B • Bounce • Afrobeats • Dancehall • House. 21+.',
     images: [{ url: '/images/offthewall-logo.png', width: 1200, height: 630 }],

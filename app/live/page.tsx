@@ -11,7 +11,7 @@ import { loadLiveMarkets } from '@/lib/live-markets'
 export const revalidate = 60
 
 export const metadata: Metadata = {
-  title: 'LoveNRnB Live — Touring Concert Experience',
+  title: { absolute: 'LoveNRnB Live — Touring Concert Experience' },
   description: 'LoveNRnB Live is a traveling R&B concert and party experience coming to cities across the country. Plus, an official SXSW 2027 Music Showcase.',
 }
 

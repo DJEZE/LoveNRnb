@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { headers } from 'next/headers'
-import { brandOrigin, brandDomains, siteForHost } from '@/lib/brands/domains'
+import { MAIN_ORIGIN, brandOrigin, brandDomains, siteForHost } from '@/lib/brands/domains'
 
 export default async function robots(): Promise<MetadataRoute.Robots> {
   const domains = brandDomains()
@@ -14,6 +14,6 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
       allow: '/',
       disallow: ['/api/', '/admin/', '/admin/login', '/sign-in', '/sign-up', '/buy/', '/buy/success', '/shop/success', '/pass/'],
     },
-    sitemap: 'https://lovenrnb.com/sitemap.xml',
+    sitemap: `${MAIN_ORIGIN}/sitemap.xml`,
   }
 }

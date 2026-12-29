@@ -72,9 +72,9 @@ export default async function CloseQuarterzHome() {
       >
         <p className="font-body text-2xs uppercase tracking-[0.4em] text-cq mb-8">Houston, TX</p>
 
-        <div className="mb-10">
+        <h1 className="mb-10">
           <Image src="/images/cq-logo.png" alt="Close Quarterz" width={480} height={160} className="h-28 md:h-44 w-auto object-contain" />
-        </div>
+        </h1>
 
         <p className="font-body text-lg md:text-xl text-white/70 mb-4 max-w-lg leading-relaxed italic">
           Up close. Unfiltered. Unforgettable.

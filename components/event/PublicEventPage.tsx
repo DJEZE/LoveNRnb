@@ -34,10 +34,14 @@ export function eventPageMetadata(view: EventView | null): Metadata {
   const { event, draftPreview } = view
   const description = eventTagline(event.description)
   return {
-    title: event.name,
+    // The site name is added to titles by default. Skip it when the event already says it.
+    title: /lovenrnb/i.test(event.name) ? { absolute: event.name } : event.name,
     description,
     robots: draftPreview || event.isSample ? { index: false, follow: false } : undefined,
     openGraph: draftPreview ? undefined : {
+      type: 'website',
+      siteName: 'LoveNRnB',
+      url: './',
       title: event.name,
       description,
       images: event.heroImageUrl ? [event.heroImageUrl] : undefined,
@@ -121,9 +125,10 @@ export function PublicEventPage({
               </div>
             ) : null}
 
-            <h2 className="mt-5 font-display text-4xl font-black leading-[0.95] tracking-tight lg:hidden" aria-hidden="true">
+            {/* The page's one H1. Wide screens show the name beside the photo, so there it is only read aloud. */}
+            <h1 className="mt-5 font-display text-4xl font-black leading-[0.95] tracking-tight lg:sr-only">
               {event.name}
-            </h2>
+            </h1>
             {event.doorsAt !== event.startsAt ? (
               <p className="mt-4 font-body text-xs text-white/45">Doors {event.doorsLabel}</p>
             ) : null}
@@ -197,7 +202,7 @@ export function PublicEventPage({
                   <p className="font-display text-4xl font-black uppercase leading-none">LoveNRnB</p>
                 </div>
               )}
-              <h1 className="mt-4 font-display text-3xl font-black leading-[0.95] tracking-tight">{event.name}</h1>
+              <p aria-hidden="true" className="mt-4 font-display text-3xl font-black leading-[0.95] tracking-tight">{event.name}</p>
               <p className="mt-3 font-body text-sm text-white/70">{when}</p>
             </div>
           </aside>

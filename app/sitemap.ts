@@ -1,9 +1,11 @@
 import type { MetadataRoute } from 'next'
 import { headers } from 'next/headers'
+import { isUpcoming } from '@/lib/calendar'
+import { listPublicEvents } from '@/lib/tickets/catalog'
 import { fhgSitemapPaths } from '@/lib/fhg/seo'
-import { FHG_MOVED, brandOrigin, BRAND_SITES, brandDomains, siteForHost, SITE_PAGES } from '@/lib/brands/domains'
+import { FHG_MOVED, MAIN_ORIGIN, brandOrigin, BRAND_SITES, brandDomains, siteForHost, SITE_PAGES } from '@/lib/brands/domains'
 
-const BASE = 'https://lovenrnb.com'
+const BASE = MAIN_ORIGIN
 
 /** Each domain lists only its own pages. Brand pages move to their brand domain once it is set up. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -15,7 +17,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return [...SITE_PAGES[site].filter((page) => site !== '/fiftyhospitality' || !FHG_MOVED[`/${page}`]).map((page) => ({ url: page ? `${origin}/${page}` : origin, lastModified: new Date(), changeFrequency: 'weekly' as const, priority: page ? 0.7 : 1 })), ...extra]
   }
   const moved = BRAND_SITES.filter((s) => brandOrigin(s, domains))
-  return lovenrnbPages().filter((entry) => !moved.some((s) => new URL(entry.url).pathname.startsWith(s)))
+  return [...lovenrnbPages(), ...await eventPages()].filter((entry) => !moved.some((s) => new URL(entry.url).pathname.startsWith(s)))
+}
+
+/** Every upcoming event on sale, so a new one is listed as soon as it is published. */
+async function eventPages(): Promise<MetadataRoute.Sitemap> {
+  const now = new Date()
+  const events = await listPublicEvents().catch(() => [])
+  return events
+    .filter((event) => !event.isSample && isUpcoming(event, now))
+    .map((event) => ({ url: `${BASE}/e/${event.slug}`, lastModified: now, changeFrequency: 'daily' as const, priority: 0.9 }))
 }
 
 function lovenrnbPages(): MetadataRoute.Sitemap {
@@ -24,7 +35,6 @@ function lovenrnbPages(): MetadataRoute.Sitemap {
     { url: `${BASE}/events`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.9 },
     { url: `${BASE}/calendar`, lastModified: new Date(), changeFrequency: 'daily', priority: 0.8 },
     { url: `${BASE}/valentines`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.9 },
-    { url: `${BASE}/e/lovenrnb-the-valentine-s-experience`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.9 },
     { url: `${BASE}/live`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.9 },
     { url: `${BASE}/live/new-orleans`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.9 },
     { url: `${BASE}/live/austin`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.9 },

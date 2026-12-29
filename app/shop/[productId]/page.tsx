@@ -18,12 +18,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   let product = null
   try { product = await getShopProduct(productId) } catch {}
   if (!product) product = getStaticProduct(productId)
-  if (!product) return { title: 'Product Not Found — LoveNRnB Shop' }
+  if (!product) return { title: 'Product Not Found — Shop' }
 
   return {
-    title: `${product.name} — LoveNRnB Shop`,
+    title: `${product.name} — Shop`,
     description: product.description || `Shop ${product.name} from LoveNRnB.`,
     openGraph: {
+      type: 'website',
+      siteName: 'LoveNRnB',
+      url: './',
       images: product.images[0] ? [{ url: product.images[0] }] : [],
     },
   }

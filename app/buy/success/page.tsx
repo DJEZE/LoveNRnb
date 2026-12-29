@@ -18,7 +18,7 @@ import { currentReturnViewer } from '@/lib/tickets/return-viewer'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Order confirmed — LoveNRnB',
+  title: 'Order confirmed',
   robots: { index: false, follow: false },
 }
 
