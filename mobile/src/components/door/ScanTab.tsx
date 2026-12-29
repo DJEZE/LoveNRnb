@@ -27,7 +27,8 @@ const REASONS: Record<string, string> = {
   scan_closed: 'Scanning is closed',
 }
 
-export function ScanTab({ eventId, active, checkedIn = [], onOpenSell }: { eventId: string; active: boolean; checkedIn?: string[]; onOpenSell: () => void }) {
+/** Without onOpenSell this is the door staff scanner: no selling, and no ticket counts. */
+export function ScanTab({ eventId, active, checkedIn = [], onOpenSell }: { eventId: string; active: boolean; checkedIn?: string[]; onOpenSell?: () => void }) {
   const getToken = useTokenGetter()
   const [permission, requestPermission] = useCameraPermissions()
   const [shown, setShown] = useState<Shown | null>(null)
@@ -211,14 +212,16 @@ export function ScanTab({ eventId, active, checkedIn = [], onOpenSell }: { event
             <Pressable style={[s.square, torch && s.squareOn, paused && { opacity: 0.4 }]} disabled={paused} onPress={() => setTorch(!torch)} accessibilityRole="button" accessibilityLabel="Flashlight" accessibilityState={{ selected: torch, disabled: paused }}>
               <Ionicons name={torch ? 'flashlight' : 'flashlight-outline'} size={20} color={torch ? colors.bg : colors.text} />
             </Pressable>
-            <Pressable style={s.square} onPress={onOpenSell} accessibilityRole="button" accessibilityLabel="Sell tickets">
-              <Text style={s.dollar}>$</Text>
-            </Pressable>
+            {onOpenSell ? (
+              <Pressable style={s.square} onPress={onOpenSell} accessibilityRole="button" accessibilityLabel="Sell tickets">
+                <Text style={s.dollar}>$</Text>
+              </Pressable>
+            ) : null}
           </View>
         </View>
         <View style={s.sheet}>
           <View style={s.grabber} />
-          {progress ? (
+          {progress && !onOpenSell ? <Text style={s.countText}>{paused ? 'Scanner paused' : 'Ready to scan'}</Text> : progress ? (
             <>
               <View style={s.track}><View style={[s.fill, { width: `${progress.percent}%` }]} /></View>
               <View style={s.counts}>

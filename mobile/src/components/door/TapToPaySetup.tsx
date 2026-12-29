@@ -29,7 +29,7 @@ export function TapToPayProgress() {
 export function TapToPaySetup() {
   const role = useStaffRole()
   const tap = useTapToPay()
-  if (!TAP_TO_PAY_ENABLED || role === 'fan') return null
+  if (!TAP_TO_PAY_ENABLED || role !== 'admin') return null
   const ready = tap.status === 'ready'
   const working = tap.status === 'initializing' || tap.status === 'installing'
   return (

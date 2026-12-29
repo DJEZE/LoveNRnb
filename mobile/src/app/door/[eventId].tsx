@@ -10,18 +10,26 @@ import { useTapToPay } from '@/lib/tap-to-pay'
 import { useStaffRole } from '@/lib/staff'
 import { colors, radius } from '@/lib/theme'
 
-// Step 2 of Door mode: Scan, Orders and Sell tabs for the chosen event.
+// Step 2 of Door mode. Admins get Scan, Orders and Sell tabs. Door staff get the scanner and nothing else.
 export default function DoorEvent() {
   const { eventId, slug, name, tab: startTab } = useLocalSearchParams<{ eventId: string; slug: string; name: string; tab?: string }>()
   const role = useStaffRole()
   const { connect } = useTapToPay()
   // Opened from Orders on the Event Overview: just the orders, with no scanner or selling.
   const ordersOnly = startTab === 'orders'
-  useEffect(() => { if (role !== 'fan' && !ordersOnly) void connect() }, [role, connect, ordersOnly])
+  useEffect(() => { if (role === 'admin' && !ordersOnly) void connect() }, [role, connect, ordersOnly])
   const [tab, setTab] = useState<'scan' | 'orders' | 'sell'>('scan')
   // Tickets checked in by name, so the scanner on this phone knows they are used even with no signal.
   const [checkedIn, setCheckedIn] = useState<string[]>([])
   if (role === 'fan') return <View style={s.center}><Text style={s.muted}>Door mode is for LoveNRnB staff.</Text></View>
+  if (role !== 'admin') {
+    return (
+      <SafeAreaView style={s.root} edges={['bottom']}>
+        <Text style={[s.event, { paddingBottom: 14 }]} numberOfLines={1}>{name}</Text>
+        <ScanTab eventId={eventId} active />
+      </SafeAreaView>
+    )
+  }
   if (ordersOnly) {
     return (
       <SafeAreaView style={s.root} edges={['bottom']}>

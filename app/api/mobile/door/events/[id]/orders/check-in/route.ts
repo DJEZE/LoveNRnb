@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic'
 
 /** Checks a guest in by name: one ticket ({ ticketId }) or everything left on an order ({ orderId }). */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const guard = await requireStaff(['admin', 'door_staff'])
+  const guard = await requireStaff(['admin'])
   if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status })
   const { id } = await ctx.params
   const denied = eventDenied(guard.staff, id)

@@ -5,9 +5,9 @@ import { eventDenied, requireStaff } from '@/lib/staff/role'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-/** Orders tab in Door mode: every paid order for the event, with each ticket's scan status. */
+/** Admins only. Orders tab in Door mode: every paid order for the event, with each ticket's scan status. */
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const guard = await requireStaff(['admin', 'door_staff'])
+  const guard = await requireStaff(['admin'])
   if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status })
   const { id } = await ctx.params
   const denied = eventDenied(guard.staff, id)

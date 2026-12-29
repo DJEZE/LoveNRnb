@@ -46,6 +46,8 @@ serial('door endpoints: door staff only reach their one event, unassigned staff 
   const scan = await import('../../app/api/mobile/door/scan/route')
   const sync = await import('../../app/api/mobile/door/sync/route')
   const pay = await import('../../app/api/terminal/payment-intent/route')
+  const token = await import('../../app/api/terminal/connection-token/route')
+  const receipt = await import('../../app/api/terminal/receipt/route')
 
   const mine = await createTier({ slug: 'mine' })
   const other = await createTier({ slug: 'other' })
@@ -63,6 +65,7 @@ serial('door endpoints: door staff only reach their one event, unassigned staff 
     custom: (await pay.POST(post({ eventId, custom: { amountCents: 1 }, idempotencyKey: 'sale-key-123' }))).status !== 403,
   })
   const open = { tickets: 200, sync: 200, pay: true, custom: true }
+  const scanOnly = { tickets: 200, sync: 200, pay: false, custom: false }
   const shut = { tickets: 403, sync: 403, pay: false, custom: false }
 
   signedInAs = null
@@ -75,7 +78,9 @@ serial('door endpoints: door staff only reach their one event, unassigned staff 
 
   signedInAs = staff.email
   assert.deepEqual(await listed(), [mine.event.id])
-  assert.deepEqual(await isOpen(mine.event.id), open)
+  assert.deepEqual(await isOpen(mine.event.id), scanOnly, 'door staff can scan, never sell')
+  assert.equal((await token.POST()).status, 403)
+  assert.equal((await receipt.POST(post({}))).status, 403)
   assert.deepEqual(await isOpen(other.event.id), shut)
   assert.equal((await scan.POST(post({ eventId: other.event.id, token: otherT.token }))).status, 403)
   const wrong = await scan.POST(post({ eventId: mine.event.id, token: otherT.token }))

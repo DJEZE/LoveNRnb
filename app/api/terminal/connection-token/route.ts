@@ -5,9 +5,9 @@ import { requireStaff } from '@/lib/staff/role'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-/** Staff only. Gives the Stripe Terminal SDK a short-lived token, plus the Terminal location to use. */
+/** Admins only; door staff can only scan. Gives the Stripe Terminal SDK a short-lived token, plus the Terminal location to use. */
 export async function POST() {
-  const guard = await requireStaff(['admin', 'door_staff'])
+  const guard = await requireStaff(['admin'])
   if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status })
   try {
     return NextResponse.json(await terminalConnectionToken(), { headers: { 'Cache-Control': 'no-store' } })
