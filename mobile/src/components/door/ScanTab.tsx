@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons'
 import { CameraView, useCameraPermissions } from 'expo-camera'
 import * as Crypto from 'expo-crypto'
 import * as Haptics from 'expo-haptics'
@@ -5,8 +6,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native'
 import { api, type DoorTicket } from '@/lib/api'
 import { useTokenGetter } from '@/lib/auth'
-import { loadCache, loadQueue, offlineDecision, saveCache, saveQueue, type QueuedScan } from '@/lib/door-cache'
+import { loadCache, loadQueue, offlineDecision, saveCache, saveQueue, scanProgress, type QueuedScan } from '@/lib/door-cache'
 import { colors, radius } from '@/lib/theme'
+
+const FRAME = { good: '#22c55e', used: '#f59e0b', bad: '#ef4444' }
 
 type Shown = { tone: 'good' | 'used' | 'bad'; title: string; detail?: string }
 
@@ -24,12 +27,14 @@ const REASONS: Record<string, string> = {
   scan_closed: 'Scanning is closed',
 }
 
-export function ScanTab({ eventId, active, checkedIn = [] }: { eventId: string; active: boolean; checkedIn?: string[] }) {
+export function ScanTab({ eventId, active, checkedIn = [], onOpenSell }: { eventId: string; active: boolean; checkedIn?: string[]; onOpenSell: () => void }) {
   const getToken = useTokenGetter()
   const [permission, requestPermission] = useCameraPermissions()
   const [shown, setShown] = useState<Shown | null>(null)
   const [pending, setPending] = useState(0)
-  const [cacheCount, setCacheCount] = useState<number | null>(null)
+  const [progress, setProgress] = useState<ReturnType<typeof scanProgress> | null>(null)
+  const [paused, setPaused] = useState(false)
+  const [torch, setTorch] = useState(false)
   const [offline, setOffline] = useState(false)
   const tickets = useRef<DoorTicket[]>([])
   const byHash = useRef(new Map<string, DoorTicket>())
@@ -41,7 +46,7 @@ export function ScanTab({ eventId, active, checkedIn = [] }: { eventId: string; 
   const index = (list: DoorTicket[]) => {
     tickets.current = list
     byHash.current = new Map(list.map((t) => [t.hash, t]))
-    setCacheCount(list.length)
+    setProgress(scanProgress(list))
   }
 
   // Send queued offline check-ins. Anything the server answers for is removed from the queue.
@@ -92,6 +97,7 @@ export function ScanTab({ eventId, active, checkedIn = [] }: { eventId: string; 
     if (checkedIn.length === 0 || tickets.current.length === 0) return
     const ids = new Set(checkedIn)
     for (const t of tickets.current) if (ids.has(t.id)) t.checkedIn = true
+    setProgress(scanProgress(tickets.current))
     void saveCache(eventId, tickets.current)
   }, [checkedIn, eventId])
 
@@ -122,6 +128,7 @@ export function ScanTab({ eventId, active, checkedIn = [] }: { eventId: string; 
           const hash = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, data)
           const t = byHash.current.get(hash)
           if (t) t.checkedIn = true
+          setProgress(scanProgress(tickets.current))
           show({ tone: 'good', title: 'VALID', detail: `${res.ticket.name}\n${res.ticket.tier}` })
           void flush()
         } else {
@@ -152,6 +159,7 @@ export function ScanTab({ eventId, active, checkedIn = [] }: { eventId: string; 
           show({ tone: 'used', title: 'ALREADY USED', detail: `${d.ticket.name}\n${d.ticket.tier}` })
         } else {
           d.ticket.checkedIn = true
+          setProgress(scanProgress(tickets.current))
           queue.current = [...queue.current, { ticketId: d.ticket.id, scannedAt: new Date().toISOString() }]
           await saveQueue(eventId, queue.current)
           await saveCache(eventId, tickets.current)
@@ -177,27 +185,75 @@ export function ScanTab({ eventId, active, checkedIn = [] }: { eventId: string; 
   }
   return (
     <View style={{ flex: 1 }}>
-      {active ? (
+      {active && !paused ? (
         <CameraView
-          style={{ flex: 1 }}
+          style={StyleSheet.absoluteFill}
           facing="back"
+          enableTorch={torch}
           barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
           onBarcodeScanned={({ data }) => { void handle(data) }}
         />
       ) : null}
-      <View style={s.status}>
-        <Text style={s.statusText}>
-          {cacheCount === null ? 'Loading tickets…' : `${cacheCount} tickets saved on this phone`}
-          {pending > 0 ? ` · ${pending} waiting to sync` : ''}
-          {offline ? ' · offline' : ''}
-        </Text>
+      <View style={{ flex: 1 }} pointerEvents="box-none">
+        {paused ? (
+          <Pressable style={s.center} onPress={() => setPaused(false)} accessibilityRole="button">
+            <Ionicons name="play-circle" size={64} color={colors.text} />
+            <Text style={s.pausedText}>Scanner paused</Text>
+            <Text style={s.muted}>Tap to resume</Text>
+          </Pressable>
+        ) : <View style={s.finder} pointerEvents="none"><View style={s.frame}><Brackets color="#fff" /></View></View>}
+        <View style={s.controls} pointerEvents="box-none">
+          <Pressable style={s.pill} onPress={() => { setTorch(false); setPaused(!paused) }} accessibilityRole="button">
+            <Ionicons name={paused ? 'play' : 'pause'} size={16} color={colors.text} />
+            <Text style={s.pillText}>{paused ? 'Resume scanner' : 'Battery saver'}</Text>
+          </Pressable>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Pressable style={[s.square, torch && s.squareOn, paused && { opacity: 0.4 }]} disabled={paused} onPress={() => setTorch(!torch)} accessibilityRole="button" accessibilityLabel="Flashlight" accessibilityState={{ selected: torch, disabled: paused }}>
+              <Ionicons name={torch ? 'flashlight' : 'flashlight-outline'} size={20} color={torch ? colors.bg : colors.text} />
+            </Pressable>
+            <Pressable style={s.square} onPress={onOpenSell} accessibilityRole="button" accessibilityLabel="Sell tickets">
+              <Text style={s.dollar}>$</Text>
+            </Pressable>
+          </View>
+        </View>
+        <View style={s.sheet}>
+          <View style={s.grabber} />
+          {progress ? (
+            <>
+              <View style={s.track}><View style={[s.fill, { width: `${progress.percent}%` }]} /></View>
+              <View style={s.counts}>
+                <Text style={s.countText}>{`${progress.scannedCount} ${progress.scannedCount === 1 ? 'ticket' : 'tickets'} scanned`}</Text>
+                <Text style={s.muted}>{`of ${progress.totalCount} (${progress.leftCount} left)`}</Text>
+              </View>
+            </>
+          ) : <Text style={s.muted}>Loading tickets…</Text>}
+          {offline || pending > 0 ? (
+            <Text style={s.sync}>{[offline ? 'Offline' : null, pending > 0 ? `${pending} waiting to sync` : null].filter(Boolean).join(' · ')}</Text>
+          ) : null}
+        </View>
       </View>
       {shown ? (
         <Pressable style={[s.overlay, { backgroundColor: tone }]} onPress={() => setShown(null)}>
-          <Text style={s.big}>{shown.title}</Text>
-          {shown.detail ? <Text style={s.detail}>{shown.detail}</Text> : null}
+          <View style={s.result}>
+            <Brackets color={FRAME[shown.tone]} />
+            <Text style={s.big}>{shown.title}</Text>
+            {shown.detail ? <Text style={s.detail}>{shown.detail}</Text> : null}
+          </View>
         </Pressable>
       ) : null}
+    </View>
+  )
+}
+
+/** Four L-shaped corners just outside whatever they are placed in. */
+function Brackets({ color }: { color: string }) {
+  const edge = { borderColor: color }
+  return (
+    <View style={s.brackets} pointerEvents="none">
+      <View style={[s.corner, edge, { top: 0, left: 0, borderTopWidth: 5, borderLeftWidth: 5, borderTopLeftRadius: 18 }]} />
+      <View style={[s.corner, edge, { top: 0, right: 0, borderTopWidth: 5, borderRightWidth: 5, borderTopRightRadius: 18 }]} />
+      <View style={[s.corner, edge, { bottom: 0, left: 0, borderBottomWidth: 5, borderLeftWidth: 5, borderBottomLeftRadius: 18 }]} />
+      <View style={[s.corner, edge, { bottom: 0, right: 0, borderBottomWidth: 5, borderRightWidth: 5, borderBottomRightRadius: 18 }]} />
     </View>
   )
 }
@@ -207,8 +263,26 @@ const s = StyleSheet.create({
   msg: { color: colors.text, textAlign: 'center' },
   btn: { backgroundColor: colors.red, borderRadius: radius.button, paddingVertical: 14, paddingHorizontal: 24 },
   btnText: { color: colors.text, fontWeight: '800', fontSize: 16 },
-  status: { position: 'absolute', left: 12, right: 12, bottom: 12, backgroundColor: 'rgba(0,0,0,0.7)', borderRadius: radius.button, padding: 10 },
-  statusText: { color: colors.text, fontSize: 12, textAlign: 'center' },
+  finder: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  frame: { width: 212, height: 212 },
+  result: { minWidth: 212, minHeight: 212, alignItems: 'center', justifyContent: 'center', gap: 12 },
+  brackets: { position: 'absolute', top: -14, left: -14, right: -14, bottom: -14 },
+  corner: { position: 'absolute', width: 44, height: 44 },
+  pausedText: { color: colors.text, fontSize: 18, fontWeight: '800' },
+  muted: { color: colors.muted, fontSize: 13 },
+  controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingBottom: 12 },
+  pill: { height: 46, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, borderRadius: radius.pill, backgroundColor: 'rgba(28,28,28,0.9)' },
+  pillText: { color: colors.text, fontSize: 14, fontWeight: '700' },
+  square: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: radius.button, backgroundColor: 'rgba(28,28,28,0.9)' },
+  squareOn: { backgroundColor: colors.text },
+  dollar: { color: colors.text, fontSize: 20, fontWeight: '800' },
+  sheet: { marginHorizontal: 12, marginBottom: 12, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 16, borderRadius: radius.card, backgroundColor: colors.card },
+  grabber: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: '#4a4a4a', marginBottom: 14 },
+  track: { height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: '#3a3a3a' },
+  fill: { height: 8, borderRadius: 4, backgroundColor: '#fff' },
+  counts: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 10 },
+  countText: { color: colors.text, fontSize: 14, fontWeight: '700' },
+  sync: { color: colors.gold, fontSize: 12, marginTop: 8 },
   overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
   big: { color: '#fff', fontSize: 44, fontWeight: '900', textAlign: 'center' },
   detail: { color: '#fff', fontSize: 20, fontWeight: '700', textAlign: 'center' },

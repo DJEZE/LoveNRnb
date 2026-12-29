@@ -31,7 +31,7 @@ export default function DoorEvent() {
       </View>
       <View style={{ flex: 1 }}>
         {/* Scan stays mounted so the camera, cache and offline queue keep running while selling. */}
-        <View style={[{ flex: 1 }, tab !== 'scan' && { display: 'none' }]}><ScanTab eventId={eventId} active={tab === 'scan'} checkedIn={checkedIn} /></View>
+        <View style={[{ flex: 1 }, tab !== 'scan' && { display: 'none' }]}><ScanTab eventId={eventId} active={tab === 'scan'} checkedIn={checkedIn} onOpenSell={() => setTab('sell')} /></View>
         {tab === 'orders' ? <OrdersTab eventId={eventId} onCheckedIn={(ids) => setCheckedIn((cur) => [...cur, ...ids])} /> : null}
         {tab === 'sell' ? <SellTab eventId={eventId} slug={slug} eventName={name} /> : null}
       </View>
