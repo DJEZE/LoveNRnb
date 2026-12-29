@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
+import { verifyEventManagerAuth } from '@/lib/admin/auth'
 import { getPrisma, isUniqueConflict } from '@/lib/tickets/db'
 import { parsePromoWrite } from '@/lib/tickets/promo'
 
@@ -7,8 +7,7 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 async function auth(req: NextRequest) {
-  const token = req.cookies.get(SESSION_COOKIE)?.value ?? ''
-  return verifySession(token)
+  return verifyEventManagerAuth(req)
 }
 
 export async function GET(req: NextRequest) {

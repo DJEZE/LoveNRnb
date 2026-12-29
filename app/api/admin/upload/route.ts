@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { del } from '@vercel/blob'
 import { handleUpload, type HandleUploadBody } from '@vercel/blob/client'
-import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
+import { verifyEventManagerAuth } from '@/lib/admin/auth'
 import { storedRasterIsAllowed } from '@/lib/uploads/raster'
 
 export const runtime = 'nodejs'
@@ -32,8 +32,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (body.type === 'blob.generate-client-token') {
-    const token = req.cookies.get(SESSION_COOKIE)?.value ?? ''
-    if (!await verifySession(token)) {
+    if (!await verifyEventManagerAuth(req)) {
       return NextResponse.json({ error: 'Sign in again to upload images.' }, { status: 401 })
     }
     if (!process.env.BLOB_READ_WRITE_TOKEN) {
@@ -46,8 +45,7 @@ export async function POST(req: NextRequest) {
       body,
       request: req,
       onBeforeGenerateToken: async (pathname) => {
-        const token = req.cookies.get(SESSION_COOKIE)?.value ?? ''
-        if (!await verifySession(token)) throw new Error('Unauthorized')
+        if (!await verifyEventManagerAuth(req)) throw new Error('Unauthorized')
         if (!PATHNAME.test(pathname)) {
           throw new Error('Only JPEG, PNG, WebP, or GIF images are accepted')
         }

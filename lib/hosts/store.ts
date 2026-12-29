@@ -92,6 +92,13 @@ export async function setEventHosts(eventId: string, primaryId: string | null, c
   ])
 }
 
+/** Gives one event the same hosts as another, with the same roles and order. Never creates a host. */
+export async function copyEventHostLinks(db: Prisma.TransactionClient, fromEventId: string, toEventId: string): Promise<void> {
+  await db.$executeRaw(Prisma.sql`
+    INSERT INTO event_host_links (event_id, host_id, role, position)
+    SELECT ${toEventId}, host_id, role, position FROM event_host_links WHERE event_id = ${fromEventId}`)
+}
+
 /** Event ids whose PRIMARY host is this host. Used by host landing pages. */
 export async function eventIdsForHost(hostId: string): Promise<string[]> {
   try {

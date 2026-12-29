@@ -1,6 +1,6 @@
 import { revalidateTag } from 'next/cache'
 import { NextResponse, type NextRequest } from 'next/server'
-import { SESSION_COOKIE, verifySession } from '@/lib/admin/auth'
+import { verifyEventManagerAuth } from '@/lib/admin/auth'
 import { getPrisma } from '@/lib/tickets/db'
 import { BRAND_SITE_KEYS, displayHosts, eventSites, legacyBrandForHosts } from '@/lib/hosts/label'
 import { hostTablesReady, loadEventDestinations, loadHosts, loadOneEventHosts, setEventDestinations, setEventHosts } from '@/lib/hosts/store'
@@ -9,7 +9,7 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 async function guard(req: NextRequest) {
-  return verifySession(req.cookies.get(SESSION_COOKIE)?.value ?? '')
+  return verifyEventManagerAuth(req)
 }
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

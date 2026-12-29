@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
+import { verifyEventManagerAuth } from '@/lib/admin/auth'
 import { getPrisma } from '@/lib/tickets/db'
 import { parsePerformerInput } from '@/lib/tickets/performers'
 
@@ -7,8 +7,7 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 export async function POST(req: NextRequest) {
-  const token = req.cookies.get(SESSION_COOKIE)?.value ?? ''
-  if (!await verifySession(token)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!await verifyEventManagerAuth(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const body = await req.json().catch(() => null) as { eventId?: string; name?: unknown; role?: unknown; photoUrl?: unknown; linkUrl?: unknown } | null
   if (!body?.eventId) return NextResponse.json({ error: 'Event is required.' }, { status: 400 })

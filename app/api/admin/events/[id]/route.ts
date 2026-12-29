@@ -1,6 +1,6 @@
 import { revalidatePath, revalidateTag } from 'next/cache'
 import { NextRequest, NextResponse } from 'next/server'
-import { verifySession, SESSION_COOKIE } from '@/lib/admin/auth'
+import { verifyEventManagerAuth } from '@/lib/admin/auth'
 import { longDescriptionError, optionalText, shortDescriptionError } from '@/lib/admin/tickets'
 import { formatAgePolicy, parseAgeMinimum } from '@/lib/tickets/age'
 import { parseSpotifyTrackUrl } from '@/lib/spotify'
@@ -13,8 +13,7 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 async function auth(req: NextRequest) {
-  const token = req.cookies.get(SESSION_COOKIE)?.value ?? ''
-  return verifySession(token)
+  return verifyEventManagerAuth(req)
 }
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
