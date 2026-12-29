@@ -14,7 +14,7 @@ const load = createRequire(__filename)
 const clerkPath = load.resolve('@clerk/nextjs/server')
 load.cache[clerkPath] = {
   id: clerkPath, filename: clerkPath, loaded: true, children: [], paths: [], path: '', isPreloading: false, require: load, parent: null,
-  exports: { currentUser: async () => signedInAs && { emailAddresses: [{ emailAddress: signedInAs, verification: { status: 'verified' } }] } },
+  exports: { auth: async () => ({ userId: signedInAs }), currentUser: async () => signedInAs && { emailAddresses: [{ emailAddress: signedInAs, verification: { status: 'verified' } }] } },
 } as unknown as NodeJS.Module
 
 type Made = Awaited<ReturnType<typeof createTier>>

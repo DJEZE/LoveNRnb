@@ -1,15 +1,21 @@
 import { NextResponse } from 'next/server'
-import { staffForClerkUser } from '@/lib/staff/role'
+import { STAFF_LOOKUP_FAILED, staffForClerkUser } from '@/lib/staff/role'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-/** "admin" | "door_staff" | "fan" for the signed-in app user. Signed out reads as fan. */
+const noStore = { 'Cache-Control': 'private, no-store' }
+
+/**
+ * "admin" | "door_staff" | "fan" for the signed-in app user. "fan" is only sent once we know who they are and that
+ * they are not staff. No valid sign-in is a 401, and a Clerk or database failure is a 503: the app keeps the role it had.
+ */
 export async function GET() {
   try {
     const found = await staffForClerkUser()
-    return NextResponse.json({ role: found.role }, { headers: { 'Cache-Control': 'private, no-store' } })
+    if (!found.signedIn) return NextResponse.json({ error: 'Not logged in' }, { status: 401, headers: noStore })
+    return NextResponse.json({ role: found.role }, { headers: noStore })
   } catch {
-    return NextResponse.json({ role: 'fan' }, { headers: { 'Cache-Control': 'private, no-store' } })
+    return NextResponse.json({ error: STAFF_LOOKUP_FAILED }, { status: 503, headers: noStore })
   }
 }

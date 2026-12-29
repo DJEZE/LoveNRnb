@@ -143,8 +143,8 @@ export function ScanTab({ eventId, active, checkedIn = [], onOpenSell }: { event
           show({ tone: res.reason === 'checked_in' ? 'used' : 'bad', title, detail: extra ? `${base}\n${extra}` : base })
         }
       } catch (e) {
-        // A real HTTP answer (401/403) is not "offline". Only network failures and timeouts are.
-        if (e && typeof e === 'object' && 'status' in e) {
+        // A real HTTP answer (401/403) is not "offline". Network failures, timeouts and a 503 (the server couldn't check) are.
+        if (e && typeof e === 'object' && 'status' in e && e.status !== 503) {
           const denied = (e as { status: number }).status === 403 && e instanceof Error ? e.message : ''
           show({ tone: 'bad', title: /different event/i.test(denied) ? 'WRONG EVENT' : 'NOT ALLOWED', detail: denied || 'Sign in again as staff.' })
           return

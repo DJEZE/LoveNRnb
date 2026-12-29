@@ -7,13 +7,15 @@ import { ScanTab } from '@/components/door/ScanTab'
 import { SellTab } from '@/components/door/SellTab'
 import { markCachedCheckedIn } from '@/lib/door-cache'
 import { useTapToPay } from '@/lib/tap-to-pay'
-import { useStaffRole } from '@/lib/staff'
+import { StaffCheck } from '@/components/door/StaffCheck'
+import { useStaffRoleState } from '@/lib/staff'
 import { colors, radius } from '@/lib/theme'
 
 // Step 2 of Door mode. Admins get Scan, Orders and Sell tabs. Door staff get the scanner and nothing else.
 export default function DoorEvent() {
   const { eventId, slug, name, tab: startTab } = useLocalSearchParams<{ eventId: string; slug: string; name: string; tab?: string }>()
-  const role = useStaffRole()
+  const staff = useStaffRoleState()
+  const { role } = staff
   const { connect } = useTapToPay()
   // Opened from Orders on the Event Overview: just the orders, with no scanner or selling.
   const ordersOnly = startTab === 'orders'
@@ -21,6 +23,7 @@ export default function DoorEvent() {
   const [tab, setTab] = useState<'scan' | 'orders' | 'sell'>('scan')
   // Tickets checked in by name, so the scanner on this phone knows they are used even with no signal.
   const [checkedIn, setCheckedIn] = useState<string[]>([])
+  if (staff.loading) return <StaffCheck {...staff} />
   if (role === 'fan') return <View style={s.center}><Text style={s.muted}>Door mode is for LoveNRnB staff.</Text></View>
   if (role !== 'admin') {
     return (

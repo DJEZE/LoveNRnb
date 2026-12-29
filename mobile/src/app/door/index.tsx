@@ -6,13 +6,15 @@ import { api, formatDate, type DoorEvent } from '@/lib/api'
 import { askForNotifications } from '@/lib/tap-to-pay-failure'
 import { useTapToPay } from '@/lib/tap-to-pay'
 import { useTokenGetter } from '@/lib/auth'
-import { useStaffRole } from '@/lib/staff'
+import { StaffCheck } from '@/components/door/StaffCheck'
+import { useStaffRoleState } from '@/lib/staff'
 import { colors, radius } from '@/lib/theme'
 
 // Step 1 of Door mode: pick tonight's event.
 export default function DoorEvents() {
   const getToken = useTokenGetter()
-  const role = useStaffRole()
+  const staff = useStaffRoleState()
+  const { role } = staff
   const tapToPay = useTapToPay()
   const [events, setEvents] = useState<DoorEvent[] | null>(null)
   const [error, setError] = useState('')
@@ -28,6 +30,7 @@ export default function DoorEvents() {
   // So a failed sale can reach an admin who left the app. Asked once; selling works either way.
   useEffect(() => { if (role === 'admin') void askForNotifications() }, [role])
 
+  if (staff.loading) return <StaffCheck {...staff} />
   if (role === 'fan') return <View style={s.center}><Text style={s.muted}>Door mode is for LoveNRnB staff.</Text></View>
   if (!events) return <View style={s.center}><ActivityIndicator color={colors.text} /></View>
   return (
