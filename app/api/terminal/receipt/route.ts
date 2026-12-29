@@ -6,9 +6,9 @@ import { rateLimited } from '@/lib/security/limit'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-/** Staff only. Emails a private digital receipt (approved or declined) for a door payment. */
+/** Admins only; door staff can only scan. Emails a private digital receipt (approved or declined) for a door payment. */
 export async function POST(req: NextRequest) {
-  const guard = await requireStaff(['admin', 'door_staff'])
+  const guard = await requireStaff(['admin'])
   if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status })
   const limited = await rateLimited(req, 'POST /api/terminal/receipt', 30, 60 * 1000, `staff:${guard.staff.email ?? 'unknown'}`)
   if (limited) return limited

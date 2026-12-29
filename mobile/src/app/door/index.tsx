@@ -24,9 +24,9 @@ export default function DoorEvents() {
 
   // Opening Door mode gets Tap to Pay ready, so Apple's tap sheet opens fast at checkout.
   const { connect } = tapToPay
-  useEffect(() => { if (role !== 'fan') void connect() }, [role, connect])
-  // So a failed sale can reach staff who left the app. Asked once; selling works either way.
-  useEffect(() => { if (role !== 'fan') void askForNotifications() }, [role])
+  useEffect(() => { if (role === 'admin') void connect() }, [role, connect])
+  // So a failed sale can reach an admin who left the app. Asked once; selling works either way.
+  useEffect(() => { if (role === 'admin') void askForNotifications() }, [role])
 
   if (role === 'fan') return <View style={s.center}><Text style={s.muted}>Door mode is for LoveNRnB staff.</Text></View>
   if (!events) return <View style={s.center}><ActivityIndicator color={colors.text} /></View>

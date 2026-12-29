@@ -17,8 +17,8 @@ const POINTS = [
 ]
 
 /**
- * One-time, full-screen "Tap to Pay on iPhone is here" for admins and door staff, right after sign-in or launch.
- * Fans never see it. Closing it any way is remembered per user on this phone.
+ * One-time, full-screen "Tap to Pay on iPhone is here" for admins, right after sign-in or launch.
+ * Nobody else sees it. Closing it any way is remembered per user on this phone.
  */
 export function TapToPayIntro() {
   const { user } = useUser()
@@ -30,7 +30,7 @@ export function TapToPayIntro() {
   const next = useRef<(() => void | Promise<void>) | null>(null)
   const closing = useRef(false)
   const userId = user?.id
-  const staff = TAP_TO_PAY_ENABLED && Platform.OS === 'ios' && (role === 'admin' || role === 'door_staff')
+  const staff = TAP_TO_PAY_ENABLED && Platform.OS === 'ios' && role === 'admin'
 
   useEffect(() => {
     if (!staff || !userId) { setDue(false); setOpen(false); return }

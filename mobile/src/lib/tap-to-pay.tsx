@@ -96,7 +96,7 @@ function Manager({ children }: { children: ReactNode }) {
   })
 
   const connect = useCallback((): Promise<{ ok: boolean; message: string }> => {
-    if (roleRef.current === 'fan') return Promise.resolve({ ok: false, message: 'Tap to Pay is for LoveNRnB staff.' })
+    if (roleRef.current !== 'admin') return Promise.resolve({ ok: false, message: 'Tap to Pay is for admins.' })
     if (Platform.OS === 'ios' && iosTooOld(Platform.Version)) {
       setStatus('unsupported'); setMessage(UPDATE_IOS_MESSAGE)
       return Promise.resolve({ ok: false, message: UPDATE_IOS_MESSAGE })
@@ -141,7 +141,7 @@ function Manager({ children }: { children: ReactNode }) {
     return run
   }, [connectReader, discoverReaders, getToken, initialize])
 
-  const staff = role === 'admin' || role === 'door_staff'
+  const staff = role === 'admin'
   // Staff open the app: set up. They come back to the app: set up again (a no-op if already connected).
   useEffect(() => {
     if (!staff) return

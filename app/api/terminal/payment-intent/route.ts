@@ -8,11 +8,11 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 /**
- * Staff only. Prices on the server with the website's fee logic, then creates a card_present PaymentIntent.
+ * Admins only; door staff can only scan. Prices on the server with the website's fee logic, then creates a card_present PaymentIntent.
  * Send `custom: { amountCents, note }` instead of `items` to charge an amount staff typed in.
  */
 export async function POST(req: NextRequest) {
-  const guard = await requireStaff(['admin', 'door_staff'])
+  const guard = await requireStaff(['admin'])
   if (!guard.ok) return NextResponse.json({ error: guard.error }, { status: guard.status })
   const body = await req.json().catch(() => null) as {
     eventId?: unknown; items?: unknown; custom?: unknown; email?: unknown; phone?: unknown; idempotencyKey?: unknown

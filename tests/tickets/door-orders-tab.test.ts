@@ -48,7 +48,7 @@ async function routes() {
   }
 }
 
-serial('orders tab: lists paid orders with usable tickets only, for the assigned event only', async () => {
+serial('orders tab: lists paid orders with usable tickets only, for admins only', async () => {
   await resetDb()
   const made = await createTier({ slug: 'mine' })
   const other = await createTier({ slug: 'other' })
@@ -59,17 +59,16 @@ serial('orders tab: lists paid orders with usable tickets only, for the assigned
   await order(made, 'Unpaid', ['issued'], { status: 'pending' })
   await order(other, 'Elsewhere', ['issued'])
   const staff = await staffUser('door_staff', made.event.id)
-  const unassigned = await staffUser('door_staff', null)
+  const admin = await staffUser('admin', null)
   const r = await routes()
 
   signedInAs = null
   assert.equal((await r.list(made.event.id)).status, 401)
   signedInAs = 'fan@example.com'
   assert.equal((await r.list(made.event.id)).status, 403)
-  signedInAs = unassigned.email
-  assert.equal((await r.list(made.event.id)).status, 403)
   signedInAs = staff.email
-  assert.equal((await r.list(other.event.id)).status, 403)
+  assert.equal((await r.list(made.event.id)).status, 403, 'door staff only scan, even at their own event')
+  signedInAs = admin.email
 
   const res = await r.list(made.event.id)
   assert.equal(res.status, 200)
@@ -90,13 +89,16 @@ serial('orders tab: checks in one ticket or the rest of an order, once, and neve
   const a = await order(made, 'Group', ['issued', 'issued', 'issued', 'void'])
   const b = await order(made, 'Refunded', ['issued'], { status: 'refunded' })
   const c = await order(other, 'Elsewhere', ['issued'])
-  const staff = await staffUser('door_staff', made.event.id)
+  const door = await staffUser('door_staff', made.event.id)
+  const staff = await staffUser('admin', null)
   const r = await routes()
   const state = async (id: string) => (await getPrisma().ticket.findUniqueOrThrow({ where: { id } })).status
 
+  signedInAs = door.email
+  assert.equal((await r.checkIn(made.event.id, { orderId: a.row.id })).status, 403)
+  assert.equal(await state(a.tickets[0].id), 'issued')
   signedInAs = staff.email
   assert.equal((await r.checkIn(made.event.id, {})).status, 400)
-  assert.equal((await r.checkIn(other.event.id, { orderId: c.row.id })).status, 403)
   assert.equal((await r.checkIn(made.event.id, { orderId: c.row.id })).status, 404)
   assert.equal((await r.checkIn(made.event.id, { ticketId: c.tickets[0].id })).status, 404)
   assert.equal((await r.checkIn(made.event.id, { ticketId: a.tickets[3].id })).status, 404)
