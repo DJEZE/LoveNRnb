@@ -69,7 +69,10 @@ type Analytics = {
   ticketsSold: number
   totalAdmissions: number
   grossRevenueCents: number
-  netRevenueCents: number
+  ticketRevenueCents: number
+  ticketingFeesCents: number
+  taxCents: number
+  grossCollectedCents: number
   refundedCents: number
   checkIns: number
   remainingCapacity: number
@@ -1452,8 +1455,8 @@ function AnalyticsTab({ analytics }: { analytics: Analytics | null }) {
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
         {[
           { label: 'Tickets sold', value: String(analytics.ticketsSold) },
-          { label: 'Gross revenue', value: formatCents(analytics.grossRevenueCents) },
-          { label: 'Net revenue', value: formatCents(analytics.netRevenueCents) },
+          { label: 'Net revenue', value: formatCents(analytics.ticketRevenueCents) },
+          { label: 'Ticketing fees', value: formatCents(analytics.ticketingFeesCents) },
           { label: 'Check-ins', value: `${analytics.checkIns} / ${analytics.totalAdmissions}` },
           { label: 'Page visits', value: (analytics.pageVisits ?? 0).toLocaleString() },
         ].map((stat) => (
@@ -1463,6 +1466,12 @@ function AnalyticsTab({ analytics }: { analytics: Analytics | null }) {
           </div>
         ))}
       </div>
+      <p className="-mt-4 mb-8 text-sm text-zinc-400">
+        Gross collected <span className="text-white">{formatCents(analytics.grossCollectedCents)}</span>
+        {analytics.taxCents !== 0 && <> · Tax <span className="text-white">{formatCents(analytics.taxCents)}</span></>}
+        {analytics.refundedCents > 0 && <> · Refunded <span className="text-white">{formatCents(analytics.refundedCents)}</span></>}
+        <span className="mt-1 block text-xs text-zinc-500">Net revenue is ticket prices after discounts and refunds, without ticketing fees or tax. Gross collected is everything buyers paid, less refunds.</span>
+      </p>
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-zinc-800 text-zinc-400 text-xs uppercase tracking-wider">
