@@ -11,11 +11,11 @@ import { colors, radius } from '@/lib/theme'
 
 // Step 2 of Door mode: Scan, Orders and Sell tabs for the chosen event.
 export default function DoorEvent() {
-  const { eventId, slug, name } = useLocalSearchParams<{ eventId: string; slug: string; name: string }>()
+  const { eventId, slug, name, tab: startTab } = useLocalSearchParams<{ eventId: string; slug: string; name: string; tab?: string }>()
   const role = useStaffRole()
   const { connect } = useTapToPay()
   useEffect(() => { if (role !== 'fan') void connect() }, [role, connect])
-  const [tab, setTab] = useState<'scan' | 'orders' | 'sell'>('scan')
+  const [tab, setTab] = useState<'scan' | 'orders' | 'sell'>(startTab === 'orders' ? 'orders' : 'scan')
   // Tickets checked in by name, so the scanner on this phone knows they are used even with no signal.
   const [checkedIn, setCheckedIn] = useState<string[]>([])
   if (role === 'fan') return <View style={s.center}><Text style={s.muted}>Door mode is for LoveNRnB staff.</Text></View>

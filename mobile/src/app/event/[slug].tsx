@@ -32,6 +32,8 @@ export default function EventDetail() {
   const [coord, setCoord] = useState<{ latitude: number; longitude: number } | null>(null)
   const { width } = useWindowDimensions()
 
+  // Counts the visit for the admin Event Overview. The page never waits for it.
+  useEffect(() => { api.eventView(slug).catch(() => {}) }, [slug])
   useEffect(() => { api.eventTiers(slug).then(setFull).catch(() => setFailed(true)) }, [slug])
   useEffect(() => {
     if (!isSignedIn) return

@@ -167,9 +167,41 @@ model Event {
   performers         EventPerformer[]
   savedBy            SavedEvent[]
   doorStaff          AdminUser[]
+  /// Off refuses new Tap to Pay sales for this event. Online checkout is not affected.
+  inPersonPaymentsEnabled Boolean        @default(true) @map("in_person_payments_enabled")
+  dailyViews         EventDailyView[]
+  trackingLinkViews  EventTrackingLinkView[]
 
   @@index([status, confirmation])
   @@map("events")
+}
+
+/// Event page visits per Central-time day. Website and app together, and each on its own.
+model EventDailyView {
+  id       String @id @default(cuid())
+  eventId  String @map("event_id")
+  event    Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  /// YYYY-MM-DD in America/Chicago.
+  day      String
+  views    Int    @default(0)
+  webViews Int    @default(0) @map("web_views")
+  appViews Int    @default(0) @map("app_views")
+
+  @@unique([eventId, day])
+  @@map("event_daily_views")
+}
+
+/// The part of those visits that came in on a tagged link (?ref= or the utm_ values already saved on orders).
+model EventTrackingLinkView {
+  id      String @id @default(cuid())
+  eventId String @map("event_id")
+  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  ref     String
+  day     String
+  views   Int    @default(0)
+
+  @@unique([eventId, ref, day])
+  @@map("event_tracking_link_views")
 }
 
 model EventPerformer {

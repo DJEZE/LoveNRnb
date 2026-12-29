@@ -21,6 +21,7 @@ import { eventHeroImages } from '@/lib/tickets/event-images'
 import { buildEventIcs } from '@/lib/tickets/ics'
 import { buyOffer, publicFromCents } from '@/lib/tickets/offer'
 import { MetaViewContent } from '@/components/meta/MetaViewContent'
+import { EventViewPing } from '@/components/event/EventViewPing'
 import { CanceledNotice } from '@/components/event/CanceledNotice'
 import { GuestlistCard } from '@/components/event/GuestlistCard'
 import type { PublicGuestlist } from '@/lib/tickets/guestlist-view'
@@ -100,6 +101,7 @@ export function PublicEventPage({
         </div>
       ) : null}
       <Navigation topClassName={draftPreview ? 'top-9' : undefined} />
+      {draftPreview ? null : <EventViewPing slug={event.slug} />}
       <MetaViewContent eventId={event.id} eventName={event.name} valueCents={fromCents} metaBrand={metaBrand} />
       <div className="pt-20 lg:pt-36">
       {event.isSample ? <SampleBanner /> : null}

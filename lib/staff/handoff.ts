@@ -7,6 +7,11 @@ export function hashHandoffToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex')
 }
 
+/** Only a plain page inside /admin. Anything else, like another site's address, becomes the admin home. */
+export function safeAdminPath(value: unknown): string {
+  return typeof value === 'string' && value.length <= 200 && /^\/admin(\/[A-Za-z0-9_-]+)*(\?[A-Za-z0-9_-]+=[A-Za-z0-9_-]*(&[A-Za-z0-9_-]+=[A-Za-z0-9_-]*)*)?$/.test(value) ? value : '/admin'
+}
+
 /** Makes a one-time token for an admin. Only the hash is stored. */
 export async function createHandoffToken(adminUserId: string, now = new Date()): Promise<string> {
   const token = crypto.randomBytes(32).toString('base64url')

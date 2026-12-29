@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createCustomDoorPaymentIntent, createDoorPaymentIntent } from '@/lib/tickets/door-payment'
 import { eventDenied, requireStaff } from '@/lib/staff/role'
+import { inPersonPaymentsOff } from '@/lib/admin/event-overview'
 import { rateLimited } from '@/lib/security/limit'
 
 export const runtime = 'nodejs'
@@ -22,6 +23,9 @@ export async function POST(req: NextRequest) {
   }
   const denied = eventDenied(guard.staff, body.eventId)
   if (denied) return denied
+  if (await inPersonPaymentsOff(body.eventId)) {
+    return NextResponse.json({ error: 'In-person payments are turned off for this event' }, { status: 403 })
+  }
   const sale = {
     eventId: body.eventId,
     email: typeof body.email === 'string' ? body.email : null,

@@ -210,6 +210,13 @@ export type DoorScanResult =
   | { ok: true; ticket: { id: string; name: string; tier: string; orderNumber: string } }
   | { ok: false; reason: string; message?: string; ticketType?: string; window?: string; scanTime?: string }
 export type DoorSyncResult = { ticketId: string; outcome: 'synced' | 'already_checked_in' | 'not_valid' }
+export type EventOverview = {
+  event: { id: string; slug: string; name: string; startsAt: string; when: string; coverImage: string | null; url: string; inPersonPaymentsEnabled: boolean }
+  kpis: { netRevenueCents: number; ticketsSold: number; pageVisits: number }
+  /** The last 7 days in Central time, oldest first. */
+  daily: { day: string; views: number; ticketsSold: number }[]
+  scans: { scannedCount: number; totalAdmissions: number; leftCount: number }
+}
 export type DoorOrderTicket = { id: string; ownerName: string; tier: string; checkedIn: boolean; checkedInAt: string | null }
 export type DoorOrder = {
   orderId: string
@@ -229,7 +236,12 @@ export type BrandTile = { key: string; name: string; tagline: string; image: str
 
 export const api = {
   myRole: (t: TokenGetter) => request<{ role: StaffRole }>('/api/mobile/me/role', t).then((r) => r.role),
-  adminHandoff: (t: TokenGetter) => request<{ url: string }>('/api/mobile/admin-handoff', t, { method: 'POST', body: '{}' }),
+  /** `path` is an admin page, like /admin/door-staff. Left out, the link opens the admin home. */
+  adminHandoff: (t: TokenGetter, path?: string) => request<{ url: string }>('/api/mobile/admin-handoff', t, { method: 'POST', body: JSON.stringify({ path }) }),
+  eventView: (slug: string) => request<{ ok: true }>(`/api/events/${encodeURIComponent(slug)}/view`, undefined, { method: 'POST', body: JSON.stringify({ source: 'app' }) }),
+  eventOverview: (t: TokenGetter, eventId: string) => request<EventOverview>(`/api/mobile/admin/events/${encodeURIComponent(eventId)}/overview`, t),
+  setInPersonPayments: (t: TokenGetter, eventId: string, inPersonPaymentsEnabled: boolean) =>
+    request<{ inPersonPaymentsEnabled: boolean }>(`/api/mobile/admin/events/${encodeURIComponent(eventId)}/overview`, t, { method: 'PATCH', body: JSON.stringify({ inPersonPaymentsEnabled }) }),
   doorEvents: (t: TokenGetter) => request<{ events: DoorEvent[] }>('/api/mobile/door/events', t).then((r) => r.events),
   doorTickets: (t: TokenGetter, eventId: string) =>
     request<{ tickets: DoorTicket[]; generatedAt: string }>(`/api/mobile/door/events/${encodeURIComponent(eventId)}/tickets`, t),
