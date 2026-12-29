@@ -1,5 +1,6 @@
 'use client'
 
+import { DoorStaffManager } from '@/components/admin/DoorStaffManager'
 import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -114,7 +115,7 @@ type Event = {
   showGuestlist?: boolean
 }
 
-type Tab = 'details' | 'tickets' | 'orders' | 'analytics' | 'checkin' | 'promos'
+type Tab = 'details' | 'tickets' | 'orders' | 'analytics' | 'checkin' | 'promos' | 'staff'
 
 export default function AdminEventPage() {
   return (
@@ -128,7 +129,7 @@ function AdminEventScreen() {
   const { id } = useParams() as { id: string }
   const router = useRouter()
   const searchParams = useSearchParams()
-  const [tab, setTab] = useState<Tab>(() => { const t = searchParams.get('tab'); return t === 'promos' || t === 'analytics' ? t : 'details' })
+  const [tab, setTab] = useState<Tab>(() => { const t = searchParams.get('tab'); return t === 'promos' || t === 'analytics' || t === 'staff' ? t : 'details' })
   const [event, setEvent] = useState<Event | null>(null)
   const [orders, setOrders] = useState<Order[]>([])
   const [analytics, setAnalytics] = useState<Analytics | null>(null)
@@ -167,6 +168,7 @@ function AdminEventScreen() {
     { key: 'orders', label: 'Orders' },
     { key: 'analytics', label: 'Analytics' },
     { key: 'checkin', label: 'Check-In' },
+    { key: 'staff', label: 'Door staff' },
   ]
 
   return (
@@ -229,6 +231,14 @@ function AdminEventScreen() {
       {tab === 'orders' && <OrdersTab orders={orders} />}
       {tab === 'analytics' && <AnalyticsTab analytics={analytics} />}
       {tab === 'checkin' && <CheckInTab />}
+      {tab === 'staff' && (
+        <div className="max-w-2xl">
+          <p className="text-sm text-zinc-400">
+            Add the email this person uses to sign in to the app. They only see Door mode, where they can scan tickets for this event. They never see sales, orders, money or the Admin portal.
+          </p>
+          <DoorStaffManager forEventId={event.id} />
+        </div>
+      )}
       {tab === 'promos' && (
         <PromoCodesPanel eventId={id} timeZone={event.venue?.timezone ?? 'America/Chicago'} />
       )}
