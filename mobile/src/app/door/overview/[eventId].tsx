@@ -8,7 +8,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { VisitsChart } from '@/components/door/VisitsChart'
 import { api, type EventOverview } from '@/lib/api'
 import { useTokenGetter } from '@/lib/auth'
-import { useStaffRole } from '@/lib/staff'
+import { StaffCheck } from '@/components/door/StaffCheck'
+import { useStaffRoleState } from '@/lib/staff'
 import { colors, radius } from '@/lib/theme'
 
 const money = (cents: number) => `${cents < 0 ? '-' : ''}$${(Math.abs(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -16,7 +17,8 @@ const money = (cents: number) => `${cents < 0 ? '-' : ''}$${(Math.abs(cents) / 1
 // Admins land here from the Admin portal and from Door mode. Door staff go straight to the scanner, and the server refuses them this data.
 export default function EventOverviewScreen() {
   const { eventId } = useLocalSearchParams<{ eventId: string }>()
-  const role = useStaffRole()
+  const staff = useStaffRoleState()
+  const { role } = staff
   const getToken = useTokenGetter()
   const { width } = useWindowDimensions()
   const insets = useSafeAreaInsets()
@@ -65,7 +67,8 @@ export default function EventOverviewScreen() {
     }
   }
 
-  if (role === 'door_staff') return <View style={s.center}><Text style={s.muted}>Event Overview is for admins.</Text></View>
+  if (staff.loading) return <StaffCheck {...staff} />
+  if (role !== 'admin') return <View style={s.center}><Text style={s.muted}>Event Overview is for admins.</Text></View>
   if (!data) return <View style={s.center}>{error ? <><Text style={s.muted}>{error}</Text><Pressable style={s.retry} onPress={() => { setError(''); void load() }} accessibilityRole="button"><Text style={s.rowText}>Try again</Text></Pressable></> : <ActivityIndicator color={colors.text} />}</View>
 
   const { event, kpis, daily, scans } = data
