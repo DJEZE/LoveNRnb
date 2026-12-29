@@ -16,6 +16,12 @@ export async function loadCache(eventId: string): Promise<DoorTicket[]> {
 export async function saveCache(eventId: string, tickets: DoorTicket[]) {
   try { await AsyncStorage.setItem(cacheKey(eventId), JSON.stringify(tickets)) } catch {}
 }
+/** Marks tickets used on this phone when the scanner isn't open, so it can't approve them again with no signal. */
+export async function markCachedCheckedIn(eventId: string, ticketIds: string[]) {
+  const ids = new Set(ticketIds)
+  const tickets = await loadCache(eventId)
+  if (tickets.length) await saveCache(eventId, tickets.map((t) => (ids.has(t.id) ? { ...t, checkedIn: true } : t)))
+}
 export async function loadQueue(eventId: string): Promise<QueuedScan[]> {
   try {
     const raw = await AsyncStorage.getItem(queueKey(eventId))

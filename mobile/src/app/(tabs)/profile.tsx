@@ -2,7 +2,6 @@ import { useAuth, useUser } from '@clerk/clerk-expo'
 import { Ionicons } from '@expo/vector-icons'
 import * as ImagePicker from 'expo-image-picker'
 import { router } from 'expo-router'
-import * as WebBrowser from 'expo-web-browser'
 import { useCallback, useEffect, useState } from 'react'
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -19,7 +18,6 @@ export default function Profile() {
   const { user } = useUser()
   const getToken = useTokenGetter()
   const role = useStaffRole()
-  const [portalBusy, setPortalBusy] = useState(false)
   const [me, setMe] = useState<Customer | null>(null)
   const [first, setFirst] = useState('')
   const [last, setLast] = useState('')
@@ -95,19 +93,6 @@ export default function Profile() {
     try { setClaimMsg((await api.claim(getToken, claimEmail.trim())).message) } catch { setClaimMsg('Could not check that email.') }
   }
 
-  // One-time link (60 seconds) that signs the in-app browser into the website admin.
-  const openAdminPortal = async () => {
-    if (portalBusy) return
-    setPortalBusy(true)
-    try {
-      const { url } = await api.adminHandoff(getToken)
-      await WebBrowser.openBrowserAsync(url)
-    } catch {
-      Alert.alert('Admin portal', 'Could not open the admin portal. Try again.')
-    } finally {
-      setPortalBusy(false)
-    }
-  }
   const photoUrl = user?.hasImage ? user.imageUrl : null
   const set = (patch: Partial<Customer>) => setMe((m) => (m ? { ...m, ...patch } : m))
 
@@ -186,7 +171,7 @@ export default function Profile() {
         </View>
 
         {role === 'admin' ? (
-          <Pressable style={s.link} onPress={openAdminPortal} disabled={portalBusy}><Text style={s.rowText}>{portalBusy ? 'Opening…' : 'Admin portal'}</Text></Pressable>
+          <Pressable style={s.link} onPress={() => router.push('/admin')}><Text style={s.rowText}>Admin portal</Text></Pressable>
         ) : null}
         {role === 'admin' || role === 'door_staff' ? (
           <Pressable style={s.link} onPress={() => router.push('/door')}><Text style={s.rowText}>Door mode</Text></Pressable>

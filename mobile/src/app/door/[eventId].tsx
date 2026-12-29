@@ -1,10 +1,11 @@
-import { useLocalSearchParams } from 'expo-router'
+import { Stack, useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { OrdersTab } from '@/components/door/OrdersTab'
 import { ScanTab } from '@/components/door/ScanTab'
 import { SellTab } from '@/components/door/SellTab'
+import { markCachedCheckedIn } from '@/lib/door-cache'
 import { useTapToPay } from '@/lib/tap-to-pay'
 import { useStaffRole } from '@/lib/staff'
 import { colors, radius } from '@/lib/theme'
@@ -14,11 +15,22 @@ export default function DoorEvent() {
   const { eventId, slug, name, tab: startTab } = useLocalSearchParams<{ eventId: string; slug: string; name: string; tab?: string }>()
   const role = useStaffRole()
   const { connect } = useTapToPay()
-  useEffect(() => { if (role !== 'fan') void connect() }, [role, connect])
-  const [tab, setTab] = useState<'scan' | 'orders' | 'sell'>(startTab === 'orders' ? 'orders' : 'scan')
+  // Opened from Orders on the Event Overview: just the orders, with no scanner or selling.
+  const ordersOnly = startTab === 'orders'
+  useEffect(() => { if (role !== 'fan' && !ordersOnly) void connect() }, [role, connect, ordersOnly])
+  const [tab, setTab] = useState<'scan' | 'orders' | 'sell'>('scan')
   // Tickets checked in by name, so the scanner on this phone knows they are used even with no signal.
   const [checkedIn, setCheckedIn] = useState<string[]>([])
   if (role === 'fan') return <View style={s.center}><Text style={s.muted}>Door mode is for LoveNRnB staff.</Text></View>
+  if (ordersOnly) {
+    return (
+      <SafeAreaView style={s.root} edges={['bottom']}>
+        <Stack.Screen options={{ title: 'Orders' }} />
+        <Text style={[s.event, { paddingBottom: 14 }]} numberOfLines={1}>{name}</Text>
+        <OrdersTab eventId={eventId} onCheckedIn={(ids) => { void markCachedCheckedIn(eventId, ids) }} />
+      </SafeAreaView>
+    )
+  }
   return (
     <SafeAreaView style={s.root} edges={['bottom']}>
       <Text style={s.event} numberOfLines={1}>{name}</Text>

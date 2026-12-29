@@ -13,7 +13,7 @@ import { colors, radius } from '@/lib/theme'
 
 const money = (cents: number) => `${cents < 0 ? '-' : ''}$${(Math.abs(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
-// Admins land here from Door mode. Door staff go straight to the scanner, and the server refuses them this data.
+// Admins land here from the Admin portal and from Door mode. Door staff go straight to the scanner, and the server refuses them this data.
 export default function EventOverviewScreen() {
   const { eventId } = useLocalSearchParams<{ eventId: string }>()
   const role = useStaffRole()
@@ -125,7 +125,7 @@ export default function EventOverviewScreen() {
           <View style={[s.row, s.divider]}>
             <Ionicons name="card-outline" size={20} color={colors.text} />
             <Text style={s.rowText}>Enable in-person payments</Text>
-            <Switch value={event.inPersonPaymentsEnabled} onValueChange={setPayments} disabled={saving} trackColor={{ true: '#22c55e', false: '#3a3a3a' }} accessibilityLabel="Enable in-person payments" />
+            <Switch style={{ alignSelf: 'center' }} value={event.inPersonPaymentsEnabled} onValueChange={setPayments} disabled={saving} trackColor={{ true: '#22c55e', false: '#3a3a3a' }} accessibilityLabel="Enable in-person payments" />
           </View>
           <Row icon="eye-outline" label="View event page" onPress={() => router.push({ pathname: '/event/[slug]', params: { slug: event.slug } })} />
           <Row icon="create-outline" label="Edit event page" onPress={() => openAdmin(`/admin/events/${event.id}`)} />
