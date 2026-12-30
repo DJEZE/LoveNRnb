@@ -15,6 +15,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ key: st
   const origin = publicOrigin()
   // Admin-edited content (BrandContent table), falling back to the built-in copy in lib/mobile-brands.ts.
   const brand = docToAppContent(key as BrandKey, await loadBrandDoc(key as BrandKey), origin)
+  // This screen shows the DJEZE & Friends art. The Home tile and the website keep the photo, and an image picked in admin wins.
+  if (brand.key === 'baldkittyfridays' && brand.heroImage?.endsWith('/images/artists/djeze.jpg')) {
+    brand.heroImage = `${origin}/images/brands/djeze-and-friends-cover.jpg`
+  }
   // Events: the same published-event query as the public listing, grouped by brand rule.
   const all = await loadMobileEvents(origin, brand.key === 'fiftyfridays')
   const events = all.filter((e) => e.brandKey === brand.key)
