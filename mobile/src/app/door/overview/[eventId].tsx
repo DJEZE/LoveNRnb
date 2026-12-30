@@ -5,7 +5,7 @@ import * as WebBrowser from 'expo-web-browser'
 import { useCallback, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { VisitsChart } from '@/components/door/VisitsChart'
+import { SalesChart } from '@/components/door/SalesChart'
 import { api, type EventOverview } from '@/lib/api'
 import { useTokenGetter } from '@/lib/auth'
 import { StaffCheck } from '@/components/door/StaffCheck'
@@ -112,7 +112,10 @@ export default function EventOverviewScreen() {
           </View>
         </View>
 
-        <VisitsChart days={daily} width={width - 40} />
+        <View style={{ gap: 4 }}>
+          <Text style={s.muted}>Tickets sold, last 7 days</Text>
+          <SalesChart days={daily} width={width - 40} />
+        </View>
 
         <View>
           <View style={s.track}><View style={[s.fill, { width: `${percent}%` }]} /></View>
