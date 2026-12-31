@@ -1,3 +1,6 @@
+import { isTableTier, ticketsInBundle } from '@/lib/tickets/bundle'
+import { formatCents } from '@/lib/tickets/money'
+
 export const TICKET_KINDS = [
   'ga',
   'ga_plus',
@@ -67,4 +70,31 @@ export function shortDescriptionError(value: string): string | null {
 /** Length is measured after trimming. Internal line breaks count. */
 export function longDescriptionError(value: string): string | null {
   return value.trim().length > LONG_DESCRIPTION_MAX ? LONG_DESCRIPTION_TOO_LONG : null
+}
+
+/**
+ * Bundles (LADIES BOGO and other 2-packs) are priced per person in the admin. The database, the API and
+ * checkout always hold the price of the whole pack. Singles and tables are typed as the full price: 1 here.
+ */
+export function peoplePerPrice(tier: { bundleSize?: number | null; admits?: number | null; isTable?: boolean | null }): number {
+  return isTableTier(tier) ? 1 : ticketsInBundle(tier)
+}
+
+/** What the price box shows for a stored price. */
+export function priceBoxValue(storedCents: number, people: number): string {
+  return String(Math.round(storedCents / people) / 100)
+}
+
+/**
+ * The price to store for what was typed. When the box still shows the stored price, the stored price is
+ * kept as is, so saving without a change never moves it (a $10 pack of 3 shows 3.33).
+ */
+export function priceBoxCents(typed: string, people: number, storedCents?: number): number {
+  if (storedCents !== undefined && typed === priceBoxValue(storedCents, people)) return storedCents
+  return Math.round(Number(typed) * 100) * people
+}
+
+/** The line under the price box. Null for singles, tables, free tickets and an empty box. */
+export function packPriceLine(cents: number, people: number): string | null {
+  return people > 1 && cents > 0 ? `Customers pay ${formatCents(cents)} for the ${people}-pack` : null
 }

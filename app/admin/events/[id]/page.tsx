@@ -5,13 +5,13 @@ import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from '
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { EventHostsEditor } from '@/components/admin/EventHostsEditor'
-import { TABLE_GUESTS } from '@/lib/tickets/bundle'
+import { TABLE_GUESTS, parseBundleSize } from '@/lib/tickets/bundle'
 import { formatCents } from '@/lib/tickets/money'
 import { GENDER_LABELS, type BuyerGender } from '@/lib/tickets/buyer'
 import { MultiImageUpload } from '@/components/admin/MultiImageUpload'
 import { LineupEditor } from '@/components/admin/LineupEditor'
 import { ReorderableGroupList } from '@/components/admin/ReorderableGroupList'
-import { DEFAULT_TICKET_KIND, TICKET_KIND_LABELS, TICKET_KINDS, longDescriptionError, optionalText, parseInventoryCap, shortDescriptionError } from '@/lib/admin/tickets'
+import { DEFAULT_TICKET_KIND, TICKET_KIND_LABELS, TICKET_KINDS, longDescriptionError, optionalText, packPriceLine, parseInventoryCap, peoplePerPrice, priceBoxCents, priceBoxValue, shortDescriptionError } from '@/lib/admin/tickets'
 import { EventDescriptionFields } from '@/components/admin/EventDescriptionFields'
 import { AgeChoice } from '@/components/admin/AgeChoice'
 import { ageMinimumFromStored, type AgeMinimum } from '@/lib/tickets/age'
@@ -28,6 +28,7 @@ type Tier = {
   priceCents: number
   currency: string
   admits: number
+  bundleSize?: number
   isTable: boolean
   soldCount: number
   inventoryCap: number
@@ -935,7 +936,8 @@ function TierPriceEditor({
   onSaved: () => Promise<void>
 }) {
   const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState(String(tier.priceCents / 100))
+  const people = peoplePerPrice(tier)
+  const [draft, setDraft] = useState(priceBoxValue(tier.priceCents, people))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -943,7 +945,7 @@ function TierPriceEditor({
     return (
       <button
         type="button"
-        onClick={() => { setDraft(String(tier.priceCents / 100)); setError(null); setEditing(true) }}
+        onClick={() => { setDraft(priceBoxValue(tier.priceCents, people)); setError(null); setEditing(true) }}
         className="text-zinc-300 hover:text-white underline decoration-dotted underline-offset-2 text-sm text-right w-full"
         title="Click to edit price"
       >
@@ -953,7 +955,7 @@ function TierPriceEditor({
   }
 
   async function save() {
-    const cents = Math.round(Number(draft) * 100)
+    const cents = priceBoxCents(draft, people, tier.priceCents)
     if (isNaN(cents) || cents < 0) { setError('Invalid price'); return }
     if (cents === tier.priceCents) { setEditing(false); return }
     setSaving(true)
@@ -974,8 +976,10 @@ function TierPriceEditor({
     }
   }
 
+  const packLine = packPriceLine(priceBoxCents(draft, people, tier.priceCents), people)
   return (
     <div className="flex flex-col items-end gap-1">
+      {people > 1 && <span className="text-[11px] text-zinc-500">Price per person</span>}
       <div className="flex items-center gap-1">
         <span className="text-zinc-400 text-sm">$</span>
         <input
@@ -983,6 +987,7 @@ function TierPriceEditor({
           min="0"
           step="0.01"
           value={draft}
+          aria-label={people > 1 ? 'Price per person' : 'Price'}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') void save(); if (e.key === 'Escape') setEditing(false) }}
           disabled={saving}
@@ -992,6 +997,7 @@ function TierPriceEditor({
         <button type="button" onClick={() => void save()} disabled={saving} className="text-xs text-green-400 hover:text-green-300 disabled:opacity-40">Save</button>
         <button type="button" onClick={() => setEditing(false)} disabled={saving} className="text-xs text-zinc-500 hover:text-white disabled:opacity-40">✕</button>
       </div>
+      {packLine && <p className="text-[11px] text-zinc-500">{packLine}</p>}
       {error && <p className="text-red-400 text-xs">{error}</p>}
     </div>
   )
@@ -1027,6 +1033,10 @@ function TicketsTab({
     setRows(orderedGroups)
   }, [orderedGroups])
 
+  // 2 or more: the price box is per person, and the whole pack's price is what gets saved.
+  const people = peoplePerPrice({ bundleSize: parseBundleSize(form.admits), isTable: form.isTable })
+  const packLine = packPriceLine(priceBoxCents(form.priceCents, people), people)
+
   async function createTier(e: FormEvent) {
     e.preventDefault()
     setPending(true)
@@ -1045,7 +1055,7 @@ function TicketsTab({
       body: JSON.stringify({
         eventId,
         name: form.name,
-        priceCents: Math.round(Number(form.priceCents) * 100),
+        priceCents: priceBoxCents(form.priceCents, people),
         inventoryCap,
         admits: Number(form.admits),
         bundleSize: Number(form.admits),
@@ -1250,7 +1260,10 @@ function TicketsTab({
           <p className="text-sm text-white font-medium mb-2">New ticket tier</p>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} required />
-            <Field label="Price ($)" value={form.priceCents} onChange={(v) => setForm({ ...form, priceCents: v })} type="number" required />
+            <div>
+              <Field label={people > 1 ? 'Price per person' : 'Price ($)'} value={form.priceCents} onChange={(v) => setForm({ ...form, priceCents: v })} type="number" required />
+              {packLine && <p className="mt-1 text-[11px] text-zinc-500">{packLine}</p>}
+            </div>
           </div>
           <label className="block">
             <span className="block text-xs text-zinc-400 mb-1 uppercase tracking-wider">Kind *</span>
@@ -1271,7 +1284,7 @@ function TicketsTab({
               <Field label="Tickets per bundle" value={form.admits} onChange={(v) => setForm({ ...form, admits: v })} type="number" required />
               <p className="mt-1 text-[11px] text-zinc-500">
                 {Number(form.admits) > 1
-                  ? `Name it like “Group of ${form.admits}”. ${form.priceCents ? `About $${(Number(form.priceCents) / Number(form.admits)).toFixed(2)} per ticket.` : 'The price is for the whole bundle.'}`
+                  ? people > 1 ? `Name it like “Group of ${form.admits}”.` : `Name it like “Group of ${form.admits}”. ${form.priceCents ? `About $${(Number(form.priceCents) / Number(form.admits)).toFixed(2)} per ticket.` : 'The price is for the whole bundle.'}`
                   : '1 is a single ticket. Up to 20.'}
               </p>
             </div>
