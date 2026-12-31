@@ -4,6 +4,9 @@ import { getPrisma } from '@/lib/tickets/db'
 import { pixelId } from './pixel'
 import { sendCapiPurchase, type CapiSendResult } from './capi'
 import { purchaseAdmissions } from './admissions'
+import { buyerLocation } from './buyer-location'
+import { hashedExternalId } from './match'
+import { isHashedId } from './visitor'
 
 /**
  * Sends a server Purchase for an order at most once.
@@ -42,7 +45,7 @@ export async function releaseCapiPurchase(orderId: string): Promise<void> {
 export async function sendOrderPurchaseOnce(
   orderId: string,
   session: { amount_total: number | null; payment_intent: string | null; metadata: Record<string, string> },
-  deps: { send?: typeof sendCapiPurchase } = {},
+  deps: { send?: typeof sendCapiPurchase; location?: typeof buyerLocation } = {},
 ): Promise<'sent' | 'skipped' | 'duplicate' | 'failed'> {
   const paymentIntentId = session.payment_intent?.trim() ?? ''
   if (!paymentIntentId) return 'skipped'
@@ -55,6 +58,7 @@ export async function sendOrderPurchaseOnce(
     const order = await prisma.order.findUnique({
       where: { id: orderId },
       include: {
+        customer: { select: { city: true } },
         items: { include: { ticketType: { select: { bundleSize: true, isTable: true } } } },
         tickets: { take: 1, include: { ticketType: { include: { event: true } } } },
       },
@@ -65,6 +69,9 @@ export async function sendOrderPurchaseOnce(
 
     const claim = await claimCapiPurchase(orderId)
     if (claim === 'already_sent') return 'duplicate'
+
+    const billing = await (deps.location ?? buyerLocation)(paymentIntentId)
+    const { fbp = null, ext_id: savedId } = session.metadata
 
     const result: CapiSendResult = await send({
       paymentIntentId,
@@ -87,8 +94,12 @@ export async function sendOrderPurchaseOnce(
         lastName: order.buyerLastName,
         clientIpAddress: session.metadata.client_ip ?? null,
         clientUserAgent: session.metadata.client_ua ?? null,
-        fbp: session.metadata.fbp ?? null,
+        fbp,
         fbc: session.metadata.fbc ?? null,
+        // The value saved at checkout is the one the browser used, so both events carry the same ID.
+        externalId: isHashedId(savedId) ? savedId : hashedExternalId({ clerkUserId: order.clerkUserId, fbp }),
+        // "Houston, TX" typed as a city is still Houston.
+        location: { ...billing, city: billing?.city || order.customer?.city?.split(',')[0] },
       },
     })
     if (result.ok) return 'sent'

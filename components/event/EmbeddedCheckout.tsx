@@ -13,7 +13,7 @@ import { ticketReturnPath } from '@/lib/tickets/return-path'
 import { CARD_PAYMENT_OPTIONS, WALLET_PAYER_REQUEST, checkoutPaymentMenu, keepWalletRequest, uaFamily, walletCheckingLabel } from '@/lib/tickets/wallet-ui'
 import { browserPurchase, centsToDollars, readBrowserMetaCookies, takePurchaseSlot } from '@/lib/meta/events'
 import { MarketingConsentNotice } from '@/components/legal/MarketingConsentNotice'
-import { setAdvancedMatching, trackAddPaymentInfo, trackPurchase } from '@/lib/meta/pixel'
+import { setAdvancedMatching, setExternalId, trackAddPaymentInfo, trackPurchase } from '@/lib/meta/pixel'
 
 const stripeCache = new Map<string, Promise<Stripe | null>>()
 
@@ -333,6 +333,7 @@ function CheckoutFields({
       clientSecret?: string
       paymentIntentId?: string
       amountCents?: number
+      externalId?: string | null
     }
     if (!res.ok || !data.clientSecret || !data.paymentIntentId) {
       setError(data.error ?? 'Payment could not start.')
@@ -342,6 +343,8 @@ function CheckoutFields({
       setError('The price changed. Reload the page and try again.')
       return null
     }
+    // The same hashed ID the server saved with this payment, so both Purchase events match.
+    setExternalId(data.externalId, 'account')
     return { clientSecret: data.clientSecret, paymentIntentId: data.paymentIntentId }
   }
 

@@ -2,13 +2,15 @@ import { orderBrandParams } from './order-brand'
 import { getPrisma } from '@/lib/tickets/db'
 import { browserPurchase, type PurchasePixel } from './events'
 import { purchaseAdmissions } from './admissions'
+import { hashedExternalId } from './match'
 
 /**
  * What /buy/success needs to fire the browser Purchase after a redirect payment (3DS, bank check).
  * Built on the server from the paid order, so it only exists once payment really succeeded.
  * Same value (all-in amount paid), currency and num_items (people admitted) as the checkout page and the server event.
+ * `guestId` is the hashed browser ID, used when the order has no account, the same choice checkout makes.
  */
-export async function loadPurchasePixel(orderId: string): Promise<(PurchasePixel & { paymentIntentId: string }) | null> {
+export async function loadPurchasePixel(orderId: string, guestId: string | null = null): Promise<(PurchasePixel & { paymentIntentId: string; externalId: string | null }) | null> {
   const order = await getPrisma().order.findUnique({
     where: { id: orderId },
     include: {
@@ -33,5 +35,5 @@ export async function loadPurchasePixel(orderId: string): Promise<(PurchasePixel
     }))),
     brand: await orderBrandParams(order.id),
   })
-  return pixel ? { ...pixel, paymentIntentId } : null
+  return pixel ? { ...pixel, paymentIntentId, externalId: hashedExternalId({ clerkUserId: order.clerkUserId }) ?? guestId } : null
 }

@@ -7,6 +7,7 @@ import { heldAdmissions, lockTicketType, releaseExpiredEmbeddedHolds, releaseSig
 import { consumeRateLimit } from './rate-limit'
 import { stripePayments, type TicketPayments } from './payments'
 import { clerkUserMetadata } from '@/lib/accounts/clerk-id'
+import { metaMatchMetadata, type MetaMatchInput } from '@/lib/meta/events'
 import { checkoutBuyerMetadata } from './buyer'
 import { blockedEmailTldMessage } from './email-typo'
 import { usableExternalUrl } from './posh'
@@ -26,6 +27,8 @@ export type CheckoutInput = {
   idempotencyKey: string
   rateSubject: string
   clerkUserId?: string | null
+  /** Facebook cookies, IP, user agent and hashed visitor ID, stored in Stripe metadata for the Meta server event. */
+  attribution?: MetaMatchInput
 }
 
 export type CheckoutResult =
@@ -112,6 +115,7 @@ export async function createTicketCheckout(
       gender: input.gender,
     }),
     ...clerkUserMetadata(input.clerkUserId),
+    ...metaMatchMetadata(input.attribution ?? {}),
   })
 }
 

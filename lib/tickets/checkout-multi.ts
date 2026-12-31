@@ -9,6 +9,7 @@ import { loadPerPersonLimits, perPersonLimitError } from './per-person'
 import { stripePayments, type TicketPayments } from './payments'
 import { clerkUserMetadata } from '@/lib/accounts/clerk-id'
 import { utmMetadata, type Utm } from '@/lib/attribution/utm'
+import { metaMatchMetadata, type MetaMatchInput } from '@/lib/meta/events'
 import { checkoutBuyerMetadata } from './buyer'
 import { blockedEmailTldMessage } from './email-typo'
 import type { EmailSender } from './email'
@@ -41,6 +42,8 @@ export type MultiCheckoutInput = {
   clerkUserId?: string | null
   promoCodeId?: string | null
   utm?: Utm
+  /** Facebook cookies, IP, user agent and hashed visitor ID, stored in Stripe metadata for the Meta server event. */
+  attribution?: MetaMatchInput
 }
 
 export type MultiCheckoutResult =
@@ -298,6 +301,7 @@ export async function createMultiTicketCheckout(
       gender: input.gender,
     }),
     ...clerkUserMetadata(input.clerkUserId),
+    ...metaMatchMetadata(input.attribution ?? {}),
     ...utmMetadata(input.utm),
   })
 }

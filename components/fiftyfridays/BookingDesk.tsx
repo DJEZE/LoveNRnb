@@ -7,7 +7,7 @@ import { FF, OCCASIONS, OWNER_SECTIONS, PLAN_SECTIONS } from '@/lib/fiftyfridays
 import type { PublicFriday, PublicNight } from '@/lib/fiftyfridays/public'
 import { browserSourceDomain } from '@/lib/meta/brand-params'
 import { centsToDollars, readBrowserMetaCookies } from '@/lib/meta/events'
-import { fbq, setAdvancedMatching, trackInitiateCheckout } from '@/lib/meta/pixel'
+import { fbq, setAdvancedMatching, setExternalId, trackInitiateCheckout } from '@/lib/meta/pixel'
 import { buyerFeeQuote } from '@/lib/tickets/buyer-fee'
 import { formatCents } from '@/lib/tickets/money'
 import { ticketReturnPath } from '@/lib/tickets/return-path'
@@ -149,6 +149,7 @@ export function BookingDesk({ fridays, initial, publishableKey }: { fridays: Pub
   const startPayment: StartPayment = async () => {
     const r = await sendFresh()
     if (r.data.state !== 'pay') return { error: String(r.data.error ?? 'Payment could not start.') }
+    setExternalId(r.data.externalId as string | null, 'account')
     return { clientSecret: String(r.data.clientSecret), paymentIntentId: String(r.data.paymentIntentId), amountCents: Number(r.data.amountCents) }
   }
 

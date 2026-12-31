@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
+import { cookies } from 'next/headers'
 import { Navigation } from '@/components/Navigation'
 import { Footer } from '@/components/Footer'
 import { ReadyReturn } from '@/components/tickets/ReadyReturn'
@@ -8,6 +9,7 @@ import { ConfirmingNotice, UnauthorizedNotice } from '@/components/tickets/Retur
 import { TicketReturnPoller } from '@/components/tickets/TicketReturnPoller'
 import { SampleBanner } from '@/components/tickets/SampleBanner'
 import { BuySuccessPurchase } from '@/components/meta/BuySuccessPurchase'
+import { cookieExternalId } from '@/lib/meta/match'
 import { loadPurchasePixel } from '@/lib/meta/purchase-pixel'
 import { ConfigError } from '@/lib/tickets/config'
 import { brevoSender } from '@/lib/tickets/email'
@@ -63,11 +65,11 @@ export default async function BuySuccessPage({
     if (view.failureReason === 'sold_out_at_payment') {
       return <Shell sample={view.isSample}><SoldOut view={view} /></Shell>
     }
-    const purchase = view.isSample ? null : await loadPurchasePixel(result.orderId).catch(() => null)
+    const purchase = view.isSample ? null : await loadPurchasePixel(result.orderId, cookieExternalId(await cookies())).catch(() => null)
     return (
       <Shell sample={view.isSample}>
         <ReadyReturn view={view} signedIn={Boolean(userId)} />
-        {purchase ? <BuySuccessPurchase purchase={purchase} paymentIntentId={purchase.paymentIntentId} /> : null}
+        {purchase ? <BuySuccessPurchase purchase={purchase} paymentIntentId={purchase.paymentIntentId} externalId={purchase.externalId} /> : null}
       </Shell>
     )
   } catch (error) {

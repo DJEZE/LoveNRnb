@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { readClerkUserId } from '@/lib/accounts/session'
+import { requestMatch } from '@/lib/meta/match'
 import { ConfigError } from '@/lib/tickets/config'
 import { createTicketCheckout } from '@/lib/tickets/checkout'
 import { parsePublicCheckout } from '@/lib/tickets/buyer'
@@ -26,6 +27,7 @@ export async function POST(req: NextRequest) {
     }
     const buyer = parsePublicCheckout(body ?? {})
     if (!buyer.ok) return NextResponse.json({ error: buyer.error }, { status: 400 })
+    const clerkUserId = await readClerkUserId()
     const result = await createTicketCheckout({
       ticketTypeId: body.ticketTypeId,
       quantity: Number(body.quantity),
@@ -37,7 +39,8 @@ export async function POST(req: NextRequest) {
       gender: buyer.buyer.gender,
       idempotencyKey,
       rateSubject,
-      clerkUserId: await readClerkUserId(),
+      clerkUserId,
+      attribution: requestMatch(req, clerkUserId),
     })
     if (!result.ok) {
       const headers = result.retryAt
