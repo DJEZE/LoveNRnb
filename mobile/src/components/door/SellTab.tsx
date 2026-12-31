@@ -1,17 +1,20 @@
 import * as Crypto from 'expo-crypto'
 import * as Haptics from 'expo-haptics'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useStripeTerminal } from '@stripe/stripe-terminal-react-native'
 import { TapToPayProgress } from '@/components/door/TapToPaySetup'
-import { api, money, type CartItem, type EventTiers, type Quote, type SheetTier } from '@/lib/api'
+import { ApiError, api, money, type CartItem, type EventTiers, type Quote, type SheetTier } from '@/lib/api'
 import { useTokenGetter } from '@/lib/auth'
 import { CUSTOM_NOTE_MAX, customAmountProblem, doorPriceLabel, parseDollars } from '@/lib/custom-ticket'
+import { QUOTE_WAIT_MS, cartKey, createQuoter, estimateCents } from '@/lib/door-quote'
 import { TAP_TO_PAY_ENABLED, useTapToPay } from '@/lib/tap-to-pay'
 import { asTapToPayError, classifyTapToPayError } from '@/lib/tap-to-pay-errors'
 import { startSaleWatch } from '@/lib/tap-to-pay-failure'
 import { useStaffRole } from '@/lib/staff'
 import { colors, radius } from '@/lib/theme'
+
+const quoteProblem = (e: unknown) => (e instanceof ApiError && e.status < 500 ? e.message : 'Could not get the price. Check the signal and try again.')
 
 type Phase = 'cart' | 'preparing' | 'waiting' | 'processing' | 'approved' | 'failed'
 
@@ -35,7 +38,14 @@ function Sell({ eventId, slug, eventName }: { eventId: string; slug: string; eve
   const [event, setEvent] = useState<EventTiers | null>(null)
   const [error, setError] = useState('')
   const [qty, setQty] = useState<Record<string, number>>({})
-  const [quote, setQuote] = useState<Quote | null>(null)
+  // Every cart the server has priced, so going back to one is instant.
+  const [quotes, setQuotes] = useState<Record<string, Quote>>({})
+  const [lastTotal, setLastTotal] = useState<number | null>(null)
+  const [quoteError, setQuoteError] = useState<{ key: string; message: string } | null>(null)
+  // The button was pressed before the price arrived; the sale starts when it does.
+  const [pricing, setPricing] = useState(false)
+  const press = useRef(0)
+  const priceChanged = useRef(false)
   const [custom, setCustom] = useState(false)
   const [customAmount, setCustomAmount] = useState('')
   const [customNote, setCustomNote] = useState('')
@@ -61,14 +71,28 @@ function Sell({ eventId, slug, eventName }: { eventId: string; slug: string; eve
     [qty],
   )
 
-  // The total always comes from the server's quote, the same one the website and checkout use.
+  const key = cartKey(items)
+  const quote = quotes[key] ?? null
+  const [quoter] = useState(() => createQuoter(api.quote))
+  // Saved under its own cart, so a late answer for an older cart never replaces the current total.
+  const getQuote = useCallback(async (cart: CartItem[]) => {
+    const q = await quoter(cart)
+    setQuotes((cur) => ({ ...cur, [cartKey(cart)]: q }))
+    setLastTotal(q.totalCents)
+    return q
+  }, [quoter])
+
+  useEffect(() => { saleKey.current = Crypto.randomUUID() }, [items])
+
+  // The amount charged always comes from the server's quote, the same one the website and checkout use.
   useEffect(() => {
-    saleKey.current = Crypto.randomUUID()
-    if (items.length === 0) { setQuote(null); return }
+    if (items.length === 0 || quote) return
     let alive = true
-    api.quote(items).then((q) => { if (alive) setQuote(q) }).catch(() => { if (alive) setQuote(null) })
-    return () => { alive = false }
-  }, [items])
+    const timer = setTimeout(() => {
+      getQuote(items).catch((e) => { if (alive) setQuoteError({ key, message: quoteProblem(e) }) })
+    }, QUOTE_WAIT_MS)
+    return () => { alive = false; clearTimeout(timer) }
+  }, [items, key, quote, getQuote])
 
   // As soon as the customer taps and the reader starts working, swap "hold near the phone" for "Processing…".
   useEffect(() => {
@@ -83,7 +107,14 @@ function Sell({ eventId, slug, eventName }: { eventId: string; slug: string; eve
   const customProblem = custom ? customAmountProblem(customCents) : null
   // Tickets: the server's quote. Custom: exactly what staff typed, nothing added.
   const totalCents = custom ? (customProblem ? null : customCents) : quote?.totalCents ?? null
+  // On screen only: the tickets' own all-in prices until the server's total arrives.
+  const loading = !custom && items.length > 0 && !quote
+  const shownCents = loading ? estimateCents(items, tiers) ?? lastTotal : totalCents
+  const priceProblem = loading && quoteError?.key === key ? quoteError.message : ''
+  /** Changing the sale while the button waits for a price calls that press off. */
+  const stopWaiting = () => { press.current += 1; setPricing(false) }
   const toggleCustom = () => {
+    stopWaiting()
     setHint('')
     setQty({})
     setCustomAmount(''); setCustomNote('')
@@ -91,6 +122,8 @@ function Sell({ eventId, slug, eventName }: { eventId: string; slug: string; eve
     saleKey.current = Crypto.randomUUID()
   }
   const change = (t: SheetTier, delta: number) => {
+    stopWaiting()
+    setQuoteError(null)
     setHint('')
     setQty((cur) => ({ ...cur, [t.id]: Math.max(0, Math.min(t.maxPurchases, (cur[t.id] ?? 0) + delta)) }))
   }
@@ -104,12 +137,26 @@ function Sell({ eventId, slug, eventName }: { eventId: string; slug: string; eve
   const charge = async () => {
     if (busy) return
     if (customProblem) { setHint(customProblem); return }
-    if (totalCents === null || (!custom && items.length === 0)) { setHint('Choose at least one ticket first.'); return }
+    if (!custom && items.length === 0) { setHint('Choose at least one ticket first.'); return }
     setHint('')
+    let total = totalCents
+    if (total === null) {
+      const mine = ++press.current
+      setQuoteError(null)
+      setPricing(true)
+      try {
+        total = (await getQuote(items)).totalCents
+      } catch (e) {
+        if (press.current === mine) { setPricing(false); setHint(quoteProblem(e)) }
+        return
+      }
+      if (press.current !== mine || !mounted.current) return
+      setPricing(false)
+    }
     setAttempt(null)
     setPhase('preparing')
     // Until this sale has a result on screen, a failure is also saved and sent as a phone notification.
-    const watch = startSaleWatch({ amount: money(totalCents), eventName, isOnScreen: () => mounted.current })
+    const watch = startSaleWatch({ amount: money(total), eventName, isOnScreen: () => mounted.current })
     const fail = (message: string) => { showFailure(message); watch.failed(message) }
     try {
       // Setup is normally done already (it runs when the app opens). If not, this finishes it and shows progress.
@@ -117,10 +164,16 @@ function Sell({ eventId, slug, eventName }: { eventId: string; slug: string; eve
       if (!ready.ok) { fail(ready.message || 'Tap to Pay could not start.'); return }
       const start = await api.terminalPayment(getToken, {
         eventId,
-        ...(custom ? { custom: { amountCents: totalCents, note: customNote.trim() } } : { items }),
+        ...(custom ? { custom: { amountCents: total, note: customNote.trim() } } : { items }),
         email: email.trim(), phone: phone.trim(), idempotencyKey: saleKey.current,
       })
-      if (start.amountCents !== totalCents) { fail('The price changed. Start the sale again.'); return }
+      if (start.amountCents !== total) {
+        // The saved prices are out of date: drop them and get fresh ones.
+        setQuotes({})
+        priceChanged.current = true
+        fail('The price changed. Start the sale again.')
+        return
+      }
       setAttempt({ id: start.paymentIntentId, amountCents: start.amountCents })
       const got = await retrievePaymentIntent(start.clientSecret)
       if (got.error) { fail(got.error.message); return }
@@ -142,6 +195,8 @@ function Sell({ eventId, slug, eventName }: { eventId: string; slug: string; eve
   }
 
   const newSale = () => {
+    stopWaiting()
+    priceChanged.current = false
     setCustom(false); setCustomAmount(''); setCustomNote('')
     setQty({}); setEmail(''); setPhone(''); setPaid(null); setAttempt(null); setFailure(''); setHint('')
     saleKey.current = Crypto.randomUUID()
@@ -152,6 +207,8 @@ function Sell({ eventId, slug, eventName }: { eventId: string; slug: string; eve
     saleKey.current = Crypto.randomUUID()
     setFailure('')
     setPhase('cart')
+    // After a price change, staff see the new total before anything is charged.
+    if (priceChanged.current) { priceChanged.current = false; return }
     void charge()
   }
 
@@ -233,24 +290,24 @@ function Sell({ eventId, slug, eventName }: { eventId: string; slug: string; eve
             <TextInput style={s.input} value={customNote} onChangeText={setCustomNote} placeholder="Note (optional)" placeholderTextColor="#666" maxLength={CUSTOM_NOTE_MAX} />
           </>
         ) : null}
-        <TextInput style={s.input} value={email} onChangeText={setEmail} placeholder="Buyer email (optional)" placeholderTextColor="#666" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
-        <TextInput style={s.input} value={phone} onChangeText={setPhone} placeholder="Buyer phone (optional)" placeholderTextColor="#666" keyboardType="phone-pad" />
-        {quote && !custom ? (
+        <TextInput style={s.input} value={email} onChangeText={setEmail} editable={!pricing} placeholder="Buyer email (optional)" placeholderTextColor="#666" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
+        <TextInput style={s.input} value={phone} onChangeText={setPhone} editable={!pricing} placeholder="Buyer phone (optional)" placeholderTextColor="#666" keyboardType="phone-pad" />
+        {!custom && items.length > 0 ? (
           <View style={s.totals}>
-            <Row label="Tickets" value={money(quote.subtotalCents)} />
-            <Row label="Service fee (incl. sales tax)" value={money(quote.feeCents)} />
+            <Row label="Tickets" value={quote ? money(quote.subtotalCents) : '…'} />
+            <Row label="Service fee (incl. sales tax)" value={quote ? money(quote.feeCents) : '…'} />
           </View>
         ) : null}
       </ScrollView>
       {/* Always visible: the total and the button stay at the bottom, no scrolling needed. */}
       <View style={s.bar}>
         <View style={s.row}>
-          <Text style={s.barLabel}>Total</Text>
-          <Text style={s.barTotal}>{totalCents !== null ? money(totalCents) : '—'}</Text>
+          <Text style={s.barLabel}>Total{loading && !priceProblem ? <Text style={s.updating}>  Updating…</Text> : null}</Text>
+          <Text style={s.barTotal}>{shownCents !== null ? money(shownCents) : '—'}</Text>
         </View>
-        {hint ? <Text style={s.hint}>{hint}</Text> : null}
-        <Pressable style={s.btn} onPress={charge}>
-          <Text style={s.btnText}>Tap to Pay on iPhone</Text>
+        {hint || priceProblem ? <Text style={s.hint}>{hint || priceProblem}</Text> : null}
+        <Pressable style={s.btn} onPress={charge} disabled={pricing}>
+          <Text style={s.btnText}>{pricing ? 'Getting the price…' : 'Tap to Pay on iPhone'}</Text>
         </Pressable>
       </View>
     </View>
@@ -319,6 +376,7 @@ const s = StyleSheet.create({
   rowText: { color: colors.text, fontSize: 15 },
   bar: { backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.border, padding: 16, gap: 10 },
   barLabel: { color: colors.muted, fontSize: 14, fontWeight: '700' },
+  updating: { fontSize: 12, fontWeight: '400' },
   barTotal: { color: colors.text, fontSize: 28, fontWeight: '900' },
   hint: { color: colors.gold, fontSize: 13, textAlign: 'center' },
   receipt: { backgroundColor: colors.card, borderRadius: radius.card, padding: 14, gap: 10 },

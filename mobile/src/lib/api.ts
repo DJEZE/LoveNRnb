@@ -265,8 +265,8 @@ export const api = {
   guestlist: (slug: string, offset = 0) =>
     request<Guestlist>(`/api/mobile/events/${encodeURIComponent(slug)}/guestlist${offset > 0 ? `?offset=${offset}` : ''}`),
   eventTiers: (slug: string) => request<EventTiers>(`/api/mobile/events/${encodeURIComponent(slug)}`),
-  quote: (items: CartItem[]) =>
-    request<Quote>('/api/tickets/quote', undefined, { method: 'POST', body: JSON.stringify({ items }) }),
+  quote: (items: CartItem[], signal?: AbortSignal) =>
+    request<Quote>('/api/tickets/quote', undefined, { method: 'POST', body: JSON.stringify({ items }), ...(signal ? { signal } : {}) }),
   accessCode: (slug: string, code: string) =>
     request<{ tiers: SheetTier[] }>('/api/mobile/access-code', undefined, { method: 'POST', body: JSON.stringify({ slug, code }) }),
   promo: (eventId: string, code: string, items: CartItem[], t?: TokenGetter) =>
