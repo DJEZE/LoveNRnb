@@ -13,6 +13,7 @@ import { UTM_KEYS, decodeUtmCookie, encodeUtmCookie, nextUtmCookie, utmFromMetad
 
 process.env.META_CONVERSIONS_API_ACCESS_TOKEN = 'token_for_tests_only'
 
+const noBilling = async () => null // no real Stripe calls from tests
 const PI = 'pi_3Abc123'
 const session = { amount_total: 2349, payment_intent: PI, metadata: { fbp: 'fb.1.1.1' } as Record<string, string> }
 const PII = ['buyer@example.com', '5125550142', 'Jordan', 'Rivera', '203.0.113.9']
@@ -53,10 +54,10 @@ test('fulfillment twice for one PaymentIntent sends exactly one CAPI Purchase', 
   const db = withFakeDb()
   let sends = 0
   const send = async () => { sends += 1; return { ok: true as const, eventId: purchaseEventId(PI), eventsReceived: 1, fbtraceId: 'A1', attempts: 1 } }
-  const first = await sendOrderPurchaseOnce('o1', session, { send })
-  const second = await sendOrderPurchaseOnce('o1', session, { send })
+  const first = await sendOrderPurchaseOnce('o1', session, { location: noBilling, send })
+  const second = await sendOrderPurchaseOnce('o1', session, { location: noBilling, send })
   // two webhooks racing at the same time
-  const [c, d] = await Promise.all([sendOrderPurchaseOnce('o1', session, { send }), sendOrderPurchaseOnce('o1', session, { send })])
+  const [c, d] = await Promise.all([sendOrderPurchaseOnce('o1', session, { location: noBilling, send }), sendOrderPurchaseOnce('o1', session, { location: noBilling, send })])
   assert.equal(first, 'sent')
   assert.equal(second, 'duplicate')
   assert.deepEqual([c, d], ['duplicate', 'duplicate'])
@@ -67,19 +68,19 @@ test('fulfillment twice for one PaymentIntent sends exactly one CAPI Purchase', 
 test('a Meta failure releases the claim so a webhook retry can send, and never throws', async () => {
   const db = withFakeDb()
   const fail = async () => ({ ok: false as const, skipped: false, attempts: 3 })
-  assert.equal(await sendOrderPurchaseOnce('o1', session, { send: fail }), 'failed')
+  assert.equal(await sendOrderPurchaseOnce('o1', session, { location: noBilling, send: fail }), 'failed')
   assert.equal(db.sent(), null)
   assert.equal(db.calls.releases, 1)
   let sends = 0
   const ok = async () => { sends += 1; return { ok: true as const, eventId: 'x', eventsReceived: 1, fbtraceId: null, attempts: 1 } }
-  assert.equal(await sendOrderPurchaseOnce('o1', session, { send: ok }), 'sent')
+  assert.equal(await sendOrderPurchaseOnce('o1', session, { location: noBilling, send: ok }), 'sent')
   assert.equal(sends, 1)
 })
 
 test('server Purchase uses all-in amount_total and admissions for num_items', async () => {
   withFakeDb()
   let seen: CapiPurchaseParams | null = null
-  await sendOrderPurchaseOnce('o1', session, { send: async (p) => { seen = p; return { ok: true, eventId: 'x', eventsReceived: 1, fbtraceId: null, attempts: 1 } } })
+  await sendOrderPurchaseOnce('o1', session, { location: noBilling, send: async (p) => { seen = p; return { ok: true, eventId: 'x', eventsReceived: 1, fbtraceId: null, attempts: 1 } } })
   assert.equal(seen!.value, 23.49)
   assert.equal(seen!.numItems, 2)
 })

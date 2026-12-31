@@ -7,9 +7,10 @@ import type { MetaBrandParams } from './brand-params'
  * network failure never throws.
  */
 
-import crypto from 'node:crypto'
 import { normalizeEmail, normalizePhone, purchaseEventId } from './events'
+import { hashLocation, sha256, type BuyerLocation } from './match'
 import { pixelId } from './pixel'
+import { isHashedId } from './visitor'
 
 /**
  * The live ticketing site the events happen on: https://www.lovenrnb.com. The bare lovenrnb.com redirects
@@ -23,10 +24,6 @@ export function metaSiteOrigin(): string {
   } catch {
     return 'https://www.lovenrnb.com'
   }
-}
-
-function sha256(value: string): string {
-  return crypto.createHash('sha256').update(value).digest('hex')
 }
 
 export function hashNormalizedEmail(email: string | null | undefined): string | null {
@@ -59,6 +56,10 @@ export interface CapiUserData {
   clientUserAgent?: string | null
   fbc?: string | null
   fbp?: string | null
+  /** Already hashed (SHA-256). */
+  externalId?: string | null
+  /** The buyer's own location. Hashed here. */
+  location?: BuyerLocation | null
 }
 
 export interface CapiPurchaseParams {
@@ -85,6 +86,8 @@ export function buildCapiUserData(user: CapiUserData): Record<string, unknown> {
   if (ph) ud.ph = ph
   if (fn) ud.fn = fn
   if (ln) ud.ln = ln
+  Object.assign(ud, hashLocation(user.location))
+  if (isHashedId(user.externalId)) ud.external_id = user.externalId
   if (user.clientIpAddress) ud.client_ip_address = user.clientIpAddress
   if (user.clientUserAgent) ud.client_user_agent = user.clientUserAgent
   if (user.fbc) ud.fbc = user.fbc

@@ -1,4 +1,5 @@
 import type { MetaBrandParams } from './brand-params'
+import { CLICK_COOKIE, isHashedId } from './visitor'
 /**
  * Pure Meta event helpers shared by the browser pixel and the Conversions API.
  *
@@ -181,7 +182,7 @@ export function normalizePhone(phone: string): string {
 export function sanitizeMetaClickId(value: string | null | undefined): string | null {
   if (!value) return null
   const trimmed = value.trim()
-  if (!trimmed.startsWith('fb.') || trimmed.length > 200) return null
+  if (!trimmed.startsWith('fb.') || trimmed.length > 500) return null
   if (!/^fb\.[A-Za-z0-9._-]+$/.test(trimmed)) return null
   return trimmed
 }
@@ -200,13 +201,17 @@ export function sanitizeUserAgent(ua: string | null | undefined): string | null 
   return trimmed || null
 }
 
-/** Stripe PaymentIntent metadata keys the webhook fulfill path copies into CAPI. */
-export function metaMatchMetadata(input: {
+export type MetaMatchInput = {
   fbp?: string | null
   fbc?: string | null
   clientIp?: string | null
   clientUserAgent?: string | null
-}): Record<string, string> {
+  /** Already hashed (SHA-256). Anything else is dropped. */
+  externalId?: string | null
+}
+
+/** Stripe PaymentIntent metadata keys the webhook fulfill path copies into CAPI. */
+export function metaMatchMetadata(input: MetaMatchInput): Record<string, string> {
   const out: Record<string, string> = {}
   const fbp = sanitizeMetaClickId(input.fbp)
   const fbc = sanitizeMetaClickId(input.fbc)
@@ -216,6 +221,7 @@ export function metaMatchMetadata(input: {
   if (fbc) out.fbc = fbc
   if (ip) out.client_ip = ip
   if (ua) out.client_ua = ua
+  if (isHashedId(input.externalId)) out.ext_id = input.externalId
   return out
 }
 
@@ -223,13 +229,13 @@ export function readBrowserMetaCookies(): { fbp?: string; fbc?: string } {
   if (typeof document === 'undefined') return {}
   const out: { fbp?: string; fbc?: string } = {}
   const fbp = sanitizeMetaClickId(cookieValue('_fbp'))
-  const fbc = sanitizeMetaClickId(cookieValue('_fbc'))
+  const fbc = sanitizeMetaClickId(cookieValue('_fbc')) ?? sanitizeMetaClickId(cookieValue(CLICK_COOKIE))
   if (fbp) out.fbp = fbp
   if (fbc) out.fbc = fbc
   return out
 }
 
-function cookieValue(name: string): string | null {
+export function cookieValue(name: string): string | null {
   const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`))
   if (!match) return null
   try {

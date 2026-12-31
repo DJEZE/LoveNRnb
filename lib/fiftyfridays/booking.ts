@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import { Prisma } from '@prisma/client'
 import { clerkUserMetadata } from '@/lib/accounts/clerk-id'
-import { metaMatchMetadata } from '@/lib/meta/events'
+import { metaMatchMetadata, type MetaMatchInput } from '@/lib/meta/events'
 import type { Utm } from '@/lib/attribution/utm'
 import { checkoutBuyerMetadata, parsePublicCheckout, splitPersonName } from '@/lib/tickets/buyer'
 import { getPrisma, type Tx } from '@/lib/tickets/db'
@@ -44,7 +44,7 @@ export type BookingContext = {
   rateSubject: string
   clerkUserId?: string | null
   utm?: Utm
-  attribution?: { fbp?: string | null; fbc?: string | null; clientIp?: string | null; clientUserAgent?: string | null }
+  attribution?: MetaMatchInput
 }
 type Deps = { payments?: TicketPayments; sender?: EmailSender; now?: Date }
 export type BookingResult =

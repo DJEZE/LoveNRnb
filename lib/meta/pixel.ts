@@ -7,6 +7,7 @@ import type { MetaBrandParams } from './brand-params'
  */
 
 import { EXISTING_META_PIXEL_ID, normalizeEmail, normalizePhone } from './events'
+import { isHashedId } from './visitor'
 
 declare global {
   interface Window {
@@ -138,6 +139,35 @@ export function trackCompleteRegistration(params?: Record<string, unknown>): voi
 }
 
 let lastMatchKey = ''
+let contact: Record<string, string> = {}
+const externalIds: { guest: string | null; account: string | null } = { guest: null, account: null }
+
+/** The hashed ID the pixel is sending right now. */
+export function currentExternalId(): string | null {
+  return externalIds.account ?? externalIds.guest
+}
+
+/** Each init replaces what the pixel knew before, so contact details and external_id always go together. */
+function applyMatching(): void {
+  const id = pixelId()
+  if (typeof window === 'undefined' || !id) return
+  const externalId = currentExternalId()
+  const data = { ...contact, ...(externalId ? { external_id: externalId } : {}) }
+  if (Object.keys(data).length === 0) return
+  const key = JSON.stringify(data)
+  if (key === lastMatchKey) return
+  lastMatchKey = key
+  fbq('init', id, data)
+}
+
+/**
+ * external_id for every pixel event: a SHA-256, never a raw ID. "account" is the signed-in buyer, or the value
+ * the server saved at checkout, and wins over this browser's "guest" ID.
+ */
+export function setExternalId(hashed: string | null | undefined, kind: keyof typeof externalIds): void {
+  externalIds[kind] = isHashedId(hashed) ? hashed : null
+  applyMatching()
+}
 
 /**
  * Advanced Matching: tells the pixel who the buyer is, so Meta can match the event to their Facebook or
@@ -163,8 +193,6 @@ export function setAdvancedMatching(user: {
   const ln = user.lastName?.trim().toLowerCase() ?? ''
   if (ln) data.ln = ln
   if (Object.keys(data).length === 0) return
-  const key = JSON.stringify(data)
-  if (key === lastMatchKey) return
-  lastMatchKey = key
-  fbq('init', id, data)
+  contact = data
+  applyMatching()
 }

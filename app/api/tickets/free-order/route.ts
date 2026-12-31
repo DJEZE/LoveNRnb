@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { readClerkUserId } from '@/lib/accounts/session'
+import { requestMatch } from '@/lib/meta/match'
 import { ConfigError } from '@/lib/tickets/config'
 import { completeFreePromoOrder } from '@/lib/tickets/free-order'
 import { freeOrderClientSecret } from '@/lib/tickets/return-access'
@@ -28,6 +29,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Choose at least one ticket.' }, { status: 400 })
     }
 
+    const clerkUserId = await readClerkUserId()
+    const match = requestMatch(req, clerkUserId, body)
     const result = await completeFreePromoOrder({
       items: body.items,
       firstName: body.firstName,
@@ -38,13 +41,8 @@ export async function POST(req: NextRequest) {
       promoCodeId: body.promoCodeId,
       idempotencyKey,
       rateSubject,
-      clerkUserId: await readClerkUserId(),
-      attribution: {
-        fbp: typeof body.fbp === 'string' ? body.fbp : null,
-        fbc: typeof body.fbc === 'string' ? body.fbc : null,
-        clientIp: rateSubject,
-        clientUserAgent: req.headers.get('user-agent'),
-      },
+      clerkUserId,
+      attribution: match,
     })
 
     if (!result.ok) {
@@ -58,6 +56,7 @@ export async function POST(req: NextRequest) {
       paymentIntentId: result.paymentIntentId,
       clientSecret: freeOrderClientSecret(result.paymentIntentId),
       amountCents: result.amountCents,
+      externalId: match.externalId,
     })
   } catch (error) {
     if (error instanceof ConfigError) {

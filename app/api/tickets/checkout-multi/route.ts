@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { readClerkUserId } from '@/lib/accounts/session'
 import { UTM_COOKIE, decodeUtmCookie } from '@/lib/attribution/utm'
+import { requestMatch } from '@/lib/meta/match'
 import { ConfigError } from '@/lib/tickets/config'
 import { createMultiTicketCheckout } from '@/lib/tickets/checkout-multi'
 import { parsePublicCheckout } from '@/lib/tickets/buyer'
@@ -29,6 +30,7 @@ export async function POST(req: NextRequest) {
     const buyer = parsePublicCheckout(body)
     if (!buyer.ok) return NextResponse.json({ error: buyer.error }, { status: 400 })
 
+    const clerkUserId = await readClerkUserId()
     const result = await createMultiTicketCheckout({
       items: body.items,
       name: buyer.buyer.name,
@@ -39,7 +41,8 @@ export async function POST(req: NextRequest) {
       gender: buyer.buyer.gender,
       idempotencyKey,
       rateSubject,
-      clerkUserId: await readClerkUserId(),
+      clerkUserId,
+      attribution: requestMatch(req, clerkUserId),
       promoCodeId: typeof body.promoCodeId === 'string' ? body.promoCodeId : null,
       utm: decodeUtmCookie(req.cookies.get(UTM_COOKIE)?.value),
     })

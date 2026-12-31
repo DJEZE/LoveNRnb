@@ -4,7 +4,8 @@ import { useUser } from '@clerk/nextjs'
 import { usePathname } from 'next/navigation'
 import { useEffect } from 'react'
 import { COMPLETE_REGISTRATION_PARAMS, isMetaExcludedPath, takeRegistrationSlot } from '@/lib/meta/events'
-import { pixelId, setAdvancedMatching, trackCompleteRegistration } from '@/lib/meta/pixel'
+import { pixelId, setAdvancedMatching, setExternalId, trackCompleteRegistration } from '@/lib/meta/pixel'
+import { browserSha256 } from '@/lib/meta/visitor'
 
 const memory = new Set<string>()
 
@@ -54,6 +55,7 @@ export function useCompleteRegistration(): void {
 export function useSignedInMatching(): void {
   const { isLoaded, isSignedIn, user } = useUser()
   const pathname = usePathname() ?? ''
+  const userId = user?.id ?? null
   const email = user?.primaryEmailAddress?.emailAddress ?? null
   const phone = user?.primaryPhoneNumber?.phoneNumber ?? null
   const firstName = user?.firstName ?? null
@@ -62,6 +64,15 @@ export function useSignedInMatching(): void {
     if (!isLoaded || !isSignedIn || isMetaExcludedPath(pathname)) return
     setAdvancedMatching({ email, phone, firstName, lastName })
   }, [isLoaded, isSignedIn, pathname, email, phone, firstName, lastName])
+
+  // The account's hashed ID replaces the guest one, and goes away again on sign-out.
+  useEffect(() => {
+    if (!isLoaded) return
+    if (!userId) { setExternalId(null, 'account'); return }
+    let current = true
+    void browserSha256(userId).then((hashed) => { if (current) setExternalId(hashed, 'account') })
+    return () => { current = false }
+  }, [isLoaded, userId])
 }
 
 export function MetaCompleteRegistration() {

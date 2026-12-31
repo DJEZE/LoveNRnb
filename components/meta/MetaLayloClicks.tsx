@@ -2,12 +2,12 @@
 
 import { useEffect } from 'react'
 import { isLayloUrl, leadForPath } from '@/lib/meta/events'
-import { trackLead } from '@/lib/meta/pixel'
+import { currentExternalId, trackLead } from '@/lib/meta/pixel'
 
 /**
  * Laylo sign-ups happen on laylo.com, where our pixel cannot see them. So every click on a Laylo link
  * (nav, calendar, event and Live pages) sends a Lead: the browser pixel plus the Conversions API copy,
- * both with the same event id so Meta counts it once. Sends only the form name and the page path.
+ * both with the same event id so Meta counts it once. Sends only the form name, the page path and the pixel's hashed visitor ID.
  * Renders nothing and never blocks the click.
  */
 export function MetaLayloClicks() {
@@ -24,7 +24,7 @@ export function MetaLayloClicks() {
         void fetch('/api/meta/lead', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ eventId: lead.eventId, contentName: 'laylo', path: window.location.pathname }),
+          body: JSON.stringify({ eventId: lead.eventId, contentName: 'laylo', path: window.location.pathname, externalId: currentExternalId() }),
           keepalive: true,
         }).catch(() => {})
       } catch {

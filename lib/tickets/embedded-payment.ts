@@ -1,6 +1,6 @@
 import crypto from 'node:crypto'
 import { clerkUserMetadata } from '@/lib/accounts/clerk-id'
-import { metaMatchMetadata } from '../meta/events'
+import { metaMatchMetadata, type MetaMatchInput } from '../meta/events'
 import { utmMetadata, type Utm } from '@/lib/attribution/utm'
 import { checkoutBuyerMetadata, parsePublicCheckout } from './buyer'
 import { CARD_MIN_CHARGE_CENTS } from './buyer-fee'
@@ -49,13 +49,8 @@ export type EmbeddedPaymentDraft = {
   savePaymentMethod?: boolean
   /** UTM values from the first-party cookie. Copied to PaymentIntent metadata, then to the order. */
   utm?: Utm
-  /** Facebook click cookies plus the request IP and user agent. Stored on the PaymentIntent for CAPI. */
-  attribution?: {
-    fbp?: string | null
-    fbc?: string | null
-    clientIp?: string | null
-    clientUserAgent?: string | null
-  }
+  /** Facebook cookies, IP, user agent and hashed visitor ID, stored in Stripe metadata for the Meta server event. */
+  attribution?: MetaMatchInput
 }
 
 export type EmbeddedPaymentResult =
@@ -160,12 +155,7 @@ export async function createEmbeddedPayment(
     ...clerkUserMetadata(input.clerkUserId),
     ...utmMetadata(input.utm),
     ...(charge.promoCodeId ? { promo_code_id: charge.promoCodeId, discount_cents: String(charge.discountCents) } : {}),
-    ...metaMatchMetadata({
-      fbp: input.attribution?.fbp,
-      fbc: input.attribution?.fbc,
-      clientIp: input.attribution?.clientIp,
-      clientUserAgent: input.attribution?.clientUserAgent,
-    }),
+    ...metaMatchMetadata(input.attribution ?? {}),
   }
 
   const payments = deps?.payments ?? stripePayments()

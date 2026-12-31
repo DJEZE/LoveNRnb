@@ -1,5 +1,5 @@
 import { clerkUserMetadata } from '@/lib/accounts/clerk-id'
-import { metaMatchMetadata } from '@/lib/meta/events'
+import { metaMatchMetadata, type MetaMatchInput } from '@/lib/meta/events'
 import { checkoutBuyerMetadata, parsePublicCheckout } from './buyer'
 import { MULTI_CHECKOUT_RATE_ROUTE, releaseUnstampedHolds, reserveMultiHolds } from './checkout-multi'
 import { assertTestStripeKey, requireEnv } from './config'
@@ -24,7 +24,7 @@ export type FreeOrderDraft = {
   rateSubject: string
   clerkUserId?: string | null
   /** Facebook click cookies plus IP and user agent, stored for the Meta server event. */
-  attribution?: { fbp?: string | null; fbc?: string | null; clientIp?: string | null; clientUserAgent?: string | null }
+  attribution?: MetaMatchInput
 }
 
 export type FreeOrderResult =

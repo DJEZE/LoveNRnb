@@ -20,7 +20,7 @@ import { MarketingConsentNotice } from '@/components/legal/MarketingConsentNotic
 import { formatCents } from '@/lib/tickets/money'
 import { tierSaleLabel, tierSaleState } from '@/lib/tickets/offer'
 import { centsToDollars, purchaseEventId, readBrowserMetaCookies, takePurchaseSlot } from '@/lib/meta/events'
-import { setAdvancedMatching, trackAddToCart, trackInitiateCheckout, trackPurchase } from '@/lib/meta/pixel'
+import { setAdvancedMatching, setExternalId, trackAddToCart, trackInitiateCheckout, trackPurchase } from '@/lib/meta/pixel'
 import { ticketReturnPath } from '@/lib/tickets/return-path'
 
 const EmbeddedCheckout = dynamic(
@@ -762,7 +762,7 @@ export function TicketSheet({
           ...readBrowserMetaCookies(),
         }),
       })
-      const data = await res.json().catch(() => ({})) as { error?: string; paymentIntentId?: string; clientSecret?: string }
+      const data = await res.json().catch(() => ({})) as { error?: string; paymentIntentId?: string; clientSecret?: string; externalId?: string | null }
       if (!res.ok || !data.paymentIntentId || !data.clientSecret) {
         if (res.status === 400 || res.status === 409) idempotencyKey.current = null
         setError(data.error ?? 'Could not complete that order.')
@@ -773,6 +773,7 @@ export function TicketSheet({
       if (eventId && eventName) {
         try {
           if (takePurchaseSlot(data.paymentIntentId, window.sessionStorage)) {
+            setExternalId(data.externalId, 'account')
             setAdvancedMatching(parsed.buyer)
             trackPurchase({
               content_name: eventName,

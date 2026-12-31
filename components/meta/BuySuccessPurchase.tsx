@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 import { takePurchaseSlot, type PurchasePixel } from '@/lib/meta/events'
-import { fbq, pixelId } from '@/lib/meta/pixel'
+import { fbq, pixelId, setExternalId } from '@/lib/meta/pixel'
 
 /**
  * /buy/success is a no-pixel page (its URL can carry payment secrets), and redirect payments (3DS, bank
@@ -10,7 +10,7 @@ import { fbq, pixelId } from '@/lib/meta/pixel'
  * succeeded, this loads just the pixel, removes the query string so Meta never sees client secrets, and
  * sends the one Purchase. Renders nothing.
  */
-export function BuySuccessPurchase({ purchase, paymentIntentId }: { purchase: PurchasePixel; paymentIntentId: string }) {
+export function BuySuccessPurchase({ purchase, paymentIntentId, externalId }: { purchase: PurchasePixel; paymentIntentId: string; externalId: string | null }) {
   useEffect(() => {
     const id = pixelId()
     if (!id) return
@@ -49,7 +49,8 @@ export function BuySuccessPurchase({ purchase, paymentIntentId }: { purchase: Pu
       document.head.appendChild(script)
       fbq('init', id)
     }
+    setExternalId(externalId, 'account')
     fbq('track', 'Purchase', purchase.params, { eventID: purchase.eventId })
-  }, [purchase, paymentIntentId])
+  }, [purchase, paymentIntentId, externalId])
   return null
 }
