@@ -58,7 +58,7 @@ export async function sendOrderPurchaseOnce(
     const order = await prisma.order.findUnique({
       where: { id: orderId },
       include: {
-        customer: { select: { city: true } },
+        customer: { select: { city: true, birthday: true } },
         items: { include: { ticketType: { select: { bundleSize: true, isTable: true } } } },
         tickets: { take: 1, include: { ticketType: { include: { event: true } } } },
       },
@@ -92,6 +92,8 @@ export async function sendOrderPurchaseOnce(
         phone: order.buyerPhone ?? order.phone,
         firstName: order.buyerFirstName,
         lastName: order.buyerLastName,
+        gender: order.buyerGender,
+        birthday: order.customer?.birthday,
         clientIpAddress: session.metadata.client_ip ?? null,
         clientUserAgent: session.metadata.client_ua ?? null,
         fbp,

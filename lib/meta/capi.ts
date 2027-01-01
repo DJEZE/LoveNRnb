@@ -7,8 +7,8 @@ import type { MetaBrandParams } from './brand-params'
  * network failure never throws.
  */
 
-import { normalizeEmail, normalizePhone, purchaseEventId } from './events'
-import { hashLocation, sha256, type BuyerLocation } from './match'
+import { normalizeEmail, normalizeGender, normalizeName, normalizePhone, purchaseEventId } from './events'
+import { hashLocation, normalizeBirthday, sha256, type BuyerLocation } from './match'
 import { pixelId } from './pixel'
 import { isHashedId } from './visitor'
 
@@ -41,8 +41,7 @@ export function hashNormalizedPhone(phone: string | null | undefined): string | 
 }
 
 function hashName(value: string | null | undefined): string | null {
-  if (!value) return null
-  const normalized = value.trim().toLowerCase()
+  const normalized = normalizeName(value)
   if (!normalized) return null
   return sha256(normalized)
 }
@@ -52,6 +51,10 @@ export interface CapiUserData {
   phone?: string | null
   firstName?: string | null
   lastName?: string | null
+  /** What the buyer picked at checkout. */
+  gender?: string | null
+  /** From the buyer's account profile, when they saved one. */
+  birthday?: Date | null
   clientIpAddress?: string | null
   clientUserAgent?: string | null
   fbc?: string | null
@@ -86,6 +89,10 @@ export function buildCapiUserData(user: CapiUserData): Record<string, unknown> {
   if (ph) ud.ph = ph
   if (fn) ud.fn = fn
   if (ln) ud.ln = ln
+  const ge = normalizeGender(user.gender)
+  const db = normalizeBirthday(user.birthday)
+  if (ge) ud.ge = sha256(ge)
+  if (db) ud.db = sha256(db)
   Object.assign(ud, hashLocation(user.location))
   if (isHashedId(user.externalId)) ud.external_id = user.externalId
   if (user.clientIpAddress) ud.client_ip_address = user.clientIpAddress

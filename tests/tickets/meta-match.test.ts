@@ -126,3 +126,24 @@ test('both hosted checkout routes store the signals', () => {
     assert.match(readFileSync(new URL(`../../lib/tickets/${name}.ts`, import.meta.url), 'utf8'), /\.\.\.metaMatchMetadata\(input\.attribution/)
   }
 })
+
+test('gender and date of birth: hashed, from the buyer only, and left out when not given or under 18', async () => {
+  const at = (years: number) => { const d = new Date(new Date().toISOString().slice(0, 10)); d.setUTCFullYear(d.getUTCFullYear() - years); return d }
+  orderWith({ buyerGender: 'FEMALE', customer: { city: null, birthday: new Date('1997-02-16') } })
+  const sent = await sentUser({}, async () => null)
+  assert.equal(sent.ge, sha('f'))
+  assert.equal(sent.db, '01acdbf6ec7b4f478a225f1a246e5d6767eeab1a7ffa17f025265b5b94f40f0c', 'Meta’s own example')
+  assert.equal(buildCapiUserData({ gender: 'MALE' }).ge, sha('m'))
+  for (const gender of ['PREFER_NOT_TO_SAY', 'NON_BINARY', '', null]) assert.deepEqual(buildCapiUserData({ gender }), {})
+  for (const birthday of [at(17), at(5), new Date('0097-02-16'), new Date('bad'), null]) assert.deepEqual(buildCapiUserData({ birthday }), {})
+  assert.ok('db' in buildCapiUserData({ birthday: at(18) }))
+  orderWith({ buyerGender: 'PREFER_NOT_TO_SAY', customer: null })
+  const none = await sentUser({}, async () => null)
+  assert.ok(!('ge' in none) && !('db' in none))
+})
+
+test('names drop punctuation and use one form of each accent', () => {
+  assert.deepEqual(buildCapiUserData({ firstName: 'Vale\u0301ry', lastName: "O'Neal" }), { fn: '08e1996b5dd49e62a4b4c010d44e4345592a863bb9f8e3976219bac29417149c', ln: sha('oneal') })
+  assert.equal(buildCapiUserData({ lastName: 'Smith-Jones' }).ln, sha('smithjones'))
+  assert.deepEqual(buildCapiUserData({ firstName: '-' }), {})
+})
