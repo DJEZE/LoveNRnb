@@ -6,16 +6,8 @@ import { canOptimizeImage, webImageSrc } from '@/lib/tickets/event-images'
 
 type Size = { width: number; height: number }
 
-/** Until the photo has loaded we don't know its shape. Most flyers are portrait. */
+/** Until the flyer has loaded we don't know its shape. Most flyers are portrait. */
 const UNKNOWN_SIZE: Size = { width: 4, height: 5 }
-
-/**
- * As tall as the photo at full width, but short enough that the event name still clears the site header
- * and the Buy tickets bar. The hero always spans the full screen width.
- */
-function heroHeight({ width, height }: Size) {
-  return `min(${((height / width) * 100).toFixed(3)}vw, 85svh, 100svh - 17rem)`
-}
 
 export function ImageCarousel({
   images,
@@ -33,7 +25,8 @@ export function ImageCarousel({
   const gallery = variant === 'gallery'
   const poster = frame === 'poster' && !gallery
   const hero = !gallery && !poster
-  const [sizes, setSizes] = useState<Record<string, Size>>({})
+  // The first image (the flyer) sets the shape of the whole hero, so the height never changes while swiping.
+  const [flyer, setFlyer] = useState(UNKNOWN_SIZE)
 
   useEffect(() => {
     const el = ref.current
@@ -75,8 +68,8 @@ export function ImageCarousel({
     <div className="relative">
       <div
         ref={ref}
-        className={`flex overflow-x-auto snap-x snap-mandatory scrollbar-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white${hero ? ' transition-[height] duration-300 motion-reduce:transition-none' : ''}`}
-        style={hero ? { scrollbarWidth: 'none', height: heroHeight(sizes[images[current]] ?? UNKNOWN_SIZE), minHeight: '240px' } : { scrollbarWidth: 'none' }}
+        className="flex overflow-x-auto snap-x snap-mandatory scrollbar-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
+        style={hero ? { scrollbarWidth: 'none', aspectRatio: `${flyer.width} / ${flyer.height}` } : { scrollbarWidth: 'none' }}
         aria-roledescription="carousel"
         role="group"
         aria-label={gallery || !alt ? 'Event photos' : `${alt} photos`}
@@ -89,19 +82,6 @@ export function ImageCarousel({
             data-idx={idx}
             className={`relative shrink-0 w-full snap-center ${gallery ? 'h-64 sm:h-80' : ''} ${poster ? 'aspect-[4/5]' : ''} ${hero ? 'h-full overflow-hidden' : ''}`}
           >
-            {/* A blurred copy fills whatever space the whole photo leaves. Tiny file: it is only ever seen blurred. */}
-            {hero ? (
-              <div aria-hidden="true" className="absolute inset-0">
-                <CarouselImage
-                  src={webImageSrc(url)}
-                  alt=""
-                  optimized={canOptimizeImage(webImageSrc(url))}
-                  priority={false}
-                  sizes="64px"
-                  className="scale-125 object-cover blur-2xl brightness-50"
-                />
-              </div>
-            ) : null}
             <CarouselImage
               src={webImageSrc(url)}
               alt={alt ? `${alt} ${idx + 1} of ${images.length}` : ''}
@@ -114,8 +94,8 @@ export function ImageCarousel({
                     ? '(min-width: 1024px) 340px, 100vw'
                     : '100vw'
               }
-              className={hero ? 'object-contain' : `object-cover ${gallery ? 'object-center' : 'object-top'}`}
-              onSize={hero ? (size) => setSizes((known) => ({ ...known, [url]: size })) : undefined}
+              className={hero ? (idx === 0 ? 'object-contain' : 'object-cover object-center') : `object-cover ${gallery ? 'object-center' : 'object-top'}`}
+              onSize={hero && idx === 0 ? setFlyer : undefined}
             />
           </div>
         ))}
