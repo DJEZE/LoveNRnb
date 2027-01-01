@@ -3,9 +3,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifyEventManagerAuth } from '@/lib/admin/auth'
 import { isTicketKind, optionalText, parseInventoryCap } from '@/lib/admin/tickets'
 import { parseBundleSize } from '@/lib/tickets/bundle'
+import { saveAutoRelease } from '@/lib/tickets/auto-release'
 import { getPrisma } from '@/lib/tickets/db'
 import { parsePerPersonLimit, savePerPersonLimit } from '@/lib/tickets/per-person'
 import { parseTypeScanRule, saveTypeScanRule, type TypeScanRule } from '@/lib/tickets/type-scan-window'
+import { autoReleaseProblem } from '@/lib/tickets/visibility'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -73,11 +75,29 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if ('promoCodeEligible' in body) updateData.promoCodeEligible = Boolean(body.promoCodeEligible)
   if ('isTable' in body) updateData.isTable = body.isTable === true
 
+  if (body.autoRelease === true) {
+    const current = await getPrisma().ticketType.findUnique({ where: { id } })
+    if (!current) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    const problem = autoReleaseProblem({ ...current, ...updateData })
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 })
+  } else if ('autoRelease' in body || 'visibility' in body) {
+    // Pressing Hide or Show is a person's decision, so it cancels the schedule. Done first: a ticket must never be
+    // reported hidden while its schedule would still show it.
+    await saveAutoRelease(getPrisma(), id, false)
+  }
+
   const ticketType = await getPrisma().ticketType.update({
     where: { id },
     data: updateData as never,
     include: { event: { select: { slug: true } } },
   })
+  if (body.autoRelease === true) {
+    try {
+      await saveAutoRelease(getPrisma(), id, true)
+    } catch {
+      return NextResponse.json({ error: 'Could not turn on the automatic release. Run the ticket_auto_release SQL in Neon first.' }, { status: 500 })
+    }
+  }
   if (scanRule) {
     try {
       await saveTypeScanRule(getPrisma(), id, scanRule)

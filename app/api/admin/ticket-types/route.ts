@@ -3,9 +3,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifyEventManagerAuth } from '@/lib/admin/auth'
 import { isTicketKind, optionalText, parseInventoryCap } from '@/lib/admin/tickets'
 import { parseBundleSize } from '@/lib/tickets/bundle'
+import { saveAutoRelease } from '@/lib/tickets/auto-release'
 import { getPrisma } from '@/lib/tickets/db'
 import { parsePerPersonLimit, savePerPersonLimit } from '@/lib/tickets/per-person'
 import { parseTypeScanRule, saveTypeScanRule } from '@/lib/tickets/type-scan-window'
+import { autoReleaseProblem } from '@/lib/tickets/visibility'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -38,6 +40,19 @@ export async function POST(req: NextRequest) {
   if (scanRule && !scanRule.ok) return NextResponse.json({ error: scanRule.error }, { status: 400 })
   const perPerson = parsePerPersonLimit(body.maxPerPerson)
   if (!perPerson.ok) return NextResponse.json({ error: 'Limit per person must be a whole number from 1 to 100, or blank for no limit.' }, { status: 400 })
+
+  if (body.autoRelease === true) {
+    const problem = autoReleaseProblem({
+      kind: body.kind,
+      priceCents: Number(body.priceCents),
+      visibility: String(body.visibility ?? 'public'),
+      isActive: true,
+      presaleOnly: Boolean(body.presaleOnly),
+      accessCode: body.accessCode ? String(body.accessCode) : null,
+      scheduledReleaseAt: body.scheduledReleaseAt ? String(body.scheduledReleaseAt) : null,
+    })
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 })
+  }
 
   const event = await getPrisma().event.findUnique({ where: { id: String(body.eventId) }, select: { slug: true } })
   const ticketType = await getPrisma().ticketType.create({
@@ -76,6 +91,10 @@ export async function POST(req: NextRequest) {
     try { await saveTypeScanRule(getPrisma(), ticketType.id, scanRule.rule) } catch { limitSaved = false }
   }
 
+  if (body.autoRelease === true) {
+    try { await saveAutoRelease(getPrisma(), ticketType.id, true) } catch { limitSaved = false }
+  }
+
   if (event) {
     revalidatePath(`/e/${event.slug}`)
     revalidateTag('public-events')
@@ -83,7 +102,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (!limitSaved) {
-    return NextResponse.json({ ...ticketType, warning: 'The ticket was added, but its limits or scan restrictions were not saved. Run the ticket SQL migrations first.' }, { status: 201 })
+    return NextResponse.json({ ...ticketType, warning: 'The ticket was added, but its limits, scan restrictions or automatic release were not saved. Run the ticket SQL migrations first.' }, { status: 201 })
   }
   return NextResponse.json(ticketType, { status: 201 })
 }

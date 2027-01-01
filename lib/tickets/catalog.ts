@@ -9,6 +9,7 @@ import { customerValidLabel, customerValidNote, loadTypeScanRules, type TypeScan
 import { formatWhen } from './money'
 import { EVENT_TIME_ZONE } from './zoned-time'
 import { publicVisible } from './visibility'
+import { freshAt, loadAutoReleaseIds, nextChangeAt, withReleases, type Timed } from './auto-release'
 import { isTableTier, ticketsInBundle, ticketsIssuedPerPurchase } from './bundle'
 import { publicLineup, type PublicPerformer } from './performers'
 import { sortTiersCheapestFirst } from './tier-order'
@@ -112,6 +113,7 @@ type TierRow = {
   sortOrder: number
   visibility: string
   accessCode: string | null
+  scheduledReleaseAt: Date | null
   groupId: string | null
 }
 
@@ -328,7 +330,7 @@ function withPersonCap<E extends { ticketTypes: { id: string; maxPerOrder: numbe
   }
 }
 
-async function _listPublicEvents(now: Date): Promise<PublicEvent[]> {
+async function _listPublicEvents(now: Date): Promise<Timed<PublicEvent[]>> {
   const prisma = getPrisma()
   const events = await prisma.event.findMany({
     where: { ...publicEventWhere, ...notRecurring },
@@ -345,34 +347,36 @@ async function _listPublicEvents(now: Date): Promise<PublicEvent[]> {
   ])
   const heldByTier = new Map(holds.map((row) => [row.ticketTypeId, row._sum.admissions ?? 0]))
   const allTierIds = events.flatMap((event) => event.ticketTypes.map((tier) => tier.id))
-  const [limits, rules] = await Promise.all([loadPerPersonLimits(prisma, allTierIds), loadTypeScanRules(prisma, allTierIds)])
+  const [limits, rules, autoIds] = await Promise.all([loadPerPersonLimits(prisma, allTierIds), loadTypeScanRules(prisma, allTierIds), loadAutoReleaseIds(prisma, allTierIds)])
   const [hosts, extra] = await Promise.all([loadEventHosts(events.map((event) => event.id)), loadEventDestinations(events.map((event) => event.id))])
-  return events.map((event) => {
+  const value = events.map((event) => {
     const h = hosts.get(event.id) ?? NO_HOSTS
-    return { ...withEntryNotes(toPublicEvent(withPersonCap(event, limits), heldByTier, now), rules), hosts: h, sites: eventSites(h, extra.get(event.id)) }
+    return { ...withEntryNotes(toPublicEvent(withPersonCap(withReleases(event, autoIds, now), limits), heldByTier, now), rules), hosts: h, sites: eventSites(h, extra.get(event.id)) }
   })
+  return { value, changesAt: nextChangeAt(events.flatMap((event) => event.ticketTypes), autoIds, now) }
 }
 
 const _listPublicEventsCached = unstable_cache(
   () => _listPublicEvents(new Date()),
-  ['public-events'],
+  ['public-events-v2'],
   { revalidate: 30, tags: ['public-events'] },
 )
 
-export function listPublicEvents(now?: Date): Promise<PublicEvent[]> {
-  return now ? _listPublicEvents(now) : _listPublicEventsCached()
+export async function listPublicEvents(now?: Date): Promise<PublicEvent[]> {
+  if (now) return (await _listPublicEvents(now)).value
+  return freshAt(await _listPublicEventsCached(), () => _listPublicEvents(new Date()))
 }
 
 async function loadEventBySlug(
   where: { slug: string; status?: 'published'; confirmation?: 'founder_confirmed' },
   now: Date,
-): Promise<PublicEvent | null> {
+): Promise<Timed<PublicEvent | null>> {
   const prisma = getPrisma()
   const event = await prisma.event.findFirst({
     where,
     include: { venue: true, ticketTypes: true, ticketGroups: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] }, performers: { orderBy: { sortOrder: 'asc' } } },
   })
-  if (!event) return null
+  if (!event) return { value: null, changesAt: null }
   // Run sweep and holds query in parallel — sweep cleans up expired holds,
   // slight staleness on the first load is fine since the purchase flow re-validates
   const [holds] = await Promise.all([
@@ -385,24 +389,26 @@ async function loadEventBySlug(
   ])
   const heldByTier = new Map(holds.map((row) => [row.ticketTypeId, row._sum.admissions ?? 0]))
   const tierIds = event.ticketTypes.map((tier) => tier.id)
-  const [limits, rules] = await Promise.all([loadPerPersonLimits(prisma, tierIds), loadTypeScanRules(prisma, tierIds)])
+  const [limits, rules, autoIds] = await Promise.all([loadPerPersonLimits(prisma, tierIds), loadTypeScanRules(prisma, tierIds), loadAutoReleaseIds(prisma, tierIds)])
   const [hosts, extra] = await Promise.all([loadOneEventHosts(event.id), loadEventDestinations([event.id])])
-  return { ...withEntryNotes(toPublicEvent(withPersonCap(event, limits), heldByTier, now), rules), hosts, sites: eventSites(hosts, extra.get(event.id)) }
+  const value = { ...withEntryNotes(toPublicEvent(withPersonCap(withReleases(event, autoIds, now), limits), heldByTier, now), rules), hosts, sites: eventSites(hosts, extra.get(event.id)) }
+  return { value, changesAt: nextChangeAt(event.ticketTypes, autoIds, now) }
 }
 
 const _getPublicEventBySlugCached = unstable_cache(
   (slug: string) => loadEventBySlug({ slug, ...publicEventWhere }, new Date()),
-  ['public-event-by-slug'],
+  ['public-event-by-slug-v2'],
   { revalidate: 30, tags: ['public-event-by-slug'] },
 )
 
-export function getPublicEventBySlug(slug: string, now?: Date): Promise<PublicEvent | null> {
-  return now ? loadEventBySlug({ slug, ...publicEventWhere }, now) : _getPublicEventBySlugCached(slug)
+export async function getPublicEventBySlug(slug: string, now?: Date): Promise<PublicEvent | null> {
+  const load = (at: Date) => loadEventBySlug({ slug, ...publicEventWhere }, at)
+  return now ? (await load(now)).value : freshAt(await _getPublicEventBySlugCached(slug), () => load(new Date()))
 }
 
 /** Any status, including drafts. Call only after an admin session check. */
-export function getPreviewEventBySlug(slug: string, now = new Date()): Promise<PublicEvent | null> {
-  return loadEventBySlug({ slug }, now)
+export async function getPreviewEventBySlug(slug: string, now = new Date()): Promise<PublicEvent | null> {
+  return (await loadEventBySlug({ slug }, now)).value
 }
 
 function accessCodesMatch(stored: string, given: string): boolean {

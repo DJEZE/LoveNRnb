@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { rateLimited } from '@/lib/security/limit'
 import { buyerFeeQuote } from '@/lib/tickets/buyer-fee'
 import { feeTicketCount, feeUnitsPerPurchase } from '@/lib/tickets/bundle'
-import { publicVisible } from '@/lib/tickets/visibility'
+import { publicVisible, shownVisibility } from '@/lib/tickets/visibility'
+import { loadAutoReleaseIds } from '@/lib/tickets/auto-release'
 import { ConfigError } from '@/lib/tickets/config'
 import { getPrisma } from '@/lib/tickets/db'
 
@@ -38,13 +39,15 @@ export async function POST(req: NextRequest) {
       include: { event: true },
     })
     const byId = new Map(tiers.map((tier) => [tier.id, tier]))
+    const autoIds = await loadAutoReleaseIds(prisma, tiers.map((tier) => tier.id))
+    const now = new Date()
     let subtotalCents = 0
     let ticketCount = 0
     let currency = 'usd'
     let eventId: string | null = null
     for (const item of parsed) {
       const tier = byId.get(item.ticketTypeId)
-      if (!tier || !tier.isActive || !publicVisible(tier.kind)) {
+      if (!tier || !tier.isActive || !publicVisible(tier.kind) || shownVisibility(tier, autoIds.has(tier.id), now) === 'hidden') {
         return NextResponse.json({ error: 'Ticket not found' }, { status: 404 })
       }
       if (tier.event.status !== 'published' || tier.event.confirmation !== 'founder_confirmed') {

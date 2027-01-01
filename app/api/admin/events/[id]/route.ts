@@ -5,6 +5,7 @@ import { longDescriptionError, optionalText, shortDescriptionError } from '@/lib
 import { formatAgePolicy, parseAgeMinimum } from '@/lib/tickets/age'
 import { parseSpotifyTrackUrl } from '@/lib/spotify'
 import { zonedLocalToUtc } from '@/lib/tickets/zoned-time'
+import { loadAutoReleaseIds } from '@/lib/tickets/auto-release'
 import { getPrisma } from '@/lib/tickets/db'
 import { loadPerPersonLimits } from '@/lib/tickets/per-person'
 import { loadTypeScanRules } from '@/lib/tickets/type-scan-window'
@@ -32,7 +33,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   })
   if (!event) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const tierIds = event.ticketTypes.map((tier) => tier.id)
-  const [limits, scanRules] = await Promise.all([loadPerPersonLimits(getPrisma(), tierIds), loadTypeScanRules(getPrisma(), tierIds)])
+  const [limits, scanRules, autoIds] = await Promise.all([loadPerPersonLimits(getPrisma(), tierIds), loadTypeScanRules(getPrisma(), tierIds), loadAutoReleaseIds(getPrisma(), tierIds)])
   return NextResponse.json({
     ...event,
     ticketTypes: event.ticketTypes.map((tier) => {
@@ -40,6 +41,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       return {
         ...tier,
         maxPerPerson: limits.get(tier.id) ?? null,
+        autoRelease: autoIds.has(tier.id),
         scanRestriction: rule
           ? { enabled: rule.restricted, opensAt: rule.opensAt?.toISOString() ?? null, cutoffAt: rule.cutoffAt?.toISOString() ?? null, overrideAllowed: rule.overrideAllowed, message: rule.message }
           : null,

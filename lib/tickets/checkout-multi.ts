@@ -1,6 +1,7 @@
 import { CARD_MIN_CHARGE_CENTS } from './buyer-fee'
 import { ticketsIssuedPerPurchase } from './bundle'
-import { publicVisible } from './visibility'
+import { publicVisible, shownVisibility } from './visibility'
+import { loadAutoReleaseIds } from './auto-release'
 import { assertTestStripeKey, holdWindow, randomSuffix, requireEnv, siteOrigin } from './config'
 import { getPrisma, isUniqueConflict } from './db'
 import { heldAdmissions, lockTicketType, releaseExpiredEmbeddedHolds, releaseSignaledHolds } from './inventory'
@@ -99,7 +100,8 @@ export async function reserveMultiHolds(
 
   const holds: HoldRecord[] = []
   const prisma = getPrisma()
-  const personLimits = await loadPerPersonLimits(prisma, input.items.map((item) => item.ticketTypeId))
+  const tierIds = input.items.map((item) => item.ticketTypeId)
+  const [personLimits, autoIds] = await Promise.all([loadPerPersonLimits(prisma, tierIds), loadAutoReleaseIds(prisma, tierIds)])
 
   for (let i = 0; i < input.items.length; i++) {
     const item = input.items[i]
@@ -130,6 +132,7 @@ export async function reserveMultiHolds(
       idempotencyKey: itemKey,
       clerkUserId: input.clerkUserId ?? null,
       personLimit: personLimits.get(item.ticketTypeId),
+      autoRelease: autoIds.has(item.ticketTypeId),
       now,
     })
     if (!('hold' in reserved)) return reserved
@@ -152,6 +155,8 @@ async function reserveSingleHold(input: {
   clerkUserId?: string | null
   /** "Limit per person", read before the transaction so a missing column can never abort it. */
   personLimit?: number
+  /** Opted in to show at its release time. Read before the transaction for the same reason. */
+  autoRelease: boolean
   now: Date
 }): Promise<{ hold: HoldRecord } | Exclude<MultiCheckoutResult, { ok: true }>> {
   const prisma = getPrisma()
@@ -169,6 +174,10 @@ async function reserveSingleHold(input: {
 
       const tier = await tx.ticketType.findUnique({ where: { id: input.ticketTypeId }, include: { event: true } })
       if (!tier || !tier.isActive || tier.presaleOnly || !publicVisible(tier.kind)) {
+        return { ok: false, status: 404, error: 'Ticket not found' } as Exclude<MultiCheckoutResult, { ok: true }>
+      }
+      // Hidden, or not released yet: it is not for sale, even to someone who has its id.
+      if (shownVisibility(tier, input.autoRelease, input.now) === 'hidden') {
         return { ok: false, status: 404, error: 'Ticket not found' } as Exclude<MultiCheckoutResult, { ok: true }>
       }
       // One person, one free ticket: a "limit per person" on the ticket type counts everything this email
