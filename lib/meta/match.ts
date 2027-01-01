@@ -38,6 +38,14 @@ export function normalizeZip(value: string | null | undefined, country?: string 
   return /^[a-z0-9]{2,12}$/.test(zip) ? zip : null
 }
 
+/** A saved date of birth as YYYYMMDD. Nothing for anyone under 18, or a date that can't be right. */
+export function normalizeBirthday(birthday: Date | null | undefined, now = new Date()): string | null {
+  if (!birthday || Number.isNaN(birthday.getTime()) || birthday.getUTCFullYear() < 1900) return null
+  const adult = new Date(birthday)
+  adult.setUTCFullYear(adult.getUTCFullYear() + 18)
+  return adult <= now ? birthday.toISOString().slice(0, 10).replace(/-/g, '') : null
+}
+
 export type BuyerLocation = { city?: string | null; state?: string | null; zip?: string | null; country?: string | null }
 
 /** Hashed zp, ct, st and country. A part that is missing or unusable is left out. */

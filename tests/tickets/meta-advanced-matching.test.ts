@@ -14,4 +14,8 @@ test('advanced matching calls fbq init with normalized em/ph/fn/ln, once per buy
   assert.equal(calls.length, 1, 'nothing valid, nothing sent')
   setAdvancedMatching({ email: 'other@example.com' })
   assert.deepEqual(calls[1], ['init', '2069390263954070', { em: 'other@example.com' }])
+  setAdvancedMatching({ email: 'other@example.com', gender: 'FEMALE' })
+  assert.deepEqual(calls[2], ['init', '2069390263954070', { em: 'other@example.com', ge: 'f' }])
+  setAdvancedMatching({ email: 'other@example.com', gender: 'PREFER_NOT_TO_SAY' })
+  assert.deepEqual(calls[3], ['init', '2069390263954070', { em: 'other@example.com' }], 'changing it to "prefer not to say" stops sending it')
 })

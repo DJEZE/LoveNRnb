@@ -51,7 +51,7 @@ const SECTIONS = [
     body: [
       'Our website uses cookies and similar technologies to improve your browsing experience, maintain your login session, and analyze site usage.',
       'We use Meta Pixel and Google Analytics to measure the effectiveness of our advertising and understand how visitors use our site. These tools may set cookies on your device.',
-      'We also share purchase details and hashed contact details (like your email, phone, ZIP code, city, and state) with Meta to measure and improve our ads. To opt out, contact us at eze@lovenrnb.com.',
+      'We also share purchase details and hashed personal details (like your email, phone, name, ZIP code, city, state, gender, and date of birth, when you give them to us) with Meta to measure and improve our ads. To opt out, contact us at eze@lovenrnb.com.',
       'You can disable cookies in your browser settings at any time. Some site features, including staying logged in, may not function correctly without them.',
     ],
   },

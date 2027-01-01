@@ -179,6 +179,17 @@ export function normalizePhone(phone: string): string {
   return digits
 }
 
+/** Meta name matching: lowercase, no punctuation. "O'Neal" → "oneal". Accented letters stay, in one standard form. */
+export function normalizeName(name: string | null | undefined): string {
+  return (name ?? '').normalize('NFC').toLowerCase().replace(/[\p{P}\p{S}]/gu, '').trim()
+}
+
+/** Meta takes only "f" or "m". "Prefer not to say", non-binary and blank send nothing. */
+export function normalizeGender(gender: string | null | undefined): 'f' | 'm' | null {
+  const value = gender?.trim().toUpperCase()
+  return value === 'FEMALE' ? 'f' : value === 'MALE' ? 'm' : null
+}
+
 export function sanitizeMetaClickId(value: string | null | undefined): string | null {
   if (!value) return null
   const trimmed = value.trim()

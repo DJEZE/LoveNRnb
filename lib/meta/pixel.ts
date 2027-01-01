@@ -6,7 +6,7 @@ import type { MetaBrandParams } from './brand-params'
  * wait briefly and then run, so the first ViewContent is not dropped.
  */
 
-import { EXISTING_META_PIXEL_ID, normalizeEmail, normalizePhone } from './events'
+import { EXISTING_META_PIXEL_ID, normalizeEmail, normalizeGender, normalizeName, normalizePhone } from './events'
 import { isHashedId } from './visitor'
 
 declare global {
@@ -171,7 +171,7 @@ export function setExternalId(hashed: string | null | undefined, kind: keyof typ
 
 /**
  * Advanced Matching: tells the pixel who the buyer is, so Meta can match the event to their Facebook or
- * Instagram account. Uses Meta's documented fbq('init', pixelId, { em, ph, fn, ln }) call: the pixel hashes
+ * Instagram account. Uses Meta's documented fbq('init', pixelId, { em, ph, fn, ln, ge }) call: the pixel hashes
  * the values with SHA-256 in the browser before anything is sent. Only called on the checkout, with what the
  * buyer typed, right before the checkout events fire. Sends nothing when there is nothing to match.
  */
@@ -180,6 +180,7 @@ export function setAdvancedMatching(user: {
   phone?: string | null
   firstName?: string | null
   lastName?: string | null
+  gender?: string | null
 }): void {
   const id = pixelId()
   if (typeof window === 'undefined' || !id) return
@@ -188,10 +189,12 @@ export function setAdvancedMatching(user: {
   if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) data.em = email
   const phone = user.phone ? normalizePhone(user.phone) : ''
   if (phone.length >= 10) data.ph = phone
-  const fn = user.firstName?.trim().toLowerCase() ?? ''
+  const fn = normalizeName(user.firstName)
   if (fn) data.fn = fn
-  const ln = user.lastName?.trim().toLowerCase() ?? ''
+  const ln = normalizeName(user.lastName)
   if (ln) data.ln = ln
+  const ge = normalizeGender(user.gender)
+  if (ge && Object.keys(data).length > 0) data.ge = ge
   if (Object.keys(data).length === 0) return
   contact = data
   applyMatching()
