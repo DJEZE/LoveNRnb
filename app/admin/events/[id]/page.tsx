@@ -20,6 +20,7 @@ import { SpotifyTrackField } from '@/components/admin/SpotifyTrackField'
 import { parseSpotifyTrackUrl } from '@/lib/spotify'
 import { publicEventUrl } from '@/lib/tickets/public-url'
 import { PromoCodesPanel } from '@/components/admin/PromoCodesPanel'
+import { autoReleaseProblem, shownVisibility, type ReleaseTier } from '@/lib/tickets/visibility'
 import { ScanRestrictionFields, emptyScanDraft, scanDraftFrom, scanDraftPayload, type ScanRestrictionSaved } from '@/components/admin/ScanRestrictionFields'
 
 type Tier = {
@@ -41,7 +42,8 @@ type Tier = {
   maxPerOrder?: number
   maxPerPerson?: number | null
   scanRestriction?: ScanRestrictionSaved
-}
+  autoRelease?: boolean
+} & ReleaseTier
 
 type TicketGroupRow = {
   id: string
@@ -805,6 +807,73 @@ function TierLimitsEditor({ tier, onSaved }: { tier: Tier; onSaved: () => Promis
   )
 }
 
+/** The date and time a hidden paid ticket shows by itself. Shown only for tickets that can use it. */
+function TierReleaseEditor({ tier, timeZone, onSaved }: { tier: Tier; timeZone: string; onSaved: () => Promise<void> }) {
+  const saved = tier.scheduledReleaseAt ? utcToZonedInput(new Date(tier.scheduledReleaseAt), timeZone) : ''
+  const [editing, setEditing] = useState(false)
+  const [when, setWhen] = useState(saved)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  if (!editing) {
+    return (
+      <div className="mt-1 text-[11px] text-zinc-500">
+        <button type="button" onClick={() => { setWhen(saved); setError(null); setEditing(true) }} className="underline decoration-dotted underline-offset-2 hover:text-white">
+          {tier.autoRelease && tier.scheduledReleaseAt ? `Shows automatically ${releaseLabel(tier.scheduledReleaseAt, timeZone)}` : 'Automatic release: off'} · Edit
+        </button>
+      </div>
+    )
+  }
+
+  async function save(on: boolean) {
+    const at = on ? zonedLocalToUtc(when, timeZone) : null
+    if (on && !at) { setError('Choose the date and time it should show.'); return }
+    if (at && at <= new Date()) { setError('That time has passed. Press Hidden to show the ticket now.'); return }
+    setSaving(true)
+    setError(null)
+    try {
+      const res = await fetch(`/api/admin/ticket-types/${tier.id}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(at ? { autoRelease: true, scheduledReleaseAt: at.toISOString() } : { autoRelease: false }),
+      })
+      const body = await res.json().catch(() => ({})) as { error?: string }
+      if (!res.ok) { setError(body.error ?? 'Could not save'); return }
+      await onSaved()
+      setEditing(false)
+    } catch {
+      setError('Could not save')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="mt-2 space-y-2 text-[11px] text-zinc-500">
+      <label className="block">
+        <span className="block mb-1">Show automatically at ({timeZone === 'America/Chicago' ? 'Central' : timeZone} time)</span>
+        <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="bg-zinc-900 border border-zinc-700 text-white px-2 py-1 text-xs" />
+      </label>
+      <p>Guests can buy it from its sale start to its sale end. Pressing Hide or Show on the ticket cancels this.</p>
+      {error && <p className="text-red-400">{error}</p>}
+      <div className="flex gap-3">
+        <button type="button" disabled={saving} onClick={() => void save(true)} className="text-white disabled:opacity-40">{saving ? 'Saving…' : 'Save'}</button>
+        {tier.autoRelease && <button type="button" disabled={saving} onClick={() => void save(false)} className="text-red-300 disabled:opacity-40">Turn off</button>}
+        <button type="button" disabled={saving} onClick={() => setEditing(false)}>Cancel</button>
+      </div>
+    </div>
+  )
+}
+
+function releaseLabel(at: Date | string, timeZone: string): string {
+  return new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone, timeZoneName: 'short' })
+}
+
+/** What guests see now: a scheduled ticket reads as public once its release time has passed. */
+function shownNow(tier: Tier): string {
+  return shownVisibility(tier, tier.autoRelease === true, new Date())
+}
+
 function TierScanEditor({ tier, timeZone, onSaved }: { tier: Tier; timeZone: string; onSaved: () => Promise<void> }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(() => scanDraftFrom(tier.scanRestriction, timeZone))
@@ -1019,7 +1088,7 @@ function TicketsTab({
   const [showNew, setShowNew] = useState(false)
   const [scanDraft, setScanDraft] = useState(emptyScanDraft())
   const [groupName, setGroupName] = useState('')
-  const [form, setForm] = useState({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', maxPerPerson: '', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND, groupId: '', isTable: false })
+  const [form, setForm] = useState({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', maxPerPerson: '', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND, groupId: '', isTable: false, releaseAt: '' })
   const [pending, setPending] = useState(false)
   const [ordering, setOrdering] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -1049,6 +1118,7 @@ function TicketsTab({
     }
     const scan = scanDraftPayload(scanDraft, timeZone)
     if (!scan.ok) { setError(scan.error); setPending(false); return }
+    const releaseAt = form.visibility === 'hidden' && form.releaseAt ? zonedLocalToUtc(form.releaseAt, timeZone) : null
     const res = await fetch('/api/admin/ticket-types', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -1065,6 +1135,7 @@ function TicketsTab({
         scanRestriction: scan.value,
         kind: form.kind,
         visibility: form.visibility,
+        ...(releaseAt ? { autoRelease: true, scheduledReleaseAt: releaseAt.toISOString() } : {}),
         description: optionalText(form.description),
         groupId: form.groupId || null,
         isTable: form.isTable,
@@ -1074,7 +1145,7 @@ function TicketsTab({
     if (!res.ok) { setError(body.error ?? 'Failed'); setPending(false); return }
     setShowNew(false)
     setScanDraft(emptyScanDraft())
-    setForm({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', maxPerPerson: '', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND, groupId: form.groupId, isTable: false })
+    setForm({ name: '', priceCents: '', inventoryCap: '', admits: '1', minPerOrder: '1', maxPerOrder: '8', maxPerPerson: '', visibility: 'public', description: '', kind: DEFAULT_TICKET_KIND, groupId: form.groupId, isTable: false, releaseAt: '' })
     setPending(false)
     await onReload()
   }
@@ -1168,7 +1239,7 @@ function TicketsTab({
   }
 
   async function toggleVisibility(tier: Tier) {
-    const next = tier.visibility === 'hidden' ? 'public' : 'hidden'
+    const next = shownNow(tier) === 'hidden' ? 'public' : 'hidden'
     await fetch(`/api/admin/ticket-types/${tier.id}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
@@ -1301,6 +1372,9 @@ function TicketsTab({
               </select>
             </div>
           </div>
+          {form.visibility === 'hidden' && (
+            <Field label="Show automatically at (optional, paid tickets)" value={form.releaseAt} onChange={(v) => setForm({ ...form, releaseAt: v })} type="datetime-local" />
+          )}
           <label className="block">
             <span className="block text-xs text-zinc-400 mb-1 uppercase tracking-wider">Group</span>
             <select
@@ -1374,11 +1448,11 @@ function TicketsTab({
                     <button type="button" aria-label={`Move ${tier.name} down`} onClick={() => void moveTierOrder(tier, 1)} className="text-[10px] text-zinc-400 border border-zinc-700 px-1.5 py-0.5">↓</button>
                     <button
                       type="button"
-                      aria-label={tier.visibility === 'hidden' ? `Show ${tier.name}` : `Hide ${tier.name}`}
+                      aria-label={shownNow(tier) === 'hidden' ? `Show ${tier.name}` : `Hide ${tier.name}`}
                       onClick={() => void toggleVisibility(tier)}
-                      className={`text-[10px] border px-1.5 py-0.5 ${tier.visibility === 'hidden' ? 'border-amber-700 text-amber-400' : 'border-zinc-700 text-zinc-400'}`}
+                      className={`text-[10px] border px-1.5 py-0.5 ${shownNow(tier) === 'hidden' ? 'border-amber-700 text-amber-400' : 'border-zinc-700 text-zinc-400'}`}
                     >
-                      {tier.visibility === 'hidden' ? 'Hidden' : 'Hide'}
+                      {shownNow(tier) === 'hidden' ? 'Hidden' : 'Hide'}
                     </button>
                     {tier.soldCount < tier.inventoryCap && (
                       <button
@@ -1404,9 +1478,10 @@ function TicketsTab({
                   </div>
                   <TierLimitsEditor tier={tier} onSaved={onReload} />
                   <TierScanEditor tier={tier} timeZone={timeZone} onSaved={onReload} />
+                  {!autoReleaseProblem({ ...tier, scheduledReleaseAt: tier.scheduledReleaseAt ?? new Date() }) && <TierReleaseEditor tier={tier} timeZone={timeZone} onSaved={onReload} />}
                 </td>
                 <td className="py-2.5 pr-6 text-zinc-400 text-xs">
-                  {tier.visibility === 'hidden' ? <span className="text-amber-400">hidden</span> : tier.visibility}
+                  {shownNow(tier) === 'hidden' ? <span className="text-amber-400">hidden</span> : shownNow(tier)}
                 </td>
                 <td className="py-2.5 pr-6 text-right"><TierPriceEditor tier={tier} onSaved={onReload} /></td>
                 <td className="py-2.5 pr-6 text-right text-zinc-300">{tier.soldCount}</td>

@@ -1,6 +1,7 @@
 import { buyerFeeQuote } from './buyer-fee'
 import { feeUnitsForHold, ticketsIssuedPerPurchase } from './bundle'
-import { publicVisible } from './visibility'
+import { publicVisible, shownVisibility } from './visibility'
+import { loadAutoReleaseIds } from './auto-release'
 import { assertTestStripeKey, holdWindow, randomSuffix, requireEnv, siteOrigin } from './config'
 import { getPrisma, isUniqueConflict } from './db'
 import { heldAdmissions, lockTicketType, releaseExpiredEmbeddedHolds, releaseSignaledHolds } from './inventory'
@@ -129,6 +130,7 @@ async function reserveHold(input: {
   now: Date
 }): Promise<{ hold: HoldRecord } | CheckoutResult> {
   const prisma = getPrisma()
+  const autoIds = await loadAutoReleaseIds(prisma, [input.ticketTypeId])
   try {
     return await prisma.$transaction(async (tx) => {
       const existing = await tx.inventoryHold.findUnique({ where: { idempotencyKey: input.idempotencyKey } })
@@ -149,6 +151,9 @@ async function reserveHold(input: {
         include: { event: true },
       })
       if (!tier || !tier.isActive || tier.presaleOnly || !publicVisible(tier.kind)) {
+        return { ok: false, status: 404, error: 'Ticket not found' } as CheckoutResult
+      }
+      if (shownVisibility(tier, autoIds.has(tier.id), input.now) === 'hidden') {
         return { ok: false, status: 404, error: 'Ticket not found' } as CheckoutResult
       }
       const event = tier.event

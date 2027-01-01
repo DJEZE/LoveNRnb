@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { rateLimited } from '@/lib/security/limit'
 import { feeTicketCount, feeUnitsPerPurchase } from '@/lib/tickets/bundle'
+import { loadAutoReleaseIds } from '@/lib/tickets/auto-release'
 import { getPrisma } from '@/lib/tickets/db'
 import { cartIsFreeOnly, priceLines, type PricedLine } from '@/lib/tickets/order-pricing'
 import { FREE_TICKET_PROMO_ERROR, promoQuote } from '@/lib/tickets/promo'
+import { shownVisibility } from '@/lib/tickets/visibility'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -83,10 +85,12 @@ async function priceFromItems(
     where: { id: { in: parsed.map((item) => item.ticketTypeId) }, eventId },
   })
   const byId = new Map(tiers.map((tier) => [tier.id, tier]))
+  const autoIds = await loadAutoReleaseIds(getPrisma(), tiers.map((tier) => tier.id))
+  const now = new Date()
   const lines: PricedLine[] = []
   for (const item of parsed) {
     const tier = byId.get(item.ticketTypeId)
-    if (!tier) return { ok: false, status: 404, error: 'Ticket not found' }
+    if (!tier || shownVisibility(tier, autoIds.has(tier.id), now) === 'hidden') return { ok: false, status: 404, error: 'Ticket not found' }
     lines.push({
       unitPriceCents: tier.priceCents,
       quantity: item.quantity,
