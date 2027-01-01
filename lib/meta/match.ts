@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import { sanitizeMetaClickId, type MetaMatchInput } from './events'
+import { zipLocation } from './zip-location'
 import { CLICK_COOKIE, VISITOR_COOKIE, isVisitorId } from './visitor'
 
 /** Server-side match values for the Conversions API: normalize to Meta's rules, then SHA-256. */
@@ -48,13 +49,16 @@ export function normalizeBirthday(birthday: Date | null | undefined, now = new D
 
 export type BuyerLocation = { city?: string | null; state?: string | null; zip?: string | null; country?: string | null }
 
-/** Hashed zp, ct, st and country. A part that is missing or unusable is left out. */
+/** Hashed zp, ct, st and country. A US ZIP fills in a missing city or state. A part that is still missing is left out. */
 export function hashLocation(location: BuyerLocation | null | undefined): Record<string, string> {
+  const zp = normalizeZip(location?.zip, location?.country)
+  const country = normalizeCountry(location?.country)
+  const fromZip = zipLocation((country ?? 'us') === 'us' ? zp : null)
   const parts = {
-    zp: normalizeZip(location?.zip, location?.country),
-    ct: normalizeCity(location?.city),
-    st: normalizeState(location?.state),
-    country: normalizeCountry(location?.country),
+    zp,
+    ct: normalizeCity(location?.city) ?? fromZip.city,
+    st: normalizeState(location?.state) ?? fromZip.state,
+    country,
   }
   return Object.fromEntries(Object.entries(parts).flatMap(([key, value]) => (value ? [[key, sha256(value)]] : [])))
 }

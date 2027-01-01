@@ -28,7 +28,7 @@ test('location parts are normalized to Meta’s rules', () => {
 
 test('location is sent hashed only, and missing parts are left out', () => {
   assert.deepEqual(hashLocation({ city: 'New Orleans', state: 'LA', zip: '70112-0001', country: 'US' }), { zp: sha('70112'), ct: sha('neworleans'), st: sha('la'), country: sha('us') })
-  assert.deepEqual(hashLocation({ zip: '77002', country: 'US' }), { zp: sha('77002'), country: sha('us') })
+  assert.deepEqual(hashLocation({ zip: '77494', country: 'US' }), { zp: sha('77494'), st: sha('tx'), country: sha('us') })
   assert.deepEqual(hashLocation(null), {})
 })
 
@@ -146,4 +146,21 @@ test('names drop punctuation and use one form of each accent', () => {
   assert.deepEqual(buildCapiUserData({ firstName: 'Vale\u0301ry', lastName: "O'Neal" }), { fn: '08e1996b5dd49e62a4b4c010d44e4345592a863bb9f8e3976219bac29417149c', ln: sha('oneal') })
   assert.equal(buildCapiUserData({ lastName: 'Smith-Jones' }).ln, sha('smithjones'))
   assert.deepEqual(buildCapiUserData({ firstName: '-' }), {})
+})
+
+test('a card buyer’s ZIP fills in their state, and the city where the ZIP belongs to one', async () => {
+  const card = (zip: string, more = {}) => hashLocation({ zip, country: 'US', ...more })
+  assert.deepEqual(card('77004'), { zp: sha('77004'), ct: sha('houston'), st: sha('tx'), country: sha('us') })
+  assert.deepEqual(card('77494'), { zp: sha('77494'), st: sha('tx'), country: sha('us') }, 'Katy is not called Houston')
+  for (const [zip, state] of Object.entries({ '70119': 'la', '19104': 'pa', '78704': 'tx', '10001': 'ny', '90210': 'ca', '30303': 'ga', '60601': 'il', '02139': 'ma', '73301': 'tx', '73102': 'ok', '20001': 'dc', '20190': 'va' })) {
+    assert.equal(card(zip).st, sha(state), zip)
+  }
+  const typed = card('77004', { city: 'Katy', state: 'LA' })
+  assert.deepEqual([typed.ct, typed.st], [sha('katy'), sha('la')], 'what the buyer gave wins')
+  assert.ok(!('st' in card('00000')) && !('st' in card('96201')), 'unknown and military ZIPs add nothing')
+  const france = hashLocation({ zip: '75018', country: 'FR' })
+  assert.ok(!('st' in france) && !('ct' in france), 'a Paris code is not Dallas')
+  orderWith({ customer: null })
+  const order = await sentUser({}, async () => ({ zip: '78704', country: 'US' }))
+  assert.deepEqual([order.zp, order.ct, order.st], [sha('78704'), sha('austin'), sha('tx')])
 })
